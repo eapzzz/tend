@@ -1,0 +1,22 @@
+name: Bug report
+description: Report an issue in documentation or a future application build.
+title: "bug: "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Include platform and OS version for application issues.
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction and actual result
+      description: Use synthetic examples. Remove personal information from attachments.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true

@@ -1,0 +1,23 @@
+name: Feature or design proposal
+description: Propose a concrete behavior or improvement.
+title: "proposal: "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Situation and need
+      description: Describe the real action this should make easier.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Proposed behavior
+      description: Include relevant requirement IDs and what remains out of scope.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Describe observable outcomes, including interaction details.

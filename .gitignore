@@ -1,0 +1,39 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+google-services.json
+service-account*.json
+credentials*.json
+
+# Personal data, deployment state, and backups
+/.local/
+/private/
+/data/
+/backups/
+/logs/
+/work/
+*.db
+*.sqlite
+*.sqlite3
+*.db-*
+*.sqlite-*
+
+# Build tools and editors
+.DS_Store
+.idea/
+.gradle/
+local.properties
+**/build/
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+*.log
