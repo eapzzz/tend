@@ -1,0 +1,127 @@
+# Design direction
+
+Status: selected creative direction, not a visually validated UI specification.
+The owner delegated detailed design and did not supply reference applications.
+
+## Character
+
+Rytli should feel precise, calm, personal, and quick. Use Material Design 3 as a
+real component and interaction system, with restrained Expressive shapes and
+motion. Avoid generic dashboard grids, decorative statistics, arbitrary gradients,
+oversized empty cards, and visual effects that interfere with reading or action.
+
+Design through real journeys: writing several thoughts, moving a task to Today,
+checking a hard deadline, logging a shave, comparing a monitor price, and returning
+to a game after a break. Use synthetic content in every design artifact.
+
+## Navigation and layout
+
+Four primary destinations in a floating bottom capsule:
+
+| Destination | Polish label | Main content |
+| --- | --- | --- |
+| Tasks | Zadania | Today, Inbox, upcoming work, projects, longer-term plans, filters. |
+| Rhythms | Rytmy | Last-event information, quick logging, optional reminders, history. |
+| Wishlist | Zakupy | Larger purchase goals and independent price coverage. |
+| Games | Gry | A curated queue, current games, and available integration data. |
+
+Today is the selected initial task view. Restore per-tab navigation and scroll
+position. Keep search, settings, and local filters subordinate to the core actions.
+
+The capsule is visibly separated from the screen edges and gesture area, with an
+opaque tonal surface, subtle elevation, readable labels, and an animated active
+indicator. Its floating geometry is inspired by the owner's description of a
+detached, soft capsule. Heavy blur, refraction, or glass simulation is not required.
+Material floating toolbars are useful references; a toolbar is not automatically
+a semantic navigation component.
+
+Provide an always-reachable task capture action with stable meaning. Local
+actions such as adding a rhythm or a purchase must be clearly labeled; do not
+silently change a global capture button's behavior by tab. Validate whether a
+separate attached action or another placement fits best on the actual phone.
+
+Respect gesture insets and IME transitions. Keep focused inputs and the last list
+row visible. Decide capsule behavior during composition through prototype testing;
+do not let auto-hide behavior make core navigation unpredictable.
+
+On desktop, use a navigation rail or sidebar, keyboard shortcuts, and optional
+list/detail panes. Preserve semantic familiarity while using the wider space.
+Browser shortcuts are in-app shortcuts, not promised system-wide hotkeys.
+
+## Appearance
+
+The initial default is dark graphite with a subtle sage accent. Surfaces should
+remain distinct without pure-black backgrounds or bright borders around every row.
+The following are prototype seeds, not accessibility-approved final tokens:
+
+| Role | Candidate |
+| --- | --- |
+| Background | `#121512` |
+| Base surface | `#191D19` |
+| Raised surface / capsule | `#252B25` |
+| Primary text | `#E2E8DE` |
+| Secondary text | `#BAC4B5` |
+| Accent | `#B3D19F` |
+| Text on accent | `#1D3617` |
+
+Use semantic color roles for task priority, hard deadlines, errors, and selection.
+Check actual contrast before approving a component. Do not encode meaning through
+color alone. A device-derived dynamic palette can be added as a customization
+option without losing hierarchy or contrast.
+
+Use platform-appropriate typography with a controlled scale. Compact task rows
+need legibility and generous hit areas, rather than large display typography.
+Rhythms can emphasize elapsed time; wishlist items can emphasize the object and
+shortfall; games can use covers without making tasks equally image-heavy.
+
+Use a consistent icon family. Label unfamiliar actions. Avoid emoji as the default
+navigation system and do not place essential actions behind unexplained gestures.
+
+## Domain layouts
+
+- **Tasks:** dense enough to scan; title first, small meaningful metadata, quiet
+  hierarchy for subtasks. Distinguish a planned day from a hard deadline visually.
+- **Rhythms:** clear elapsed time, last event, and one obvious log action. Show a
+  typical interval only when history supports it. Use neutral observation states.
+- **Wishlist:** item, price, price coverage, shortfall or remaining balance, and
+  account freshness. Use the same progress meaning across every card.
+- **Games:** curated statuses and cover art, with playtime, achievements, and
+  estimated total length treated as different information.
+
+## Motion and feedback
+
+| Interaction | Intended behavior |
+| --- | --- |
+| Quick capture | Immediate input response; composer expands without waiting for data. |
+| Save / complete | Immediate local feedback; rows settle smoothly; undo remains reachable. |
+| Open details | Spatial continuity between the selected item and its details. |
+| Change tab | Active indicator moves; destination restores state without decorative delays. |
+| Log a rhythm | Brief confirmation and appropriate haptic feedback; corrected elapsed time. |
+| Balance refresh | Update values calmly; avoid replaying celebratory funding animations. |
+
+As prototype starting points, explore roughly 120-180 ms for micro feedback and
+220-320 ms for larger transitions. These are design defaults, not measured timing
+claims. Favor interruptible movement, restrained springs, and clear cause and effect.
+Do not gate input on animation completion or animate every element on screen entry.
+
+Honor system reduced-motion and haptic settings. Reduced motion preserves feedback
+and focus without requiring spatial transitions.
+
+## Customization
+
+Start with a coherent default. Introduce accent selection, list density, visible
+metadata, pinned filters, start view, reminder/snooze preferences, and selected
+gesture mappings progressively. A reset-to-defaults path must exist. Avoid a giant
+settings wall before the first task can be saved.
+
+## Required states and review
+
+Design empty, populated, selected, editing, saving locally, pending sync, conflicting,
+offline, stale integration, unavailable integration, and permission-denied states.
+Use at least 48 dp Android touch targets and validate large text, TalkBack, keyboard
+focus, one-handed use, gesture navigation, and reduced motion.
+
+Before production UI, create two thoughtful variants of the task screen and
+capsule, then select one through interaction review. No variant is approved merely
+because its static screenshot looks attractive. See [flows](flows.md) and
+[quality](../engineering/quality.md).
