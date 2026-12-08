@@ -33,15 +33,16 @@ Environment variables (live values in the host's `.env`, never in Git):
 | `TEND_ACCESS_TEAM_DOMAIN` / `TEND_ACCESS_AUD` | Cloudflare Access JWT verification. |
 | `TEND_DEV_NO_AUTH` | `true` only for local development. |
 | `TEND_SURE_URL` / `TEND_SURE_API_KEY` / `TEND_SURE_ACCOUNT_ID` | Sure balance (optional). |
-| `TEND_STEAM_API_KEY` / `TEND_STEAM_ID` | Steam enrichment (optional). |
-| `TEND_FCM_CREDENTIALS` | Path to a Firebase service-account file (optional). |
+| `TEND_STEAM_API_KEY` / `TEND_STEAM_ID` | Steam enrichment (optional, planned for M5). |
+| `TEND_FCM_CREDENTIALS` | Path to a Firebase service-account file (optional, planned for M4). |
 
 Avoid logging task text, financial payloads, or tokens.
 
 ## Backup and restore
 
-- Nightly: SQLite online backup (`VACUUM INTO`) to a dated file in the app-data
-  directory, triggered by a host systemd timer, keeping the last N copies.
+- Nightly at 04:00 the server itself writes a consistent SQLite copy
+  (`VACUUM INTO`) to `backups/tend-YYYY-MM-DD.db` next to the database and keeps
+  the newest 14. No host timer is needed.
 - Off-host copy of those files (destination still open, decision O07).
 - Restore: stop the container, put the backup file at `TEND_DB_PATH`, start it.
   Phones keep their dirty records and push them again; pulled data reconciles by
@@ -51,7 +52,8 @@ Avoid logging task text, financial payloads, or tokens.
 ## Updates
 
 Build the image from a checkout on the host (`docker compose build && docker compose
-up -d`), or pull a published image once CI publishes one.
+up -d`), or pull a published image once CI publishes one. The image runs as a
+non-root user (UID 10001), so the bind-mounted data directory must be writable by it.
 
 ## Android distribution
 

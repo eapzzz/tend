@@ -37,3 +37,4 @@ dist/
 __pycache__/
 *.pyc
 *.log
+.kotlin/

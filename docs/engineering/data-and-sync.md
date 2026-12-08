@@ -86,11 +86,13 @@ One person, a phone and a browser. Conflicts are rare, so the protocol is small:
 2. The phone saves an edit and marks the record dirty in one Room transaction. The
    UI never waits for the network.
 3. **Push:** `POST /api/sync/push` with whole dirty records. The server keeps the
-   incoming record if its `updatedAt` is newer than or equal to the stored one
-   (last write wins per record), assigns the next `seq`, and returns the result.
-   Re-sending the same record is harmless, so retries are idempotent.
-4. **Pull:** `GET /api/sync/pull?since=<seq>` returns every record with a larger
-   `seq`. The phone applies them unless it holds a newer dirty local edit.
+   incoming record only if its `updatedAt` is newer than the stored one (last write
+   wins per record) and assigns it the next `seq`. Re-sending the same record is a
+   no-op, so retries are idempotent.
+4. **Pull:** `GET /api/sync/pull?since=<seq>` returns records with a larger `seq`
+   in pages. The phone applies them unless it holds a newer dirty local edit. If the
+   returned `maxSeq` is below the phone's cursor, the server was restored from a
+   backup: the phone resets its cursor to 0 and pulls everything again.
 5. Deletions are tombstones, so a stale device cannot resurrect a record.
 
 Rhythm events are immutable records with their own IDs; logging the same event twice
