@@ -40,10 +40,21 @@ data class Task(
     val createdAt: Long,
     val tags: List<String> = emptyList(),
     val rhythmId: String? = null,
+    /** Optional symbol; without one the row shows its project's. */
+    val emoji: String? = null,
+    /** Length on the day timeline; only meaningful with plannedTime. */
+    val durationMin: Int? = null,
 )
 
 @Serializable
-data class Project(val name: String, val order: Int = 0, val archived: Boolean = false)
+data class Project(
+    val name: String,
+    val order: Int = 0,
+    val archived: Boolean = false,
+    /** Hue name from the app palette (e.g. "mint"). */
+    val hue: String? = null,
+    val emoji: String? = null,
+)
 
 @Serializable
 data class Rhythm(
@@ -51,6 +62,9 @@ data class Rhythm(
     val createdAt: Long,
     val reminderDays: Int? = null,
     val archived: Boolean = false,
+    val hue: String? = null,
+    val emoji: String? = null,
+    val note: String? = null,
 )
 
 @Serializable
@@ -70,6 +84,9 @@ data class Wish(
     val link: String? = null,
     val note: String? = null,
     val purchasedAt: Long? = null,
+    val imageUrl: String? = null,
+    val emoji: String? = null,
+    val hue: String? = null,
 )
 
 @Serializable
@@ -82,6 +99,14 @@ data class Game(
     val status: GameStatus = GameStatus.QUEUED,
     val steamAppId: Long? = null,
     val leftOff: String? = null,
+    /** Cover for games outside Steam; Steam games derive theirs from the app id. */
+    val coverUrl: String? = null,
+    /** 1–5, set when finished. */
+    val rating: Int? = null,
+    val startedAt: Long? = null,
+    val finishedAt: Long? = null,
+    val platform: String? = null,
+    val note: String? = null,
 )
 
 /** The event a linked task logs; deterministic so two devices completing it make one event. */

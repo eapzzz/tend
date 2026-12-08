@@ -31,6 +31,8 @@ android {
         }
     }
     buildTypes {
+        // Installs next to the real app, so it can hold synthetic data without touching the owner's.
+        debug { applicationIdSuffix = ".dev" }
         release {
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
@@ -63,4 +65,6 @@ dependencies {
     implementation(libs.work.runtime)
     implementation(libs.haze.glass)
     implementation(libs.okhttp)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.okhttp)
 }

@@ -9,7 +9,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.KSerializer
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
 import tend.core.Game
 import tend.core.GameStatus
 import tend.core.Kind
@@ -56,8 +60,8 @@ class Repo(private val dao: RecordDao, scope: CoroutineScope, private val onChan
 
     // Tasks
 
-    suspend fun capture(parsed: ParsedTask, defaultDate: LocalDate?): String {
-        val projectId = parsed.project?.let { ensureProject(it) }
+    suspend fun capture(parsed: ParsedTask, defaultDate: LocalDate?, projectOverride: String? = null): String {
+        val projectId = parsed.project?.let { ensureProject(it) } ?: projectOverride
         val id = newId()
         put(
             Kind.TASK, id, Task.serializer(),
@@ -99,9 +103,23 @@ class Repo(private val dao: RecordDao, scope: CoroutineScope, private val onChan
         return id
     }
 
+    suspend fun saveProject(id: String?, project: Project): String {
+        val key = id ?: newId()
+        put(Kind.PROJECT, key, Project.serializer(), project)
+        return key
+    }
+
+    /** Deleting a project keeps its tasks: they move to Inbox. */
+    suspend fun deleteProject(e: Entry<Project>) {
+        (tasks.value + doneTasks.value).filter { it.value.projectId == e.id }.forEach { saveTask(it.id, it.value.copy(projectId = null)) }
+        put(Kind.PROJECT, e.id, Project.serializer(), e.value, deleted = true)
+    }
+
     // Rhythms
 
     suspend fun addRhythm(name: String) = put(Kind.RHYTHM, newId(), Rhythm.serializer(), Rhythm(name = name, createdAt = now()))
+
+    suspend fun saveRhythmNew(r: Rhythm): String = newId().also { put(Kind.RHYTHM, it, Rhythm.serializer(), r) }
 
     suspend fun saveRhythm(e: Entry<Rhythm>) = put(Kind.RHYTHM, e.id, Rhythm.serializer(), e.value)
 
@@ -136,6 +154,17 @@ class Repo(private val dao: RecordDao, scope: CoroutineScope, private val onChan
     suspend fun setGameStatus(e: Entry<Game>, status: GameStatus) = saveGame(e.id, e.value.copy(status = status))
 
     suspend fun deleteGame(e: Entry<Game>) = put(Kind.GAME, e.id, Game.serializer(), e.value, deleted = true)
+
+    /** Everything as one JSON document: { kind: [ { id, updatedAt, ...record } ] }. */
+    suspend fun export(): String = buildJsonObject {
+        listOf(Kind.TASK, Kind.PROJECT, Kind.RHYTHM, Kind.RHYTHM_EVENT, Kind.WISH, Kind.GAME).forEach { kind ->
+            put(kind, buildJsonArray {
+                dao.all(kind).first().forEach { r ->
+                    add(JsonObject(mapOf("id" to JsonPrimitive(r.id), "updatedAt" to JsonPrimitive(r.updatedAt)) + (TendJson.parseToJsonElement(r.data) as JsonObject)))
+                }
+            })
+        }
+    }.toString()
 
     // Sync support
 

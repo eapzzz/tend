@@ -11,8 +11,28 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.Serializable
+import tend.core.BalanceSnapshot
+import tend.core.TendJson
 
 data class ServerConfig(val url: String, val clientId: String, val clientSecret: String)
+
+/** User preferences; stored as one JSON blob so adding a field needs no migration. */
+@Serializable
+data class Prefs(
+    /** New tasks captured while looking at a day land on that day; otherwise in Inbox. */
+    val captureToShownDay: Boolean = true,
+    val haptics: Boolean = true,
+    val reducedMotion: Boolean = false,
+    /** The small burst and "day done" card. */
+    val celebrate: Boolean = true,
+    val startTab: String = "TASKS",
+    val showDoneInPlan: Boolean = true,
+    /** Rhythms that are past their usual interval show up on Today. */
+    val rhythmsOnToday: Boolean = true,
+    /** Wishes you can afford show up on Today. */
+    val wishesOnToday: Boolean = true,
+)
 
 data class SyncStatus(val lastSuccess: Long? = null, val error: String? = null, val running: Boolean = false)
 
@@ -22,6 +42,26 @@ class Settings(context: Context) {
     private val _server = MutableStateFlow(load())
     val server: StateFlow<ServerConfig?> = _server
     val status = MutableStateFlow(SyncStatus(lastSuccess = prefs.getLong("lastSync", 0).takeIf { it > 0 }))
+
+    private val _prefs = MutableStateFlow(prefs.getString("prefs", null)?.let { runCatching { TendJson.decodeFromString(Prefs.serializer(), it) }.getOrNull() } ?: Prefs())
+    val ui: StateFlow<Prefs> = _prefs
+
+    fun update(change: (Prefs) -> Prefs) {
+        val next = change(_prefs.value)
+        _prefs.value = next
+        prefs.edit().putString("prefs", TendJson.encodeToString(Prefs.serializer(), next)).apply()
+    }
+
+    /** Last balance the server reported, so the wishlist is useful before the first sync of a session. */
+    var lastBalance: BalanceSnapshot?
+        get() = prefs.getString("balance", null)?.let { runCatching { TendJson.decodeFromString(BalanceSnapshot.serializer(), it) }.getOrNull() }
+        set(v) = prefs.edit().apply { if (v == null) remove("balance") else putString("balance", TendJson.encodeToString(BalanceSnapshot.serializer(), v)) }.apply()
+
+    fun forgetServer() {
+        prefs.edit().remove("balance").remove("url").remove("clientId").remove("secret").putLong("cursor", 0).remove("lastSync").apply()
+        _server.value = null
+        status.value = SyncStatus()
+    }
 
     var cursor: Long
         get() = prefs.getLong("cursor", 0)

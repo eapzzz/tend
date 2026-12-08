@@ -36,7 +36,7 @@ import tend.core.TendJson
 class SyncClient(private val repo: Repo, private val settings: Settings) {
     private val http = OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build()
     private val lock = Mutex()
-    val balance = MutableStateFlow<BalanceSnapshot?>(null)
+    val balance = MutableStateFlow(settings.lastBalance)
 
     suspend fun sync(): Result<Unit> = lock.withLock {
         val server = settings.server.value ?: return Result.failure(IllegalStateException("Brak serwera w ustawieniach"))
@@ -84,6 +84,7 @@ class SyncClient(private val repo: Repo, private val settings: Settings) {
     private fun fetchBalance(server: ServerConfig) {
         balance.value = runCatching { TendJson.decodeFromString(BalanceSnapshot.serializer(), call(server, "/api/balance")) }
             .getOrElse { balance.value?.copy(status = "stale") ?: BalanceSnapshot("error") }
+        balance.value?.takeIf { it.status == "ok" }?.let { settings.lastBalance = it }
     }
 
     private fun call(server: ServerConfig, path: String, json: String? = null): String {

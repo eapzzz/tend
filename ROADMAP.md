@@ -7,10 +7,10 @@ with the evidence named in its exit line. Update the status column after deliver
 | --- | --- |
 | M0 Planning foundation | Done (2026-11-04), revised 2026-12-08 |
 | M1 Skeleton and shared core | Done (2026-12-08): core 20 + server 9 tests pass |
-| M2 Native tasks and rhythms, offline | In progress: signed release APK installed on the Pixel; flows checked in an emulator; full Pixel check and latency not done |
+| M2 Native tasks and rhythms, offline | In progress: redesigned UI (day timeline, task sheet, quick add, projects, rhythm history, insights, settings) on the Pixel, reviewed with synthetic data in a separate dev build; owner review, reminders and latency not done |
 | M3 Server, sync, deployment | In progress: deployed on the homelab behind Cloudflare Access; the Pixel authenticates with a service token and syncs; restore not tested |
 | M4 Full task workflow and native entry points | Not started |
-| M5 Wishlist and games with live integrations | In progress: read-only Sure balance verified on the real instance and shown on the Pixel; Steam, games data and affordability notification not started |
+| M5 Wishlist and games with live integrations | In progress: Sure balance live on the Pixel and cached between launches; shop-link autofill (Open Graph/JSON-LD parser, unit-tested, not tried on real shops); Steam search and covers (covers checked on the device); HowLongToBeat, Steam achievements and affordability notification not started |
 | M6 Browser companion | Not started |
 | M7 Daily-use release | Not started |
 

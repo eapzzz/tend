@@ -52,19 +52,29 @@ Browser shortcuts are in-app shortcuts, not promised system-wide hotkeys.
 
 ## Appearance
 
-The initial default is dark graphite with a subtle sage accent. Surfaces should
-remain distinct without pure-black backgrounds or bright borders around every row.
-The following are prototype seeds, not accessibility-approved final tokens:
+The first build used dark graphite with a sage accent; the owner rejected it on
+2026-12-08 as generic "AI colours". The current direction, implemented in
+`android/.../ui/Theme.kt`, is a plum-ink night with a warm marigold accent and a
+set of named hues that items carry themselves (Tiimo/Structured-style colour and
+symbol per task, project, rhythm and wish). Contrast still needs a formal check.
 
-| Role | Candidate |
+| Role | Token |
 | --- | --- |
-| Background | `#121512` |
-| Base surface | `#191D19` |
-| Raised surface / capsule | `#252B25` |
-| Primary text | `#E2E8DE` |
-| Secondary text | `#BAC4B5` |
-| Accent | `#B3D19F` |
-| Text on accent | `#1D3617` |
+| Background (night) | `#1A1625` |
+| Surfaces 1 / 2 / 3 | `#221D30` / `#2B2540` / `#352E4C` |
+| Hairline | `#40385A` |
+| Text / muted / faint | `#F4EFFB` / `#A9A0BF` / `#6F6787` |
+| Accent (add, now, active tab) | `#FFC55C` on `#2A1B00` |
+| Danger (overdue only) | `#FF8A7A` |
+
+Item hues are stored by name on the record (coral, peach, marigold, lime, mint,
+teal, sky, periwinkle, lilac, rose, sand, slate), so clients can render them in
+their own palette. Items without a hue get a stable one derived from their id.
+
+Typography: Bricolage Grotesque (variable width and optical size) for display
+numbers and titles, Figtree for interface text; both SIL OFL 1.1, licences ship
+in the app. The memorable elements are the day timeline of coloured capsules and
+the inline-highlighted quick add; everything else stays quiet.
 
 Use semantic color roles for task priority, hard deadlines, errors, and selection.
 Check actual contrast before approving a component. Do not encode meaning through
