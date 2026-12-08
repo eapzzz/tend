@@ -1,100 +1,77 @@
-# Rytli — ustalenia projektu
+# Tend — ustalenia projektu
 
-Stan na **4 listopada 2026**: dokumentacja i przygotowanie repozytorium.
-Aplikacja nie jest jeszcze zaimplementowana ani wdrożona.
+Stan na **8 grudnia 2026**: plan zatwierdzony, trwa implementacja. Nic nie jest
+jeszcze gotowe do codziennego użytku, dopóki [roadmapa](../../ROADMAP.md) nie powie inaczej.
 
 ## Co budujemy
 
-Osobistą aplikację łączącą zadania, zapisywanie okresowych czynności, wishlistę
-większych zakupów i kolejkę gier. Ma zastąpić Todoist. Obecne zadania właściciel
-przepisze ręcznie; synchronizacja z Todoist nie jest potrzebna.
+Osobistą aplikację „Tend” (ang. *dbać, doglądać*): zadania, „kiedy ostatnio”
+(rytmy), wishlista większych zakupów i kolejka gier. Zastępuje Todoist; obecne
+zadania właściciel przepisze ręcznie.
 
-Na telefonie ma działać natywne APK. Urządzenie to Google Pixel z Androidem 17
-według informacji właściciela; dokładny model i wersja systemu wymagają sprawdzenia.
-Na komputerze korzystamy z przeglądarki. Dane przechowuje prywatny serwer w homelabie,
-dostępny również poza domem bez VPN. Początkowo aplikacja jest dla jednej osoby.
+- Telefon: **w pełni natywna** aplikacja (Kotlin + Jetpack Compose), bez WebView i PWA.
+- Komputer: strona w przeglądarce.
+- Dane: jeden kontener Dockera w homelabie (serwer + SQLite), dostęp z zewnątrz
+  przez Cloudflare Tunnel, bez VPN.
+- Dla jednej osoby.
+
+## Zasada nr 1: spokojnie i bez obowiązków (ADHD)
+
+Aplikacja nie może stać się kolejnym obowiązkiem ani ścianą funkcji, ale ma mieć
+fajne, przyjemne rzeczy.
+
+- Zapis to tytuł + Enter. Reszta jest opcjonalna.
+- Bez streaków, czerwonych stosów zaległości i liczników na ikonie.
+- Rytmy tylko obserwują; przypomnienia włącza się samemu.
+- Zaawansowane rzeczy (podzadania, sekcje, filtry) nie zaśmiecają ekranu, dopóki
+  się ich nie użyje.
+- Fajne rzeczy nagradzają, a nie wymagają: animacja i haptyka przy odhaczeniu,
+  „stać cię już na monitor”, losowanie gry.
+
+Właściciel uważa, że zbyt restrykcyjne podejście też byłoby złe — dostroimy to
+na prawdziwym używaniu.
 
 ## Zadania
 
-Najważniejsze jest bardzo szybkie zapisywanie myśli. Sam tytuł wystarcza do zapisu;
-wybieranie projektu czy daty jest opcjonalne. Telefon zapisuje lokalnie i synchronizuje
-w tle. Można od razu wpisywać kolejne zadanie bez ponownego otwierania formularza.
-
-Potrzebne są projekty i sekcje, tagi, priorytety, podzadania, filtry, cykliczność,
-historia i natywne przypomnienia. Osobno przechowujemy:
-
-- kiedy chcę się tym zająć;
-- do kiedy musi być gotowe, czyli deadline;
-- kiedy aplikacja ma przypomnieć.
-
-Przesunięcie planu nie przesuwa automatycznie deadline'u. Nie ma wymogu nadawania
-daty każdemu zadaniu. Długie tematy, np. nauka Vima lub Dvoraka, mogą zawierać kroki
-i notatkę; krótkie czynności, np. odkurzanie czy zmywarka, trafiają szybko do Inboxu
-lub widoku Dziś. Dziś jest widokiem aplikacji, a nie tagiem utrzymywanym ręcznie.
+Bardzo szybki zapis, lokalnie na telefonie, synchronizacja w tle. Projekty, tagi,
+priorytety, podzadania, cykliczność, natywne przypomnienia w czasie rzeczywistym,
+widżet i kafelek w panelu szybkich ustawień. Osobno: kiedy się zajmę, deadline
+i przypomnienie. Dziś jest widokiem, nie tagiem. Długie plany (Vim, Dvorak) mają
+notatkę i kroki.
 
 ## Rytmy
 
-Zapisujemy pojedyncze wykonania: golenie, obcięcie paznokci, pranie kołdry,
-ścieranie kurzu czy czyszczenie komputera. Pokazujemy czas od ostatniego wykonania,
-historię oraz częstotliwość wynikającą z danych. Można dopisać wcześniejsze wykonanie,
-poprawić datę i cofnąć przypadkowe kliknięcie.
+Pojedyncze wykonania: golenie, paznokcie, kołdra, kurze, czyszczenie komputera.
+„Ostatnio 6 dni temu · zwykle co 8–11 dni”. Dopisywanie wstecz, poprawianie, cofanie.
+Rytm można zaplanować jako zadanie; odhaczenie zapisuje wykonanie raz.
 
-Przypomnienia są opcjonalne i domyślnie wyłączone. Sam upływ czasu nie zamienia
-obserwowanej czynności w zaległe zadanie. Ilości, czas ćwiczeń i codzienne serie
-nie są obecnym zakresem.
+## Zakupy
 
-Wybrany kierunek projektu: czynność można zaplanować jako zadanie. Zaplanowanie
-nie zapisuje wykonania; odhaczenie zadania zapisuje je raz także w historii rytmu.
-
-## Większe zakupy i Sure
-
-Chodzi o rzeczy takie jak telefon, monitor, komputer, waga czy myszka.
-W pierwszej wersji korzystamy z salda jednego wybranego konta w Sure i ceny rzeczy.
-Każdy cel porównujemy z tym saldem osobno: procent pokrycia ceny, brakująca kwota
-lub hipotetyczne saldo po tym jednym zakupie. Kwoty w przykładach dokumentacji
-są fikcyjne.
-
-Nie wdrażamy rozdzielania pieniędzy na skarbonki, rezerw na wydatki, budżetowania,
-prognozowania daty zakupu ani kolejności finansowania celów. To wcześniejsze pomysły,
-które zostały uproszczone. Oznaczenie rzeczy jako kupionej nie tworzy transakcji
-w Sure i nie odejmuje ręcznie kwoty od pobranego salda.
-
-Pokazujemy stan i aktualność danych. Zgodność API z konkretną instalacją Sure
-wymaga sprawdzenia; nie połączono jeszcze żadnego prawdziwego konta.
+Większe rzeczy. Każda porównywana osobno z saldem jednego konta w Sure: procent,
+brakująca kwota albo saldo po zakupie. Bez skarbonek i planowania wydatków.
 
 ## Gry
 
-Własna kolejka gier z ich statusem oraz dostępnymi danymi Steam: czasem gry
-i osiągnięciami. Osiągnięcia i ukończenie fabuły są różnymi informacjami.
-Automatyczne ukończenie fabuły na podstawie samych godzin nie jest wiarygodną funkcją.
+Własna kolejka ze statusem, czas gry i osiągnięcia ze Steama. Długość gry z
+HowLongToBeat albo IGDB — do sprawdzenia, co da się legalnie i stabilnie pobierać.
 
-Pożądana jest integracja z HowLongToBeat. Nie potwierdzono jednak oficjalnego
-publicznego API ani stabilnej ścieżki automatycznego dostępu. Trzeba to zbadać;
-link i ręczne wpisanie szacowanego czasu pozostają ścieżką awaryjną.
+## Wygląd
 
-## Wygląd i obsługa
+Material 3, z wyczuciem. Ciemny grafit z przygaszoną zielenią. Pływająca,
+półprzezroczysta kapsułka z rozmyciem tła („Liquid Glass, ale MD3”). Płynne,
+szybkie animacje, które nigdy nie blokują kolejnej akcji.
 
-Material Design 3 jest jednym z najważniejszych wymagań. Styl ma być dopracowany,
-spójny i umiarkowany. Istotne są animacje, interaktywność i oderwana od dolnej
-krawędzi kapsułka nawigacyjna. Motyw ma być ciemny, ale nie musi być czarny.
-Szczegóły projektu wizualnego właściciel pozostawił projektantowi.
+## Logowanie i dostęp
 
-Wybrany punkt wyjścia: grafit z przygaszoną zielenią i cztery zakładki — Zadania,
-Rytmy, Zakupy, Gry. Dziś jest wewnątrz Zadań. To decyzje projektowe do zweryfikowania
-na prototypie, a nie gotowe, zaakceptowane zrzuty ekranu.
+Strona schowana za Cloudflare Access (logowanie Google). Aplikacja na telefonie
+ma w ustawieniach adres serwera i dane tokenu serwisowego Access, które wysyła
+w nagłówkach. Serwer dodatkowo sprawdza token Access, więc obejście tunelu nic nie da.
 
-Przewidujemy dopasowanie wybranych kolorów, gęstości list, widocznych szczegółów,
-filtrów, widoku startowego i zachowania przypomnień. Domyślna konfiguracja ma być
-od razu wygodna. Potrzebne są też natywne widżety oraz akcja w panelu szybkich ustawień.
+## Powiadomienia
 
-## Dalsza praca
+Przypomnienia ustawia telefon (systemowe alarmy) — działają co do minuty, także
+offline. Zmiany z komputera docierają przez pusty sygnał „zsynchronizuj się”
+z Firebase (bez treści zadań).
 
-Nazwa wybrana na potrzeby repozytorium: **Rytli**. Kod i dokumentacja są publiczne;
-dane, klucze integracji i szczegóły prywatnej instalacji pozostają prywatne.
-Commity są po angielsku w formacie Conventional Commits.
-
-Następne etapy to projekt interakcji, wspólne kontrakty danych, natywny rdzeń zadań,
-synchronizacja i przeglądarka, przypomnienia oraz kolejne sekcje. Dodatkowe pomysły
-są oddzielone od obowiązującego zakresu. Szczegóły zawierają
-[plan etapów](../../ROADMAP.md), [rejestr decyzji](../product/decisions.md)
-i [przekazanie pracy agentom](../handoff.md).
+Szczegóły: [decyzje](../product/decisions.md), [architektura](../engineering/architecture.md),
+[self-hosting](../operations/self-hosting.md).

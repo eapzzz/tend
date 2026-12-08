@@ -1,26 +1,24 @@
 # Domain data and synchronization
 
-Status: semantic design, not a database migration or implemented wire protocol.
-Settle detailed schemas before independent clients implement incompatible contracts.
+Status: selected design (2026-12-08), implemented in `core`, `server` and `android`.
 
 ## Planned entities
 
 | Entity | Important fields / relationships |
 | --- | --- |
 | Project / section / tag | Stable ID, name, order, optional hierarchy, lifecycle state. |
-| Task | Title, notes, optional project/section/parent, priority, order, tags, dates, completion state, revision. |
+| Task | Title, notes, optional project/section/parent, priority, order, tags, dates, completion state, sync fields. |
 | Recurrence rule / task occurrence | Calendar or completion-relative rule; stable occurrence identity and completion history. |
 | Reminder | Target occurrence/tracker, scheduling rule, enabled state; device scheduling state is separate. |
 | Rhythm | Name, optional group, optional reminder rule, archived state. |
-| Rhythm event | Actual event time, record time, optional note, revision/tombstone, optional unique source task occurrence. |
+| Rhythm event | Actual event time, record time, optional note, tombstone, optional unique source task occurrence. |
 | Purchase goal | Title, price/currency, optional link/image/note, order, purchased/archived state. |
 | Account balance snapshot | Selected external account reference, signed amount/currency, fetch time, source timestamp when available, status. |
 | Game | User-facing title, user status, optional matched source IDs and notes. |
 | Game source snapshot | Provider, playtime, achievement data, estimated lengths, fetched time, availability/error state. |
-| Client mutation | Unique operation ID, client ID, target ID, base revision, payload, queue state. |
 
 Use stable client-generated IDs so offline records and their references survive
-retries. Include server revisions and deletion tombstones in synchronized records.
+retries. Synced records carry `updatedAt`, `deleted`, and `seq` (see below).
 Do not put actual account identifiers or source snapshots into public fixtures.
 
 ## Date semantics
@@ -79,39 +77,31 @@ goal currency. A currency mismatch has an explicit unavailable-comparison state;
 do not manufacture an exchange rate. Foreign-exchange conversion is a separate
 future decision. Snapshot fetch time is not necessarily the bank's update time.
 
-## Offline mutation lifecycle
+## Synchronization (simple by design)
 
-1. Validate a user operation and persist its domain change plus outbox entry in
-   one local transaction. Then acknowledge the save in the UI.
-2. Retry persisted operations with stable operation IDs after connectivity returns.
-3. Authenticate and validate on the server. Apply operations transactionally and
-   return the canonical revision; replay returns the same logical result.
-4. Pull changes with an opaque server cursor, merge, and acknowledge the local
-   operation. Losing an acknowledgment must not duplicate the effect on retry.
-5. Retain pending/rejected/conflicting state visibly and preserve recoverable values.
+One person, a phone and a browser. Conflicts are rare, so the protocol is small:
 
-Cursor expiry requires a defined full-resync path that preserves unsent mutations.
-Server rejection must not simply discard locally acknowledged input. Order dependent
-operations and use explicit compensation when an undo races an in-flight mutation.
+1. Every synced record has a client-generated UUID, `updatedAt` (epoch ms of the
+   last local edit), a `deleted` flag (tombstone), and a server-assigned `seq`.
+2. The phone saves an edit and marks the record dirty in one Room transaction. The
+   UI never waits for the network.
+3. **Push:** `POST /api/sync/push` with whole dirty records. The server keeps the
+   incoming record if its `updatedAt` is newer than or equal to the stored one
+   (last write wins per record), assigns the next `seq`, and returns the result.
+   Re-sending the same record is harmless, so retries are idempotent.
+4. **Pull:** `GET /api/sync/pull?since=<seq>` returns every record with a larger
+   `seq`. The phone applies them unless it holds a newer dirty local edit.
+5. Deletions are tombstones, so a stale device cannot resurrect a record.
 
-## Conflicts and deletion
+Rhythm events are immutable records with their own IDs; logging the same event twice
+is the same record. A task linked to a rhythm logs its event with an ID derived from
+the task occurrence, so completing it on two devices still produces one event.
 
-- Use revisions to detect conflicting changes, not client wall-clock timestamps
-  as a universal winner. Automatically merge demonstrably independent fields only.
-- Preserve and expose incompatible task title/date edits rather than silently
-  losing the earlier value. A material-conflict UX is a required design task.
-- Treat completion, recurrence generation, and linked rhythm events as domain
-  operations, not independent field patches.
-- Use tombstones so a stale device cannot resurrect deleted data. Define retention
-  and full-resync semantics before purging tombstones.
-- Keep user-owned game status separate from provider statistics. Refreshing a
-  snapshot cannot mark a game complete or overwrite a personal note.
-- Keep device-only alarm identifiers separate from synchronized reminder intent.
+Shortcut: last-write-wins trusts device clocks (NTP-synced phones and PCs). If lost
+edits ever show up in practice, add per-field merge or a revision check then.
 
-## Shared contract gate
+## Integration data
 
-Before Android, web, and server work proceeds independently, agree on entity IDs,
-date types, money representation, mutation envelopes, revision conflicts, cursors,
-error shapes, and idempotency retention. Add synthetic cross-client fixtures for
-these semantics. The documentation foundation does not pretend those API details
-are already finalized.
+Provider snapshots (Sure balance, Steam playtime/achievements, game lengths) live
+in separate server-side records and never overwrite the owner's own fields such as
+game status or notes.

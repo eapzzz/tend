@@ -1,6 +1,7 @@
 # Requirements and acceptance criteria
 
-These are planned outcomes, not implemented capabilities. The
+Acceptance criteria for the implementation. Track delivery status in the
+[roadmap](../../ROADMAP.md). The
 [decision register](decisions.md) distinguishes owner requirements from selected
 design defaults. Future work must preserve those semantics.
 
@@ -64,9 +65,10 @@ transfer, future affordability forecast, or grocery-list module.
 | --- | --- | --- |
 | X01 | Native Android. | Deliver an installable APK with native UI and platform integrations; a mobile website is not the phone deliverable. |
 | X02 | Browser editing. | A computer browser can create and edit the same private records through the service, with keyboard navigation and an adaptive desktop layout. |
-| X03 | Publicly reachable private service. | Access works outside the home without VPN and requires authentication. Application data and integration secrets are not public. |
+| X03 | Publicly reachable private service. | Access works outside the home without VPN through Cloudflare Access (Google login in the browser, service token in the APK). The server verifies the Access JWT; application data and integration secrets are not public. |
 | X04 | Coherent offline sync. | Pending operations survive restarts, retries are idempotent, deletions do not resurrect, and material conflicting edits are recoverable. |
-| X05 | Material design and motion. | A restrained Material 3 system, dark non-black default, floating capsule navigation, responsive motion, and haptics are reviewed as core product behavior. |
+| X05 | Material design and motion. | A tasteful Material 3 system, dark non-black default, translucent blurred floating capsule, responsive motion, and haptics are reviewed as core product behavior. |
+| X11 | Calm by default. | A new user can save a task with only a title; no streaks, badges, or punitive overdue styling; advanced controls appear only once used or requested. |
 | X06 | Customization. | Provide a coherent default plus selected appearance, density, navigation/start-view, filtering, gesture, and reminder preferences. Exact controls are designed progressively, not all exposed on first launch. |
 | X07 | Android entry points. | Support a home-screen task/capture widget and a Quick Settings capture action. These are distinct Android surfaces and must be validated separately. |
 | X08 | Recoverability. | Define data export, service backup/restore, and Android signing-key custody before relying on the app as the owner's primary organizer. |

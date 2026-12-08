@@ -1,97 +1,71 @@
-# Architecture direction
+# Architecture
 
-Status: recommended implementation defaults, not existing code or deployment.
-Versions and package choices must be verified against official documentation at
-implementation time. No application directories are scaffolded in this foundation.
+Status: selected and being implemented (2026-12-08). See the
+[decision register](../product/decisions.md) for why each choice was made.
 
 ## System shape
 
 ```mermaid
 flowchart LR
-    Android[Native Android UI] --> Local[Room database and durable outbox]
-    Local <-->|Authenticated HTTPS sync| API[Private Rytli API]
-    Web[Desktop browser UI] <-->|Authenticated HTTPS| API
-    API --> DB[(PostgreSQL)]
-    API --> Sure[Sure read adapter]
-    API --> Steam[Steam read adapter]
-    API -. conditional .-> HLTB[HLTB enrichment adapter]
-    DB --> Backup[Encrypted off-host backup]
+    Android[Native Android app] --> Room[(Room: local data + outbox)]
+    Room <-->|HTTPS sync| CF[Cloudflare Access + tunnel]
+    Browser[Browser companion] <--> CF
+    CF --> Proxy[Reverse proxy] --> Server[Tend server: Ktor + SQLite + web files]
+    Server -->|internal Docker network| Sure[Sure]
+    Server --> Steam[Steam Web API]
+    Server -. data-only ping .-> FCM[Firebase Cloud Messaging] -.-> Android
 ```
 
-Android reads its local projection and applies mutations locally first. A durable
-outbox sends operations to the server; the server maintains canonical shared state
-and a change stream for clients. Task entry never waits for the network.
+The phone writes to its local database first and is fully usable offline. A small
+outbox pushes changes when the network is available; the server is the shared copy
+the browser edits. Reminders are scheduled on the phone, so they fire on time even
+when the server or network is down.
 
-The browser uses the same domain contracts with optimistic feedback and explicit
-save/sync status. Durable browser caching and an outbox are recommended for capture;
-full parity with Android background behavior is not implied. Never claim a web edit
-is safely saved until it is persisted locally or acknowledged by the server.
-
-## Recommended stack
-
-| Layer | Starting choice | Reason / constraint |
-| --- | --- | --- |
-| Android | Kotlin, Jetpack Compose, Material 3 | Native UI, motion, accessibility, and Android integration. |
-| Android persistence | Room | Queryable local records and a persistent mutation queue. |
-| Android background work | WorkManager for sync, platform alarms for reminders | Distinct scheduling responsibilities; exact timing has permission constraints. |
-| Web | React and TypeScript | Adaptive desktop interaction using the same API model. |
-| API | Fastify and TypeScript | Small typed service with explicit request validation. |
-| Shared storage | PostgreSQL | Transactions, stable identifiers, constraints, and backup tooling. |
-| Initial deployment | Docker Compose and an HTTPS reverse proxy | Fits a personal homelab without introducing a cluster. |
-| API contract | Versioned HTTP JSON API documented with OpenAPI | Native and browser implementations share explicit semantics. |
-
-These are selected defaults, not owner-imposed framework requirements. Change a
-choice when a concrete implementation concern justifies it, and record the reason.
-Do not add queues, Redis, Kubernetes, GraphQL, or microservices without demonstrated need.
-
-## Boundaries
-
-- Domain logic covers tasks, dates, task occurrences, rhythm events, price coverage,
-  and game statuses. Keep it independent of third-party response formats.
-- Integration adapters normalize upstream data and store source/freshness metadata.
-  Their failure must not disable local task capture or rhythm logging.
-- Background integration refresh is serialized/coalesced where needed and respects
-  provider limits. Do not fetch per card during rendering.
-- The service handles integration credentials. Android and web get only the derived
-  private data they need, never Sure/Steam service keys.
-- Local settings and cached projections are separate from canonical records so
-  a stale integration snapshot cannot overwrite an owner's edit.
-
-## Authentication and public access
-
-The service is reachable without VPN but is private after authentication. Disable
-public registration for the initial single-user installation. Choose built-in
-authentication or an existing supported identity provider after homelab discovery;
-do not invent an existing provider or domain.
-
-Browser sessions need secure cookie handling and request-origin/CSRF protection as
-applicable. The APK needs revocable sessions with refresh credentials protected by
-platform storage. Authentication must also cover synchronization, attachments, and
-integration endpoints. Keep PostgreSQL and administrative endpoints private.
-
-## Push and reminders
-
-Local reminders for already synchronized records do not depend on a live connection.
-Desktop-origin changes require sync before the phone can schedule them. Select a
-push transport before claiming prompt remote scheduling; compare a standard Android
-push service with the maintenance cost of self-hosted alternatives. A permanent
-background socket or periodic polling alone is not a guarantee of immediate delivery.
-
-Prefer data-minimal update hints; fetch private record contents over the authenticated
-API. Push delivery is a synchronization aid, not the only copy of a reminder.
-
-## Suggested future repository layout
+## Repository layout
 
 ```text
-apps/android/       native client
-apps/web/           browser client
-server/            API, synchronization, integration jobs
-contracts/         API schema and cross-client fixtures
-deploy/            sanitized deployment templates
-docs/              product and technical decisions
+core/      pure Kotlin: models, quick-add parser, rhythm stats, money math, sync DTOs
+server/    Ktor API, SQLite storage, sync, integrations, serves web/dist
+android/   native app (Compose, Room, WorkManager, alarms, widgets, tile)
+web/       browser companion (TypeScript), built into the server image
+deploy/    sanitized Compose template; live config stays on the host
 ```
 
-Create these only when their work package is authorized. Keep live deployment
-configuration, service data, and signing credentials outside tracked directories.
+`core` has no Android or server dependencies and is unit-tested on the JVM. Both the
+app and the server depend on it, so parsing and calculations behave identically.
+
+## Stack
+
+| Layer | Choice |
+| --- | --- |
+| Android | Kotlin, Jetpack Compose, Material 3 (Expressive APIs where stable enough), Room, WorkManager, AlarmManager, Glance |
+| Server | Kotlin, Ktor, SQLite (WAL) via JDBC, kotlinx.serialization |
+| Web | TypeScript SPA, keyboard-first; calls the same JSON API |
+| Deploy | One Docker image, one Compose service, attached to the host's reverse-proxy network |
+
+Do not add PostgreSQL, Redis, queues, GraphQL, or microservices without a measured need.
+
+## Authentication
+
+Cloudflare Access sits in front of the public hostname:
+
+- **Browser:** Access application with a Google identity policy for the owner.
+- **APK:** an Access service token. The app stores the client ID and secret
+  (encrypted) and sends them as `CF-Access-Client-Id` / `CF-Access-Client-Secret`.
+- **Server:** verifies the `Cf-Access-Jwt-Assertion` header against the team's
+  public keys and the application audience tag. Requests reaching the container by
+  any other path (for example the LAN side of the reverse proxy) are rejected.
+  A development flag disables the check for local runs only.
+
+## Real-time updates
+
+- Reminders: `AlarmManager` exact alarms scheduled locally from synced data.
+- Phone UI: syncs on open, on pull-to-refresh, periodically via WorkManager, and on
+  an FCM data-only ping that says "something changed" (no task content).
+- Browser: polls or listens on a server-sent event stream while open.
+
+FCM needs a Firebase project and `google-services.json`, which stay private. The app
+builds and works without them; pings simply are not received.
+
 See [data and sync](data-and-sync.md), [integrations](integrations.md), and
 [self-hosting](../operations/self-hosting.md).

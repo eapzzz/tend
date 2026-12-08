@@ -1,12 +1,10 @@
-# Working on Rytli
+# Working on Tend
 
 ## Current phase
 
-This repository starts as documentation and repository tooling only. The latest
-bootstrap request authorizes publishing that foundation, not implementing or
-deploying the application. A subsequent user request can advance the phase;
-update the status documents when it does. Do not treat this note as a requirement
-to ask again when implementation has already been authorized in the current chat.
+Implementation was authorized on 2026-12-08. Work milestone by milestone as in
+the [roadmap](ROADMAP.md) and keep its status table honest. Deploying to the
+owner's homelab still needs the owner's go-ahead in the current chat.
 
 ## Read before work
 
@@ -30,7 +28,10 @@ additional confirmed user demands. Preserve this distinction when updating docs.
   reported Sure balance. Do not add allocation, budgeting, or reserved savings.
 - Steam achievement completion is not universal story completion.
 - HowLongToBeat automation is conditional research, not a verified API contract.
-- Material 3, a dark non-black default, motion, and interaction quality are core requirements.
+- Material 3, a dark non-black default, a translucent floating capsule, motion, and
+  interaction quality are core requirements.
+- Calm by default: the owner has ADHD. Avoid chores, streaks and guilt UI; keep
+  enjoyable optional touches.
 
 ## Implementation and collaboration
 

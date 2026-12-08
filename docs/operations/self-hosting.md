@@ -1,65 +1,60 @@
-# Self-hosting plan
+# Self-hosting
 
-Status: planning only. No host was accessed or changed during repository bootstrap.
-Do not copy unrelated homelab details or credentials into this public repository.
+Target: the owner's existing Docker Compose homelab (managed with Dockge, possibly
+Portainer later). Keep real hostnames, tokens, and paths out of this public repo;
+[`deploy/compose.example.yaml`](../../deploy/compose.example.yaml) is the template.
 
-## Deployment prerequisites
+## Shape
 
-Before creating a real deployment, discover the available host, domain/DNS,
-reverse proxy, container management, identity setup, backup destination, and
-installed Sure version. The owner's required outcome is external access without
-a VPN, with private authenticated data.
+- One stack, one container: `tend` (Ktor server + built web app).
+- Data: a single SQLite database in a bind-mounted app-data directory.
+- No published ports. The container joins the host's shared reverse-proxy network;
+  the reverse proxy routes the Tend hostname to `tend:8080`, and the existing
+  Cloudflare Tunnel reaches the reverse proxy.
+- Sure is read over the internal Docker network, not over the internet.
 
-Recommended initial shape: one API service, PostgreSQL on a private container
-network, persistent volumes, and an HTTPS reverse proxy. Add attachment storage
-only when a feature needs it. Keep database ports and administration endpoints
-off the public interface. Do not introduce a cluster for a single-user application.
+## Cloudflare Access
 
-## Configuration and secrets
+1. Create an Access application for the Tend hostname.
+2. Policy "owner": allow the owner's Google identity (browser).
+3. Policy "phone": Service Auth with a dedicated service token (APK).
+4. Give the container the team domain and the application audience tag
+   (`TEND_ACCESS_TEAM_DOMAIN`, `TEND_ACCESS_AUD`). The server verifies the
+   `Cf-Access-Jwt-Assertion` header and rejects requests without a valid token.
+5. In the app: Settings → Server → URL, service-token client ID and secret.
 
-- Store live environment configuration outside Git; commit only sanitized templates.
-- Keep Sure/Steam credentials and push-provider secrets on the server.
-- Disable public registration for the initial installation; document account
-  bootstrap and recovery before enabling external access.
-- Establish session expiry and device revocation for browser and APK access.
-- Avoid logging task text, private activity history, tokens, or financial payloads
-  by default. Record operational failures with minimal necessary context.
+## Configuration
 
-No domain, IP, account ID, password, or deployment path is prescribed here. Runtime
-details should be documented privately when the actual environment is selected.
+Environment variables (live values in the host's `.env`, never in Git):
 
-## Backup and recovery
+| Variable | Purpose |
+| --- | --- |
+| `TEND_DB_PATH` | SQLite file path inside the container (default `/data/tend.db`). |
+| `TEND_ACCESS_TEAM_DOMAIN` / `TEND_ACCESS_AUD` | Cloudflare Access JWT verification. |
+| `TEND_DEV_NO_AUTH` | `true` only for local development. |
+| `TEND_SURE_URL` / `TEND_SURE_API_KEY` / `TEND_SURE_ACCOUNT_ID` | Sure balance (optional). |
+| `TEND_STEAM_API_KEY` / `TEND_STEAM_ID` | Steam enrichment (optional). |
+| `TEND_FCM_CREDENTIALS` | Path to a Firebase service-account file (optional). |
 
-Back up PostgreSQL and any later attachments, required configuration, and secrets
-with encryption and a copy outside the primary homelab host. Define retention and
-restoration steps. Prove restoration to a clean instance before relying on the app
-as the sole copy of personal organization data.
+Avoid logging task text, financial payloads, or tokens.
 
-Treat phone/server synchronization as distinct from backup. Deletions can synchronize
-correctly while still needing recovery from a backup. Define a safe restore/resync
-strategy that accounts for existing client outboxes and tombstones.
+## Backup and restore
 
-Provide an owner-readable export format for tasks, rhythm events, purchase goals,
-and personal game statuses. Preserve timestamps and relationships. Integration
-credentials do not belong in an ordinary data export.
+- Nightly: SQLite online backup (`VACUUM INTO`) to a dated file in the app-data
+  directory, triggered by a host systemd timer, keeping the last N copies.
+- Off-host copy of those files (destination still open, decision O07).
+- Restore: stop the container, put the backup file at `TEND_DB_PATH`, start it.
+  Phones keep their dirty records and push them again; pulled data reconciles by
+  `seq`. Prove a restore on a scratch container before relying on Tend alone.
+- Owner export: `GET /api/export` returns all records as JSON.
+
+## Updates
+
+Build the image from a checkout on the host (`docker compose build && docker compose
+up -d`), or pull a published image once CI publishes one.
 
 ## Android distribution
 
-Choose a stable application ID before the first durable installation; a possible
-namespace is `io.github.eapzzz.rytli`, pending validation. Choose APK delivery and
-update handling for the owner before declaring the client ready for daily use.
-
-Keep the signing keystore and passwords private, encrypted, and backed up separately.
-Upgrades must retain the application identity and signing identity so existing data
-and scheduled behavior survive. Never publish a signing key or use a debug build
-as the long-term distribution process.
-
-## Deployment acceptance
-
-Verify HTTPS and authenticated access from outside the home without VPN; ensure
-unauthenticated personal-data requests fail. Check a real browser-to-phone edit,
-service restart with pending client edits, recovery after a temporary outage, and
-the selected remote-update mechanism. Record actual backup/restore evidence.
-
-Local reminders for already known tasks should remain useful during a service
-outage; newly created remote tasks still require connectivity to reach the phone.
+Application ID `io.github.eapzzz.tend`. Sign release builds with a private keystore
+that is backed up separately and never committed. Debug builds are for development
+only; the same signing key must be kept for updates to preserve app data.

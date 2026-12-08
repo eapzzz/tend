@@ -1,8 +1,7 @@
-# Contributing to Rytli
+# Contributing to Tend
 
-Rytli currently contains planning documents and repository tooling. There is no
-application to build or run yet. Keep implementation work tied to the current
-maintainer request and the documented product scope.
+Tend is a Kotlin monorepo: `core` (shared domain logic), `server` (Ktor + SQLite),
+and `android` (Compose app). Keep work tied to the roadmap and documented scope.
 
 ## Language and commits
 
@@ -53,13 +52,14 @@ See [GitHub's commit documentation](https://docs.github.com/en/pull-requests/ref
 From the repository root:
 
 ```sh
+./gradlew test
 python3 scripts/check_docs.py
 git diff --check
 ```
 
-The first command checks local Markdown file links. It does not validate external
+`./gradlew test` runs the core and server unit tests. `check_docs.py` checks local Markdown file links. It does not validate external
 URLs or Markdown heading fragments. CI runs these checks using read-only repository
-permissions. Application checks will be added with the corresponding application code.
+permissions.
 
 ## Public repository hygiene
 

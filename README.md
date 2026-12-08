@@ -1,60 +1,58 @@
-# Rytli
+# Tend
 
-**Tasks, personal rhythms, things to buy, and games to play.**
+**Tasks, life rhythms, things to buy, and games to play — calmly, in one place.**
 
-Rytli is a planned personal organizer with a native Android app and a companion
-web app, backed by a self-hosted service. Its priorities are instant capture,
-thoughtful Material Design 3, purposeful motion, and ownership of personal data.
-The name suggests the rhythm of everyday life.
+Tend is a personal organizer: a fully native Android app plus a browser companion,
+backed by a small self-hosted server. It replaces Todoist with instant capture, tracks
+"when did I last…" moments without streak pressure, compares wishlist prices with a
+Sure account balance, and keeps a curated game queue with Steam progress.
 
-> **Status: planning foundation, 2026-11-04.** There is no application build,
-> deployed service, or working integration yet. This repository records the
-> product decisions and handoff for subsequent implementation work.
+> **Status: in development (2026-12-08).** Not ready for daily use yet; see the
+> [roadmap](ROADMAP.md) for what exists and what is verified.
 
-## The product
-
-| Area | Intended experience |
+| Area | Experience |
 | --- | --- |
-| Tasks | Replace Todoist with rapid capture, projects, tags, priorities, subtasks, separate planned dates and deadlines, recurrence, and native reminders. |
-| Rhythms | Record when something last happened and see elapsed time and frequency, with optional reminders. |
-| Wishlist | Compare larger purchase prices with the balance of a selected Sure account. |
-| Games | Maintain a curated backlog with Steam playtime and achievements; investigate HowLongToBeat enrichment. |
+| Tasks | Title + Enter capture, Today and Inbox, projects, tags, priorities, subtasks, separate planned date and deadline, native reminders. |
+| Rhythms | One tap logs "done"; see time since last and the typical interval. Reminders optional. |
+| Wishlist | Each item's price compared with one Sure account balance. |
+| Games | Your queue with status, Steam playtime and achievements. |
 
-The initial owner uses a Google Pixel and reports Android 17. The phone client
-must be a native APK, and the computer client must work in a browser. Both use
-the same private data through a homelab service reachable without a VPN.
+Design: Material 3 with tasteful Expressive touches, dark graphite, a translucent
+floating capsule, and motion that never blocks the next action. Calm by default.
 
-The visual direction is dark graphite rather than pure black, restrained
-Material 3 Expressive, carefully designed animations and haptics, and a floating
-capsule at the bottom. Concrete visual choices are delegated to design work.
+## Repository
 
-## Start here
-
-- [Polskie podsumowanie ustaleń](docs/pl/ustalenia.md)
-- [Product brief](docs/product/brief.md)
-- [Requirements and acceptance criteria](docs/product/requirements.md)
-- [Decision register: confirmed, selected defaults, and open](docs/product/decisions.md)
-- [Design direction](docs/design/direction.md) and [user flows](docs/design/flows.md)
-- [Architecture](docs/engineering/architecture.md) and [data and synchronization](docs/engineering/data-and-sync.md)
-- [Integrations and their limits](docs/engineering/integrations.md)
-- [Roadmap](ROADMAP.md) and [agent handoff](docs/handoff.md)
-- [Full documentation index](docs/README.md)
-
-## Contributing
-
-Read [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before working.
-Use English Conventional Commits. Current checks need Python 3.10 or later:
-
-```sh
-python3 scripts/check_docs.py
-git diff --check
+```text
+core/      shared Kotlin domain logic (parser, stats, money, sync DTOs)
+server/    Ktor + SQLite API and sync, Docker image
+android/   native Compose app
+deploy/    Compose template for self-hosting
+docs/      product, design and engineering decisions
 ```
 
-There are no Android, web, or server setup commands yet. Do not mistake the
-proposed architecture for implemented software.
+## Build
+
+Requires JDK 21+ and the Android SDK (`ANDROID_HOME` or `local.properties`).
+
+```sh
+./gradlew test                     # core + server tests
+./gradlew :android:assembleDebug   # debug APK
+./gradlew :server:run              # local server on :8080 (TEND_DEV_NO_AUTH=true)
+```
+
+## Documentation
+
+- [Polskie podsumowanie](docs/pl/ustalenia.md)
+- [Decisions](docs/product/decisions.md), [brief](docs/product/brief.md),
+  [requirements](docs/product/requirements.md), [ideas](docs/product/ideas.md)
+- [Design direction](docs/design/direction.md) and [flows](docs/design/flows.md)
+- [Architecture](docs/engineering/architecture.md), [data and sync](docs/engineering/data-and-sync.md),
+  [integrations](docs/engineering/integrations.md), [quality](docs/engineering/quality.md)
+- [Self-hosting](docs/operations/self-hosting.md), [handoff](docs/handoff.md)
+
+Read [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before contributing.
 
 ## Privacy and license
 
-The source is public; the owner's service, credentials, financial records,
-tasks, and activity history remain private. Examples in these documents are
-synthetic. This repository uses the [MIT License](LICENSE).
+Source is public; the owner's data, credentials and infrastructure details are not.
+Examples are synthetic. [MIT License](LICENSE).

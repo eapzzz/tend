@@ -29,7 +29,7 @@ owner's reported environment.
 - [OpenAPI specification](https://github.com/we-promise/sure/blob/main/docs/api/openapi.yaml):
   current upstream account/balance resources and authentication definitions.
 - [Transaction API documentation](https://github.com/we-promise/sure/blob/main/docs/api/transactions.md):
-  additional context; transaction writes are outside the Rytli initial integration.
+  additional context; transaction writes are outside the Tend initial integration.
 
 The owner's installed version, selected account, response fields, data freshness,
 credentials, and read-only behavior have not been checked. No balances or bank

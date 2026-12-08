@@ -1,12 +1,14 @@
 # Integrations
 
-Research baseline: **2026-11-04**. Public upstream documentation was inspected;
-no owner service, account, phone, or credential was connected or tested.
+Research baseline: **2026-11-04**, updated **2026-12-08**. No owner account or
+credential has been connected yet.
 References are collected in [sources](../research/sources.md).
 
 ## Sure
 
 **Goal:** read a selected account balance for independent purchase-price coverage.
+The owner's Sure runs as a Compose stack on the same host; the Tend server reads it
+over the shared internal Docker network, so no Sure endpoint needs to be public.
 The current upstream OpenAPI describes account/balance resources and API-key
 authentication. This does not establish what the owner's installed version supports.
 
@@ -16,7 +18,7 @@ Before implementing a live adapter:
    private configuration in issues or logs.
 2. Confirm the actual account response, currency, balance meaning, and freshness
    fields. Select the owner's intended cash account.
-3. Use a read-only credential/scope where supported; keep it on the Rytli service.
+3. Use a read-only credential/scope where supported; keep it on the Tend service.
 4. Normalize exact money amounts and source/fetch timestamps into a balance snapshot.
 5. Exercise success, stale data, unavailable service, revoked credentials, and
    mismatched currency using safe fixtures before live acceptance.
@@ -36,7 +38,7 @@ Do not present a fetch timestamp as proof of a recent underlying bank import.
 achievements. The Steam interfaces expose owned-game and achievement operations;
 available data depends on the profile, game, and usable credentials.
 
-- Keep provider app IDs separate from Rytli game IDs. Match explicitly and provide
+- Keep provider app IDs separate from Tend game IDs. Match explicitly and provide
   a correction path for editions, remasters, and similarly named games.
 - Use supported user-facing Web API access. Do not require publisher-only access
   or ship a service API key in the APK/browser bundle.
@@ -61,6 +63,10 @@ This is uncertainty, not proof that automation is forbidden or guaranteed to wor
 Before selecting an automatic adapter, verify current access conditions, permitted
 use, attribution, caching, and a maintainable data path. Do not bypass access controls
 or build core task functionality around a changing website endpoint.
+
+Alternative to evaluate first: IGDB (Twitch developer credentials) publishes
+time-to-beat estimates and cover art through an official API; check its current
+terms and data quality before choosing.
 
 Preserve a source-link/manual-duration path if automation is unavailable. Keep the
 source, estimate type, and freshness identifiable. Validate game and edition matching.
@@ -87,8 +93,8 @@ changes. Check current force-stop and battery-management behavior on the real ph
 do not promise delivery under every OS suppression state.
 
 WorkManager is for background synchronization, not a substitute for an exact
-user-selected reminder time. Prompt desktop-to-phone updates need a chosen push
-transport and connectivity. A change made while the phone is unreachable cannot
+user-selected reminder time. Prompt desktop-to-phone updates use FCM data-only
+"sync now" pings (no personal content) and need connectivity. A change made while the phone is unreachable cannot
 be locally scheduled until received.
 
 Completion and snooze actions must operate on a stable occurrence, tolerate repeated

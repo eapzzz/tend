@@ -1,6 +1,6 @@
 # Documentation map
 
-Baseline date: **2026-11-04**. All application behavior below is planned.
+Baseline **2026-11-04**, revised **2026-12-08**. Delivery status is in the roadmap.
 
 | Document | Purpose |
 | --- | --- |

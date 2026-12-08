@@ -1,7 +1,7 @@
 # Quality and acceptance
 
-No application checks have passed because no application exists yet. The initial
-repository checks validate documentation links and patch whitespace only.
+Automated checks: `./gradlew test` (core and server) and the documentation link
+check. Device behavior still needs the evidence below.
 
 ## Verification matrix
 

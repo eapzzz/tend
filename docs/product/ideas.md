@@ -1,36 +1,35 @@
 # Idea bank
 
-These are opportunities, not a checklist for initial implementation. Promote an
-idea into requirements and the roadmap only when it serves a real owner need.
-The confirmed scope and explicitly simplified money behavior take priority.
+The owner asked for creative, enjoyable features. The filter is the calm-by-default
+principle in the [brief](brief.md): an idea qualifies if it **rewards without
+demanding** — it is optional, quiet until used, and never adds a chore.
 
-## High-fit opportunities
+## Next up (good fit, small)
 
-| Idea | Benefit | Dependencies / status |
-| --- | --- | --- |
-| "Where I left off" note for a game | Remember the current quest and next action after a break. | Small extension after the curated backlog works. |
-| "I have 20 minutes" task filter | Find work with a suitable optional time estimate. | Optional estimates; duration is not a rhythm requirement. |
-| "Waiting for" task state | Track a reply, parcel, or dependency without clogging Today. | Define simple semantics before adding a new state. |
-| Purchase cooling-off date | Revisit an impulse purchase after an optional pause. | Separate from affordability and ordinary deadlines. |
-| Purchase receipt and warranty archive | Retain useful details after marking an item purchased. | Private attachments, storage, backup, and retention design. |
-| Link an owned item to maintenance rhythms | A computer can point to its cleaning history. | Requires rhythms and a deliberate item model. |
-| Pinned capture presets | Open capture with a chosen project or log a chosen event. | Native entry points and discoverable settings. |
-| Search across tasks and personal collections | Reach an item without remembering its section. | Local indexing after individual domains are useful. |
+| Idea | Why it is fun or useful |
+| --- | --- |
+| "You can afford it now" notification | Fires once when the Sure balance first covers a wishlist price. Exactly "I want to know when I can buy it". |
+| Satisfying completion | Spring animation, haptic tick, and the next row sliding up. Undo stays one tap away. |
+| Inbox triage by swiping | Swipe through Inbox cards: Today, later, or pick a project. Turns sorting into a quick game. |
+| "Plan my day" | Morning sheet offering Inbox items and near deadlines; pick a few, done. Optional, never nags. |
+| Overdue roll-up | Overdue items collapse into one quiet row with "move all to today / tomorrow". |
+| One-tap rhythm widget | Log "shaved" from the home screen without opening the app. |
+| Rhythm heatmap | A calm dot calendar of past events; no streak counter. |
+| What should I play? | Random pick from the queue, optionally filtered by game length. |
+| "Where I left off" | A one-line note per game for returning after a break. |
+| Link to auto-fill | Paste a shop link; the title and image are filled in from the page's preview data. |
+| Pinned capture presets | Launcher shortcuts for "task in project X" or "log rhythm Y". |
+| Voice capture | Dictate into quick add via the keyboard or a launcher shortcut. |
 
-## Later possibilities
+## Later
 
-Alternative purchase models and comparison notes; widgets for selected rhythms;
-optional dynamic wallpaper colors; configurable swipe actions; reusable task
-templates; an occasional review of neglected long-term plans.
+Task templates (packing list), "I have 20 minutes" filter with optional estimates,
+"waiting for" state, purchase cooling-off date, receipt and warranty archive, rhythms
+attached to owned items (computer → cleaning), configurable swipe actions, dynamic
+color from wallpaper, a gentle look back at neglected plans, a yearly summary.
 
-Game-session length filters would require data distinct from total game length.
-Do not claim HLTB's full-game estimate tells whether a game suits a 20-minute session.
+## Deliberately out
 
-## Deliberately deferred
-
-Multi-user lists, social features, AI chat, expense planning, shared savings
-allocations, daily-streak gamification, quantity/duration habits, separate desktop
-apps, universal game-story progress, and a complete Todoist integration.
-
-Do not introduce these merely to make the application appear feature-rich. The
-owner's invitation to creativity should improve actual use and interaction quality.
+Multi-user sharing, social features, AI chat, budgeting and savings allocation,
+daily-streak gamification, quantity/duration habits, Todoist sync, and claiming
+universal game-story progress.

@@ -1,76 +1,74 @@
 # Decision register
 
-Date: **2026-11-04**. Source: the owner's project brainstorming and repository
-bootstrap request. Entries are paraphrased; examples elsewhere are synthetic.
+Started **2026-11-04** (initial brainstorm); revised **2026-12-08** when the owner
+reviewed the plan, renamed the project, simplified hosting, and authorized
+implementation. Entries are paraphrased; examples elsewhere are synthetic.
 
 ## Confirmed by the owner
 
 | ID | Decision | Consequence |
 | --- | --- | --- |
-| C01 | Replace Todoist; manually recreate existing tasks. | No initial Todoist sync or import pipeline. |
-| C02 | Native APK and a browser companion. | Native Android integration and a deliberate desktop web layout. |
-| C03 | Access outside the home without VPN. | Authenticated HTTPS service; offline phone operations still work. |
-| C04 | One person initially. | No sharing or multi-user product scope. |
-| C05 | Material Design 3 is a central requirement; restrained Expressive styling. | UI and UX need dedicated design work and interaction validation. |
-| C06 | Floating bottom capsule, animation, and interactivity matter greatly. | Navigation geometry and motion are designed, not an afterthought. |
-| C07 | Dark theme, not necessarily pure black. | Dark graphite is the default direction. |
-| C08 | Detailed visual decisions are delegated to the designer. | Choose a coherent direction without repeatedly requesting references. |
-| C09 | Very fast capture, task organization, priorities, subtasks, deadlines, native reminders, and Android shortcuts/widgets. | Task capture and native behavior are core work packages. |
-| C10 | Both long-term plans and quick everyday tasks. | No mandatory dates; support Inbox, Today, and longer-term organization. |
-| C11 | Wishlist is for larger desired purchases. | No initial grocery-list module. |
-| C12 | Money stays in one account; use its balance to fill purchase progress. | Compare each price independently with that balance. |
-| C13 | Start simple: no expenditure planning or advanced money allocation. | No buckets, protected reserve, percentage splits, or priority funding engine. |
-| C14 | Track single occurrences and intervals. | Event history is the basis for elapsed time and frequency. |
-| C15 | Rhythm reminders are optional. | Off by default; each tracker can enable them separately. |
-| C16 | Games include Steam progress information and desired HLTB integration. | Use available stats honestly; investigate HLTB before promising automation. |
-| C17 | Homelab stores shared data; browser editing matters. | Synchronization, backups, and cross-client behavior are first-class concerns. |
-| C18 | Public GitHub repository and local project checkout. | Publish code/plans, keep runtime data and secrets private. |
-| C19 | Create and document the foundation now; implementation comes later. | No application scaffolding, deployment, or live integration during bootstrap. |
-| C20 | Commit properly in English. | Use focused English Conventional Commits. |
+| C01 | Replace Todoist; manually recreate existing tasks. | No Todoist sync or import pipeline. |
+| C02 | Fully native APK plus a browser companion on the computer. | Kotlin/Compose on the phone; no WebView or PWA as the phone client. |
+| C03 | Access outside the home without VPN. | Service published through the owner's existing tunnel and reverse proxy. |
+| C04 | One person initially. | No sharing or multi-user scope. |
+| C05 | Material Design 3 is central; tasteful Expressive styling, not overdone. | UI and motion are core work, reviewed on the device. |
+| C06 | Detached floating bottom capsule that looks like "Liquid Glass, but MD3". | Translucent, blurred capsule (see [design](../design/direction.md)). |
+| C07 | Dark theme, not necessarily pure black. | Dark graphite default. |
+| C08 | Detailed visual decisions are delegated to the designer. | Do not ask for references again. |
+| C09 | Very fast capture, organization, priorities, subtasks, deadlines, real-time native notifications, widgets and a Quick Settings tile. | Task capture and native integrations are core. |
+| C10 | Long-term plans and quick everyday tasks coexist. | No mandatory dates; Inbox, Today, plans. |
+| C11 | Wishlist is for larger purchases (phone, monitor, mouse). | No grocery-list module. |
+| C12 | Money stays in one account; its Sure balance fills each goal. | Compare each price independently with that balance. |
+| C13 | No expenditure planning or money allocation for now. | No buckets, reserves, splits, or funding order. |
+| C14 | Rhythms log single occurrences ("when did I last…"). | Event history drives elapsed time and frequency. |
+| C15 | Rhythm reminders are optional. | Off by default, per tracker. |
+| C16 | Games: Steam progress plus desired HowLongToBeat data. | Honest about what each source can tell. |
+| C17 | Homelab stores the shared data; browser editing matters. | Sync and backups are first-class. |
+| C18 | Public GitHub repository. | Code is public; data, secrets and host details are not. |
+| C19 | Commit in English with Conventional Commits. | See [CONTRIBUTING](../../CONTRIBUTING.md). |
+| C20 | Name: **Tend**; repository `eapzzz/tend`. | Replaces the working name "Rytli". |
+| C21 | Owner has ADHD: the app must not become a chore or a wall of features, but should still have enjoyable touches. | Calm-by-default principle in the [brief](brief.md). The owner considers a too-strict minimalism also wrong; tune on real use. |
+| C22 | Deploy with Docker on the existing homelab Compose setup (Dockge today, possibly Portainer later). | One Compose stack; no Coolify, Kubernetes, or Home Assistant integration. |
+| C23 | Web is protected by Cloudflare Access (Google login); the APK sends Access service-token headers configured in its settings. | No separate password system in the app; the server still verifies the Access JWT. |
+| C24 | Implementation is authorized (2026-12-08). | Repository moves from planning to building. |
 
-The owner explicitly invited creative feature suggestions. That invitation permits
-an idea bank; it does not turn every suggestion into a required v1 feature.
+## Selected engineering defaults
 
-## Selected starting defaults
-
-These choices make the plan concrete and remain revisable with documented evidence.
+Revisable with evidence; record the reason when changing one.
 
 | ID | Default | Rationale |
 | --- | --- | --- |
-| D01 | Project name: Rytli; repository slug: `rytli`. | Short name suggesting everyday rhythm. Not a trademark clearance claim. |
-| D02 | Four primary tabs: Tasks, Rhythms, Wishlist, Games. | Direct access with enough space in the floating capsule. |
-| D03 | Today is inside Tasks; Inbox captures unorganized thoughts. | Avoid redundant top-level destinations. |
-| D04 | Graphite surfaces with a restrained sage accent. | Fits the owner's dark-theme preference without a pure-black default. |
-| D05 | Polish-first UI; English repository documentation with a Polish brief. | Owner's language and a readable public technical project. |
-| D06 | Kotlin/Compose and Room on Android. | Native Material and platform integration with local persistence. |
-| D07 | React/TypeScript web, Fastify/TypeScript API, PostgreSQL. | Recommended initial implementation stack; pin versions later. |
-| D08 | HTTP API contract and durable synchronization operations. | Android and web share semantics, not UI implementation. |
-| D09 | MIT license. | Simple public project licensing selected during repository bootstrap. |
-| D10 | Linked rhythm tasks and optional next steps for long-term plans. | Useful bridges between the owner's two task styles. |
+| D01 | Kotlin everywhere it pays: Android app, server, and a shared pure-Kotlin `core` module. | One implementation of the quick-add parser, rhythm statistics, money math and sync DTOs. |
+| D02 | Android: Jetpack Compose, Material 3, Room, WorkManager for sync, AlarmManager for reminders, Glance for widgets. | Standard native stack. |
+| D03 | Server: Ktor with SQLite (WAL) in a single container that also serves the web app. | One user does not need PostgreSQL; backup is one file; fits a 4–5 GB RAM host. |
+| D04 | Sync: per-record last-write-wins with a server sequence cursor (see [data and sync](../engineering/data-and-sync.md)). | A few hundred lines instead of a sync engine; conflicts are rare for one person. |
+| D05 | Web companion: TypeScript single-page app served by the server; quick-add parsing happens on the server. | Keyboard-first desktop UI without duplicating Kotlin domain logic. |
+| D06 | Real-time cross-device updates: Firebase Cloud Messaging data-only "sync now" pings; reminders are always scheduled locally. | Most reliable and battery-friendly push on a Pixel; payload has no personal content. |
+| D07 | Four tabs: Tasks, Rhythms, Wishlist, Games. Today lives inside Tasks. | Comfortable capsule spacing. |
+| D08 | Graphite surfaces with a restrained sage accent; optional dynamic color. | Matches the dark preference. |
+| D09 | Polish-first UI; English code and technical docs. | Owner's language, readable public project. |
+| D10 | MIT license. | Simple public licensing. |
 
-## Superseded during brainstorming
+## Superseded
 
-- Savings buckets, protected reserves, sequential funding, and percentage-based
-  allocations were explored and then explicitly simplified away by C12-C13.
-- A five-tab layout and a separate overview dashboard were explored. D02-D03 are
-  the current design starting point, not a previously approved owner layout.
-- A full habit system with quantities, duration targets, or daily streaks is not
-  needed for the initial event-based trackers.
-- Todoist synchronization was considered before the owner chose replacement.
+- Working name "Rytli" (C20).
+- PostgreSQL, Fastify/TypeScript API, and a revision/conflict-UI sync protocol
+  (replaced by D01, D03, D04).
+- An opaque capsule without blur (replaced by C06).
+- Savings buckets, reserves, funding order, percentage allocations (C12–C13).
+- Five tabs and a separate dashboard (D07).
+- Streaks, quantities and duration habits for rhythms (C14).
+- Todoist synchronization (C01).
 
-## Open decisions and when they matter
+## Open decisions
 
 | ID | Question | Resolve before |
 | --- | --- | --- |
-| O01 | Exact Pixel model, OS build, minimum Android version, and distribution method. | Platform baseline and first install. |
-| O02 | Public domain, host resources, reverse proxy, and existing authentication provider. | Homelab deployment design. |
-| O03 | Authentication implementation and session lifecycle. | Real cross-device synchronization. |
-| O04 | Push transport for prompt desktop-to-phone update hints. | Reliable remote reminder scheduling. |
-| O05 | Installed Sure version, readable API, selected account, and balance freshness metadata. | Live balance integration. |
-| O06 | Steam profile visibility, usable API credentials, and available game data. | Live Steam integration. |
-| O07 | Permitted, maintainable HLTB data access and matching. | Automatic HLTB enrichment. |
-| O08 | Detailed recurrence rules, date-only deadline boundary, and correction/conflict UX. | Recurrence and sync implementation. |
-| O09 | Exact visual tokens, density variants, motion timings, and capsule behavior. | First production UI slice. |
-
-None of these questions blocks the documentation foundation. Ask only when an
-answer is needed for the next work package and cannot be discovered safely.
+| O01 | Exact Pixel model and OS build; minimum SDK. | First install on the phone. |
+| O02 | Firebase project for FCM (owner creates it; config stays private). | Real-time desktop-to-phone updates. |
+| O03 | Sure API key and the selected account. | Live balance integration. |
+| O04 | Steam Web API key and profile visibility. | Live Steam integration. |
+| O05 | HowLongToBeat access versus IGDB time-to-beat data. | Automatic game-length enrichment. |
+| O06 | Recurrence edge rules (month overflow, DST). | Recurring tasks. |
+| O07 | Off-host backup destination. | Relying on Tend as the only copy. |

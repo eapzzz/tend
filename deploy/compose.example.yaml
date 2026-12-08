@@ -1,0 +1,25 @@
+# Copy to your stack directory as compose.yaml and put secrets in .env next to it.
+services:
+  tend:
+    build:
+      context: ..            # path to a checkout of this repository
+      dockerfile: server/Dockerfile
+    image: tend:latest
+    container_name: tend
+    restart: unless-stopped
+    environment:
+      TEND_DB_PATH: /data/tend.db
+      TEND_ACCESS_TEAM_DOMAIN: ${TEND_ACCESS_TEAM_DOMAIN}   # e.g. yourteam.cloudflareaccess.com
+      TEND_ACCESS_AUD: ${TEND_ACCESS_AUD}                   # Access application audience tag
+      TEND_SURE_URL: ${TEND_SURE_URL:-}
+      TEND_SURE_API_KEY: ${TEND_SURE_API_KEY:-}
+      TEND_SURE_ACCOUNT_ID: ${TEND_SURE_ACCOUNT_ID:-}
+    volumes:
+      - ${TEND_DATA_DIR:-./data}:/data
+    # No published ports: the reverse proxy reaches tend:8080 on the shared network.
+    networks:
+      - proxy
+    mem_limit: 384m
+networks:
+  proxy:
+    external: true

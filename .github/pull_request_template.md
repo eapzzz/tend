@@ -1,7 +1,7 @@
 ## Change
 
 Describe the concrete problem and resulting behavior. Link relevant requirements
-or a roadmap work package. State when a change is documentation only.
+or a roadmap work package. State what was verified on a device or live service.
 
 ## Validation
 

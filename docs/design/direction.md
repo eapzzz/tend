@@ -1,11 +1,11 @@
 # Design direction
 
-Status: selected creative direction, not a visually validated UI specification.
+Status: selected creative direction, being implemented; validate on the device.
 The owner delegated detailed design and did not supply reference applications.
 
 ## Character
 
-Rytli should feel precise, calm, personal, and quick. Use Material Design 3 as a
+Tend should feel precise, calm, personal, and quick. Use Material Design 3 as a
 real component and interaction system, with restrained Expressive shapes and
 motion. Avoid generic dashboard grids, decorative statistics, arbitrary gradients,
 oversized empty cards, and visual effects that interfere with reading or action.
@@ -28,12 +28,14 @@ Four primary destinations in a floating bottom capsule:
 Today is the selected initial task view. Restore per-tab navigation and scroll
 position. Keep search, settings, and local filters subordinate to the core actions.
 
-The capsule is visibly separated from the screen edges and gesture area, with an
-opaque tonal surface, subtle elevation, readable labels, and an animated active
-indicator. Its floating geometry is inspired by the owner's description of a
-detached, soft capsule. Heavy blur, refraction, or glass simulation is not required.
-Material floating toolbars are useful references; a toolbar is not automatically
-a semantic navigation component.
+The capsule is visibly separated from the screen edges and gesture area. The owner
+asked for something that reads like Apple's Liquid Glass but in Material 3 language:
+a translucent tonal surface that blurs the content scrolling behind it, a soft
+highlight edge, subtle elevation, readable labels, and an animated active indicator
+that slides and morphs between tabs. Keep text contrast safe over any content (tint
+strength is a design token), and fall back to an opaque tonal surface when blur is
+unavailable or the user enables reduced transparency. Material floating toolbars
+are useful references; a toolbar is not automatically a navigation component.
 
 Provide an always-reachable task capture action with stable meaning. Local
 actions such as adding a rhythm or a purchase must be clearly labeled; do not
