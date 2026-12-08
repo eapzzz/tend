@@ -1,8 +1,9 @@
-# Copy to your stack directory as compose.yaml and put secrets in .env next to it.
+# Clone this repository as the stack directory (e.g. /opt/stacks/tend) and put
+# settings in .env next to this file (see .env.example). Dockge picks it up as a stack.
 services:
   tend:
     build:
-      context: ..            # path to a checkout of this repository
+      context: .
       dockerfile: server/Dockerfile
     image: tend:latest
     container_name: tend

@@ -2,7 +2,8 @@
 
 Target: the owner's existing Docker Compose homelab (managed with Dockge, possibly
 Portainer later). Keep real hostnames, tokens, and paths out of this public repo;
-[`deploy/compose.example.yaml`](../../deploy/compose.example.yaml) is the template.
+[`compose.yaml`](../../compose.yaml) in the repository root is the stack: clone the
+repository as the stack directory and add `.env` (see [`.env.example`](../../.env.example)).
 
 ## Shape
 

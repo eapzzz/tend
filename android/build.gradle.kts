@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -19,8 +20,19 @@ android {
         versionName = "0.1.0"
     }
 
+    // The release key stays outside the repo; its path and passwords live in the gitignored local.properties.
+    val tendKeys = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
+    signingConfigs {
+        if (tendKeys.getProperty("tend.storeFile") != null) create("release") {
+            storeFile = file(tendKeys.getProperty("tend.storeFile"))
+            storePassword = tendKeys.getProperty("tend.storePassword")
+            keyAlias = tendKeys.getProperty("tend.keyAlias")
+            keyPassword = tendKeys.getProperty("tend.storePassword")
+        }
+    }
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
