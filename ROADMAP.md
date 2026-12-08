@@ -6,9 +6,9 @@ with the evidence named in its exit line. Update the status column after deliver
 | Milestone | Status |
 | --- | --- |
 | M0 Planning foundation | Done (2026-11-04), revised 2026-12-08 |
-| M1 Skeleton and shared core | In progress |
-| M2 Native tasks and rhythms, offline | In progress |
-| M3 Server, sync, deployment | In progress |
+| M1 Skeleton and shared core | Done (2026-12-08): core 20 + server 9 tests pass |
+| M2 Native tasks and rhythms, offline | In progress: debug APK builds, flows checked in an emulator; real Pixel check and latency not done |
+| M3 Server, sync, deployment | In progress: emulator ↔ local dev server round trip works; Docker image, Cloudflare Access and deployment not verified |
 | M4 Full task workflow and native entry points | Not started |
 | M5 Wishlist and games with live integrations | Not started |
 | M6 Browser companion | Not started |

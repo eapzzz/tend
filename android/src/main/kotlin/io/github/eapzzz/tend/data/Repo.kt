@@ -1,0 +1,164 @@
+package io.github.eapzzz.tend.data
+
+import java.time.LocalDate
+import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.JsonObject
+import tend.core.Game
+import tend.core.GameStatus
+import tend.core.Kind
+import tend.core.ParsedTask
+import tend.core.Project
+import tend.core.Rhythm
+import tend.core.RhythmEvent
+import tend.core.SyncRecord
+import tend.core.Task
+import tend.core.TendJson
+import tend.core.Wish
+import tend.core.linkedEventId
+
+data class Entry<T>(val id: String, val updatedAt: Long, val value: T)
+
+/** Local-first data access. Every write lands in Room immediately and is marked dirty for sync. */
+class Repo(private val dao: RecordDao, scope: CoroutineScope, private val onChange: () -> Unit) {
+    private fun now() = System.currentTimeMillis()
+    private fun newId() = UUID.randomUUID().toString()
+
+    private fun <T> flow(source: Flow<List<RecordEntity>>, s: KSerializer<T>, scope: CoroutineScope): StateFlow<List<Entry<T>>> =
+        // A record this app version cannot read is skipped rather than crashing every list.
+        source.map { rows -> rows.mapNotNull { r -> runCatching { Entry(r.id, r.updatedAt, TendJson.decodeFromString(s, r.data)) }.getOrNull() } }
+            .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    val tasks = flow(dao.active(Kind.TASK), Task.serializer(), scope)
+    val doneTasks = flow(dao.done(Kind.TASK, 200), Task.serializer(), scope)
+    val projects = flow(dao.all(Kind.PROJECT), Project.serializer(), scope)
+    val rhythms = flow(dao.all(Kind.RHYTHM), Rhythm.serializer(), scope)
+    val events = flow(dao.all(Kind.RHYTHM_EVENT), RhythmEvent.serializer(), scope)
+    val wishes = flow(dao.active(Kind.WISH), Wish.serializer(), scope)
+    val bought = flow(dao.done(Kind.WISH, 50), Wish.serializer(), scope)
+    val games = flow(dao.all(Kind.GAME), Game.serializer(), scope)
+
+    private suspend fun <T> put(kind: String, id: String, s: KSerializer<T>, value: T, deleted: Boolean = false) {
+        val previous = dao.get(kind, id)
+        // Monotonic per record even if the clock steps back, so the edit still wins on the server.
+        val at = maxOf(now(), (previous?.updatedAt ?: 0) + 1)
+        val json = TendJson.encodeToString(s, value)
+        val (done, ref) = derive(kind, TendJson.parseToJsonElement(json) as JsonObject)
+        dao.upsert(RecordEntity(kind, id, at, deleted, dirty = true, data = json, done = done, ref = ref))
+        onChange()
+    }
+
+    // Tasks
+
+    suspend fun capture(parsed: ParsedTask, defaultDate: LocalDate?): String {
+        val projectId = parsed.project?.let { ensureProject(it) }
+        val id = newId()
+        put(
+            Kind.TASK, id, Task.serializer(),
+            Task(
+                title = parsed.title,
+                projectId = projectId,
+                priority = parsed.priority,
+                plannedDate = parsed.plannedDate ?: defaultDate?.toString(),
+                plannedTime = parsed.plannedTime,
+                deadline = parsed.deadline,
+                createdAt = now(),
+                tags = parsed.tags,
+            ),
+        )
+        return id
+    }
+
+    suspend fun saveTask(id: String, task: Task) = put(Kind.TASK, id, Task.serializer(), task)
+
+    suspend fun deleteTask(e: Entry<Task>) = put(Kind.TASK, e.id, Task.serializer(), e.value, deleted = true)
+
+    suspend fun restoreTask(e: Entry<Task>) = put(Kind.TASK, e.id, Task.serializer(), e.value)
+
+    /** Completing a task linked to a rhythm logs that rhythm exactly once (deterministic event id). */
+    suspend fun setDone(e: Entry<Task>, done: Boolean) {
+        val at = now()
+        put(Kind.TASK, e.id, Task.serializer(), e.value.copy(completedAt = if (done) at else null))
+        val rhythmId = e.value.rhythmId ?: return
+        put(
+            Kind.RHYTHM_EVENT, linkedEventId(e.id), RhythmEvent.serializer(),
+            RhythmEvent(rhythmId = rhythmId, at = at, sourceTaskId = e.id), deleted = !done,
+        )
+    }
+
+    suspend fun ensureProject(name: String): String {
+        projects.value.firstOrNull { it.value.name.equals(name, ignoreCase = true) }?.let { return it.id }
+        val id = newId()
+        put(Kind.PROJECT, id, Project.serializer(), Project(name = name, order = projects.value.size))
+        return id
+    }
+
+    // Rhythms
+
+    suspend fun addRhythm(name: String) = put(Kind.RHYTHM, newId(), Rhythm.serializer(), Rhythm(name = name, createdAt = now()))
+
+    suspend fun saveRhythm(e: Entry<Rhythm>) = put(Kind.RHYTHM, e.id, Rhythm.serializer(), e.value)
+
+    suspend fun deleteRhythm(e: Entry<Rhythm>) = put(Kind.RHYTHM, e.id, Rhythm.serializer(), e.value, deleted = true)
+
+    suspend fun log(rhythmId: String, at: Long = now()): String {
+        val id = newId()
+        put(Kind.RHYTHM_EVENT, id, RhythmEvent.serializer(), RhythmEvent(rhythmId = rhythmId, at = at))
+        return id
+    }
+
+    suspend fun deleteEvent(e: Entry<RhythmEvent>) = put(Kind.RHYTHM_EVENT, e.id, RhythmEvent.serializer(), e.value, deleted = true)
+
+    suspend fun restoreEvent(e: Entry<RhythmEvent>) = put(Kind.RHYTHM_EVENT, e.id, RhythmEvent.serializer(), e.value)
+
+    /** "Zaplanuj": a task linked to the rhythm. Planning logs nothing; completing it does. */
+    suspend fun planRhythm(r: Entry<Rhythm>, date: LocalDate) = put(
+        Kind.TASK, newId(), Task.serializer(),
+        Task(title = r.value.name, plannedDate = date.toString(), createdAt = now(), rhythmId = r.id),
+    )
+
+    // Wishlist
+
+    suspend fun saveWish(id: String?, wish: Wish) = put(Kind.WISH, id ?: newId(), Wish.serializer(), wish)
+
+    suspend fun deleteWish(e: Entry<Wish>) = put(Kind.WISH, e.id, Wish.serializer(), e.value, deleted = true)
+
+    // Games
+
+    suspend fun saveGame(id: String?, game: Game) = put(Kind.GAME, id ?: newId(), Game.serializer(), game)
+
+    suspend fun setGameStatus(e: Entry<Game>, status: GameStatus) = saveGame(e.id, e.value.copy(status = status))
+
+    suspend fun deleteGame(e: Entry<Game>) = put(Kind.GAME, e.id, Game.serializer(), e.value, deleted = true)
+
+    // Sync support
+
+    suspend fun dirty(): List<RecordEntity> = dao.dirty()
+
+    suspend fun markClean(r: RecordEntity) = dao.markClean(r.kind, r.id, r.updatedAt)
+
+    suspend fun applyRemote(records: List<SyncRecord>) = dao.applyRemote(
+        records.map {
+            val (done, ref) = derive(it.kind, it.data)
+            RecordEntity(it.kind, it.id, it.updatedAt, it.deleted, dirty = false, data = it.data.toString(), done = done, ref = ref)
+        },
+    )
+
+    companion object {
+        /** Columns copied out of the JSON for querying. */
+        fun derive(kind: String, data: JsonObject): Pair<Boolean, String?> = runCatching {
+            when (kind) {
+                Kind.TASK -> TendJson.decodeFromJsonElement(Task.serializer(), data).let { (it.completedAt != null) to it.projectId }
+                Kind.RHYTHM_EVENT -> false to TendJson.decodeFromJsonElement(RhythmEvent.serializer(), data).rhythmId
+                Kind.WISH -> (TendJson.decodeFromJsonElement(Wish.serializer(), data).purchasedAt != null) to null
+                else -> false to null
+            }
+        }.getOrDefault(false to null)
+    }
+}
