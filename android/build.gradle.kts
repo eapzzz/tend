@@ -1,3 +1,6 @@
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -16,8 +19,10 @@ android {
         applicationId = "io.github.eapzzz.tend"
         minSdk = 31 // RenderEffect blur for the glass capsule
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        // F-Droid offers an update only when versionCode grows, so every build takes its build time.
+        val built = ZonedDateTime.now(ZoneId.of("Europe/Warsaw"))
+        versionCode = (built.toEpochSecond() - 1_767_222_000).toInt() // seconds since 2026-01-01 00:00 Warsaw
+        versionName = "0.2 (" + built.format(DateTimeFormatter.ofPattern("d.MM HH:mm")) + ")"
     }
 
     // The release key stays outside the repo; its path and passwords live in the gitignored local.properties.
