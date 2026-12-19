@@ -7,13 +7,17 @@ Read the [decisions](product/decisions.md) first: several 2026-11-04 defaults we
 superseded (stack, sync, capsule, name).
 
 2026-12-19: the [Structured-style rebuild](superpowers/specs/2026-12-19-structured-rebuild-design.md)
-is under way. Stage 1 (0.3) is shipped: `core` is Kotlin Multiplatform (JVM + JS),
-the model has task colour, icon, checklist, alerts, energy and repeat fields, the
-recurrence engine and icon catalogue live in `core`, and the app uses the dark
-Structured tokens, Inter, Material Symbols and the five-place capsule. Stage 2
-inherits: screens other than the shell are still the 0.2 layouts recoloured; no UI
-creates repeating tasks yet, and Repo does not yet merge virtual occurrences; the
-F-Droid listing icon (metadata icon.png on apps) is still the old green one.
+is under way. Stage 1 (0.3) gave `core` (Kotlin Multiplatform), the extended model,
+recurrence and the icon catalogue. The owner rejected 0.3's screens as recoloured
+0.2 layouts, so 0.4 rebuilt the UI from measurements of the reference recording
+(kept local, never committed): `ui/Plan.kt` (day sheet, week grid, month sheet),
+`ui/Editor.kt` (editor, three creation steps and its sheets), `ui/Inbox.kt`,
+`ui/Focus.kt`, `ui/Sheets.kt`, `ui/Type.kt`, and the tab bar in `ui/Shell.kt`.
+Repo expands repeating tasks into occurrences. Checked on an emulator only.
+Still missing: long-press drag to reschedule (the + turning into a trash), the
+shared pill-to-editor transition (the editor slides up instead), Replan, search,
+notifications. Settings, Wishes, Games and Stats keep the 0.2 layouts on the new
+tokens. The F-Droid listing icon (metadata icon.png on apps) is still the old green one.
 
 ## Facts to preserve
 
