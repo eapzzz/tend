@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -53,6 +54,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.eapzzz.tend.R
+import tend.core.Palette
 import io.github.eapzzz.tend.data.Prefs
 import io.github.eapzzz.tend.data.ServerConfig
 import io.github.eapzzz.tend.sync.SyncWorker
@@ -66,6 +68,7 @@ fun SettingsScreen() {
     val app = ui.app
     val context = LocalContext.current
     val prefs by app.settings.ui.collectAsStateWithLifecycle()
+    val shared by ui.repo.prefs.collectAsStateWithLifecycle()
     val server by app.settings.server.collectAsStateWithLifecycle()
     val status by app.settings.status.collectAsStateWithLifecycle()
     var editingServer by remember { mutableStateOf(false) }
@@ -116,6 +119,14 @@ fun SettingsScreen() {
                     style = MaterialTheme.typography.bodySmall, color = Ink.faint, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
                 )
 
+                SectionTitle("Wygląd", Modifier.padding(horizontal = 6.dp))
+                Group {
+                    GroupRow("Kolor aplikacji", glyph = "palette", iconHue = Hue.of(shared.accent), value = Palette.labels[shared.accent], chevron = false)
+                    Box(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
+                        // Recolours the app at once; tasks keep their own colours.
+                        HuePicker(shared.accent) { key -> ui.launch { ui.repo.savePrefs(shared.copy(accent = key)) } }
+                    }
+                }
                 SectionTitle("Zadania", Modifier.padding(horizontal = 6.dp))
                 Group {
                     GroupSwitch("Nowe zadania na oglądany dzień", prefs.captureToShownDay, sub = "Wyłączone: wszystko trafia do Inboxa", icon = Icons.Rounded.Inbox, iconHue = Hue.of("sky")) { v -> set { it.copy(captureToShownDay = v) } }

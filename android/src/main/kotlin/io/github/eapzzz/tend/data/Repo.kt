@@ -17,6 +17,8 @@ import kotlinx.serialization.json.buildJsonObject
 import tend.core.Game
 import tend.core.GameStatus
 import tend.core.Kind
+import tend.core.AppPrefs
+import tend.core.PREFS_ID
 import tend.core.ParsedTask
 import tend.core.Project
 import tend.core.Rhythm
@@ -47,6 +49,12 @@ class Repo(private val dao: RecordDao, scope: CoroutineScope, private val onChan
     val wishes = flow(dao.active(Kind.WISH), Wish.serializer(), scope)
     val bought = flow(dao.done(Kind.WISH, 50), Wish.serializer(), scope)
     val games = flow(dao.all(Kind.GAME), Game.serializer(), scope)
+    /** Preferences shared with the other devices; defaults until the record exists. */
+    val prefs: StateFlow<AppPrefs> = flow(dao.all(Kind.PREFS), AppPrefs.serializer(), scope)
+        .map { rows -> rows.firstOrNull { it.id == PREFS_ID }?.value ?: AppPrefs() }
+        .stateIn(scope, SharingStarted.Eagerly, AppPrefs())
+
+    suspend fun savePrefs(p: AppPrefs) = put(Kind.PREFS, PREFS_ID, AppPrefs.serializer(), p)
 
     private suspend fun <T> put(kind: String, id: String, s: KSerializer<T>, value: T, deleted: Boolean = false) {
         val previous = dao.get(kind, id)

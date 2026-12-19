@@ -7,7 +7,11 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.eapzzz.tend.ui.Shell
+import io.github.eapzzz.tend.ui.Tok
 import io.github.eapzzz.tend.ui.TendTheme
 import kotlinx.coroutines.launch
 
@@ -16,7 +20,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         val app = application as Tend
-        setContent { TendTheme { Shell(app) } }
+        setContent {
+            val prefs by app.repo.prefs.collectAsStateWithLifecycle()
+            SideEffect { Tok.accent = Tok.palette(prefs.accent) }
+            TendTheme { Shell(app) }
+        }
     }
 
     override fun onResume() {
