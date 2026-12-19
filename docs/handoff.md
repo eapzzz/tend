@@ -14,10 +14,17 @@ recurrence and the icon catalogue. The owner rejected 0.3's screens as recoloure
 `ui/Editor.kt` (editor, three creation steps and its sheets), `ui/Inbox.kt`,
 `ui/Focus.kt`, `ui/Sheets.kt`, `ui/Type.kt`, and the tab bar in `ui/Shell.kt`.
 Repo expands repeating tasks into occurrences. Checked on an emulator only.
-Still missing: long-press drag to reschedule (the + turning into a trash), the
-shared pill-to-editor transition (the editor slides up instead), Replan, search,
-notifications. Settings, Wishes, Games and Stats keep the 0.2 layouts on the new
-tokens. The F-Droid listing icon (metadata icon.png on apps) is still the old green one.
+0.5 (2026-12-19) added: task alerts and a Live Update for the running task
+(`notify/Reminders.kt`, one exact alarm planned from `core` `Alerts`), series
+rules on occurrences with this / following / all scope for edits and deletes,
+long-press drag to reschedule with the + turning into a trash, the editor growing
+out of the tapped pill, Replan (`core` `Replan`), search (`ui/Search.kt`),
+notification switches in Settings, Structured headers and plain cards on Wishes,
+Games and Stats, and a blue F-Droid listing icon. Checked on an Android 16 emulator
+only: whether the Live Update is promoted to a status-bar chip and whether alarms
+fire on time on the owner's phone is unverified. Games, Stats and Settings still
+use the 0.2 card internals. Not started: widgets, Quick Settings tile, the web
+companion rebuild (S4), the assistant (S5).
 
 ## Facts to preserve
 
