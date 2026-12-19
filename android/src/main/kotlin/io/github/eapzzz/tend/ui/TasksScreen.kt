@@ -83,6 +83,8 @@ enum class TaskView(val label: String) { PLAN("Plan"), INBOX("Inbox"), PROJECTS(
 class TasksState {
     var view by mutableStateOf(TaskView.PLAN)
     var day by mutableStateOf(Dates.today())
+    /** Plan shows the week grid instead of the day sheet. */
+    var week by mutableStateOf(false)
 }
 
 @Composable

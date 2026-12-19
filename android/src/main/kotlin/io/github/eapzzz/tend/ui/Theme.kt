@@ -23,9 +23,9 @@ import tend.core.Palette
  * Bridge for screens not rebuilt yet; removed in stage 2.
  */
 object Ink {
-    val night get() = Tok.sheet
-    val surface1 get() = Tok.card
-    val surface2 get() = Tok.control
+    val night get() = Tok.bgTop
+    val surface1 get() = Tok.sheet
+    val surface2 get() = Tok.card
     val surface3 get() = Tok.pillIdle
     val line get() = Tok.divider
     val text get() = Tok.text

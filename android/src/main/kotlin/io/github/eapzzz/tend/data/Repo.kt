@@ -18,6 +18,11 @@ import tend.core.Game
 import tend.core.GameStatus
 import tend.core.Kind
 import tend.core.AppPrefs
+import tend.core.Change
+import tend.core.Recurrence
+import tend.core.Scope
+import tend.core.Stored
+import kotlinx.datetime.toKotlinLocalDate
 import tend.core.PREFS_ID
 import tend.core.ParsedTask
 import tend.core.Project
@@ -53,6 +58,47 @@ class Repo(private val dao: RecordDao, scope: CoroutineScope, private val onChan
     val prefs: StateFlow<AppPrefs> = flow(dao.all(Kind.PREFS), AppPrefs.serializer(), scope)
         .map { rows -> rows.firstOrNull { it.id == PREFS_ID }?.value ?: AppPrefs() }
         .stateIn(scope, SharingStarted.Eagerly, AppPrefs())
+
+    /** Stored occurrences, tombstones as null tasks, so virtual ones are not shown twice. */
+    val stored: StateFlow<List<Stored>> = dao.occurrences()
+        .map { rows -> rows.mapNotNull { r -> if (r.deleted) Stored(r.id, null) else runCatching { Stored(r.id, TendJson.decodeFromString(Task.serializer(), r.data)) }.getOrNull() } }
+        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    /** Active tasks as shown for [from]..[to]: series templates replaced by their occurrences. */
+    fun expand(tasks: List<Entry<Task>>, stored: List<Stored>, from: java.time.LocalDate, to: java.time.LocalDate): List<Entry<Task>> {
+        val (templates, plain) = tasks.partition { it.value.repeat != null }
+        val virtual = templates.flatMap { t ->
+            val mine = stored.filter { it.id.startsWith(t.id + "@") }
+            Recurrence.virtual(t.id, t.value, mine, from.toKotlinLocalDate(), to.toKotlinLocalDate()).map { (id, task) -> Entry(id, t.updatedAt, task) }
+        }
+        return plain + virtual
+    }
+
+    private suspend fun apply(changes: List<Change>) = changes.forEach { c ->
+        when (c) {
+            is Change.Put -> put(Kind.TASK, c.id, Task.serializer(), c.task)
+            is Change.Delete -> put(Kind.TASK, c.id, Task.serializer(), dao.get(Kind.TASK, c.id)?.let { TendJson.decodeFromString(Task.serializer(), it.data) } ?: Task(title = "", createdAt = now()), deleted = true)
+        }
+    }
+
+    private suspend fun series(id: String): Task? = dao.get(Kind.TASK, id)?.takeIf { !it.deleted }?.let { TendJson.decodeFromString(Task.serializer(), it.data) }
+
+    /** Saves an edited task; an occurrence asks [scope] which part of its series changes. */
+    suspend fun saveEdit(id: String, before: Task, after: Task, scope: Scope = Scope.THIS) {
+        val seriesId = after.seriesId ?: before.seriesId
+        val date = (before.occurrenceDate ?: before.plannedDate)?.let { kotlinx.datetime.LocalDate.parse(it) }
+        val template = seriesId?.let { series(it) }
+        if (seriesId == null || date == null || template == null) return saveTask(id, after)
+        apply(Recurrence.edit(scope, seriesId, template, date, before, after, stored.value.filter { it.id.startsWith("$seriesId@") }, newId()))
+    }
+
+    suspend fun deleteScoped(e: Entry<Task>, scope: Scope) {
+        val seriesId = e.value.seriesId
+        val date = e.value.occurrenceDate?.let { kotlinx.datetime.LocalDate.parse(it) }
+        val template = seriesId?.let { series(it) }
+        if (seriesId == null || date == null || template == null) return deleteTask(e)
+        apply(Recurrence.delete(scope, seriesId, template, date, stored.value.filter { it.id.startsWith("$seriesId@") }))
+    }
 
     suspend fun savePrefs(p: AppPrefs) = put(Kind.PREFS, PREFS_ID, AppPrefs.serializer(), p)
 
@@ -97,6 +143,13 @@ class Repo(private val dao: RecordDao, scope: CoroutineScope, private val onChan
     /** Completing a task linked to a rhythm logs that rhythm exactly once (deterministic event id). */
     suspend fun setDone(e: Entry<Task>, done: Boolean) {
         val at = now()
+        val seriesId = e.value.seriesId
+        val template = seriesId?.let { series(it) }
+        if (done && seriesId != null && template != null && dao.get(Kind.TASK, e.id) == null) {
+            val date = kotlinx.datetime.LocalDate.parse(e.value.occurrenceDate ?: e.value.plannedDate!!)
+            apply(Recurrence.complete(seriesId, template, date, e.value, at, java.time.LocalDate.now().toKotlinLocalDate()))
+            return
+        }
         put(Kind.TASK, e.id, Task.serializer(), e.value.copy(completedAt = if (done) at else null))
         val rhythmId = e.value.rhythmId ?: return
         put(

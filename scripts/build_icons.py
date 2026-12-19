@@ -31,6 +31,9 @@ UI = [
     "upload", "text_fields", "insights", "search", "undo", "more_vert", "drag_indicator", "radio_button_unchecked",
     "vibration", "animation", "contrast", "lock", "account_tree", "list", "tune", "bolt", "light_mode", "dark_mode",
     "shopping_bag", "sports_esports", "folder", "history", "repeat", "notes", "label", "link", "visibility_off",
+    "notifications_off", "group", "timer", "snooze", "check_box", "check_box_outline_blank", "delete", "calendar_month",
+    "flag", "remove", "today", "adjust", "event_note", "person", "bedtime", "sticky_note_2", "grid_view",
+    "self_improvement", "local_fire_department", "hourglass_top", "arrow_forward_ios", "event_upcoming", "edit_note", "content_copy", "keyboard_arrow_down", "view_agenda",
 ]
 
 

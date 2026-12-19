@@ -45,6 +45,10 @@ interface RecordDao {
     @Query("SELECT * FROM records WHERE kind = :kind AND deleted = 0")
     fun all(kind: String): Flow<List<RecordEntity>>
 
+    /** Stored occurrences of repeating tasks ("<series>@<date>"), deleted ones included. */
+    @Query("SELECT * FROM records WHERE kind = 'task' AND id LIKE '%@%'")
+    fun occurrences(): Flow<List<RecordEntity>>
+
     @Query("SELECT * FROM records WHERE kind = :kind AND id = :id")
     suspend fun get(kind: String, id: String): RecordEntity?
 

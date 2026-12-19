@@ -253,10 +253,13 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composa
     }
 }
 
+/** True inside sheets, whose background is already #19181B; groups step up to #252427 there. */
+val LocalOnSheet = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 /** iOS-style inset group: rows on one rounded surface, separated by hairlines. */
 @Composable
 fun Group(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(Tok.card), content = content)
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(if (LocalOnSheet.current) Tok.card else Tok.sheet), content = content)
 }
 
 @Composable

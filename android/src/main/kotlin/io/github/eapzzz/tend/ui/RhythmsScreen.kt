@@ -41,6 +41,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -104,11 +105,8 @@ fun RhythmsScreen() {
             }
             Spacer(Modifier.height(8.dp))
         }
-        items(sorted.chunked(2), key = { row -> row.joinToString { it.id } }) { row ->
-            Row(Modifier.animateItem().padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { r -> RhythmTile(r, summaries.getValue(r.id), now, zone, Modifier.weight(1f)) }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
-            }
+        items(sorted, key = { it.id }) { r ->
+            RhythmTile(r, summaries.getValue(r.id), now, zone, Modifier.animateItem().padding(horizontal = 16.dp, vertical = 5.dp))
         }
         if (active.isEmpty()) item(key = "empty") { RhythmSuggestions { e, n -> ui.launch { ui.repo.saveRhythmNew(Rhythm(name = n, createdAt = System.currentTimeMillis(), emoji = e, hue = Hue.all.random().name)) } } }
         else item(key = "hint") {
@@ -138,48 +136,30 @@ private fun RhythmTile(r: Entry<Rhythm>, s: RhythmSummary, now: Long, zone: Zone
             ui.undoable("Zapisano: ${r.value.name}") { ui.repo.deleteEvent(Entry(id, 0, RhythmEvent(r.id, at))) }
         }
     }
-    Column(
-        modifier.clip(MaterialTheme.shapes.large)
-            .background(Brush.linearGradient(listOf(hue.color.copy(alpha = 0.22f), Ink.surface1)))
+    // Same card as an Inbox task: colour circle, grey meta, bold name, a ring that logs "done today".
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Tok.sheet)
             .pressable(onLongClick = ::log) { ui.open(Route.Rhythm(r.id)) }
-            .padding(16.dp),
+            .padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.Top) {
-            EmojiTile(r.value.emoji, hue, 42.dp)
-            Spacer(Modifier.weight(1f))
-            Box(contentAlignment = Alignment.Center) {
-                Burst(burst, hue.color, Modifier.size(64.dp))
-                Box(
-                    Modifier.size(38.dp).clip(CircleShape).background(if (since == 0L) hue.color else Ink.surface3).pressable(onClick = ::log),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Rounded.Check, "Zrobione dziś", Modifier.size(20.dp), tint = if (since == 0L) Ink.night else hue.color) }
-            }
+        Box(Modifier.size(46.dp).clip(CircleShape).background(if (since == 0L) hue.color else Tok.pillIdle), contentAlignment = Alignment.Center) {
+            Text(r.value.emoji ?: "🔁", fontSize = 21.sp)
         }
-        Spacer(Modifier.height(12.dp))
-        Text(r.value.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        AnimatedContent(since, transitionSpec = { (slideInVertically { it / 2 } + fadeIn()) togetherWith fadeOut() }, label = "since") { d ->
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    when (d) { null -> "—"; 0L -> "dziś"; 1L -> "wczoraj"; else -> "$d" },
-                    style = MaterialTheme.typography.displaySmall, color = hue.color,
-                )
-                if (d != null && d > 1) Text(" ${Pl.plural(d, "dzień", "dni", "dni")} temu", style = MaterialTheme.typography.bodyMedium, color = Ink.muted, modifier = Modifier.padding(bottom = 4.dp))
-            }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            val meta = listOfNotNull(
+                when (since) { null -> "jeszcze nie zapisane"; 0L -> "dziś"; 1L -> "wczoraj"; else -> "$since ${Pl.plural(since, "dzień", "dni", "dni")} temu" },
+                s.typicalDays?.let { Pl.typical(it) },
+            )
+            Text(meta.joinToString(", "), style = Ty.footnote, color = if (f != null && f > 1f) hue.color else Tok.text3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(r.value.name, style = Ty.rowStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text(
-            when {
-                s.count == 0 -> "jeszcze nie zapisane"
-                s.typicalDays != null -> Pl.typical(s.typicalDays!!)
-                else -> "${s.count} ${Pl.plural(s.count.toLong(), "wpis", "wpisy", "wpisów")}, rytm wkrótce"
-            },
-            style = MaterialTheme.typography.bodySmall, color = Ink.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
-        if (f != null) {
-            Spacer(Modifier.height(10.dp))
-            Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(Ink.surface3)) {
-                Box(Modifier.fillMaxWidth(f.coerceIn(0.04f, 1f)).height(5.dp).clip(CircleShape).background(hue.color.copy(alpha = if (f > 1f) 1f else 0.7f)))
+        Box(contentAlignment = Alignment.Center) {
+            Burst(burst, hue.color, Modifier.size(56.dp))
+            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                CheckRing(hue.color, since == 0L, 25.dp) { if (it) log() }
             }
-            if (f > 1f) Text("pora?", style = MaterialTheme.typography.labelSmall, color = hue.color, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }
