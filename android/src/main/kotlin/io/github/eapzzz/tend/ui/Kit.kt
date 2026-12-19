@@ -410,12 +410,13 @@ fun TendSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier, skipPartial:
 @Composable
 fun HuePicker(selected: String?, onPick: (String) -> Unit) {
     val haptics = rememberHaptics()
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
-        items(Hue.all) { h ->
+    // All eight colours fit one row, as in Structured's picker.
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Hue.all.forEach { h ->
             val on = h.name == selected
             val ring by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.6f), label = "ring")
             Box(
-                Modifier.size(40.dp).clip(CircleShape)
+                Modifier.size(36.dp).clip(CircleShape)
                     .border(BorderStroke(2.5.dp, h.color.copy(alpha = ring)), CircleShape)
                     .padding(5.dp).clip(CircleShape).background(h.color)
                     .pressable { haptics.tick(); onPick(h.name) },

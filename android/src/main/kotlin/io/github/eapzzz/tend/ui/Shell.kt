@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.glass.GlassStyle
@@ -222,7 +223,7 @@ private fun Capsule(selected: Tab, haze: HazeState, modifier: Modifier, onSelect
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Glyph(t.glyph, size = 22.dp, tint = tint)
-                    Text(t.label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1, softWrap = false)
+                    Text(t.label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = (-0.2).sp), color = tint, maxLines = 1, softWrap = false)
                 }
             }
         }

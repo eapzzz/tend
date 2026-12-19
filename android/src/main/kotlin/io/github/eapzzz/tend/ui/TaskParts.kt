@@ -64,6 +64,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tend.core.Project
+import tend.core.IconCatalog
 import tend.core.Task
 
 /** Everything a task row needs to know about its neighbours, computed once per list. */
@@ -74,7 +75,9 @@ class TaskLookup(tasks: List<Entry<Task>>, done: List<Entry<Task>>, projects: Li
     val children = all.filter { it.value.parentId != null }.groupBy { it.value.parentId!! }
 
     fun project(t: Task) = t.projectId?.let { projects[it] }
-    fun hue(t: Task): Hue = project(t)?.let { hueOf(it) } ?: Hue.neutral
+    fun hue(t: Task): Hue = t.color?.let(Hue::of)?.takeIf { it != Hue.neutral } ?: project(t)?.let { hueOf(it) } ?: Hue.neutral
+    /** Glyph for the pill: the chosen icon, else one guessed from the title (emoji win over a guess). */
+    fun glyph(t: Task): String? = t.icon ?: if (t.emoji == null) IconCatalog.guess(t.title) else null
     fun emoji(t: Task): String? = t.emoji ?: project(t)?.value?.emoji
     fun steps(id: String): Pair<Int, Int> = children[id].orEmpty().let { list -> list.count { it.value.completedAt != null } to list.size }
 }
@@ -246,7 +249,7 @@ fun TaskMeta(e: Entry<Task>, look: TaskLookup, showDate: Boolean, showProject: B
 fun TimelineItem(e: Entry<Task>, look: TaskLookup, past: Boolean, onOpen: () -> Unit) {
     val ui = LocalUi.current
     val t = e.value
-    val hue = look.hue(t).let { if (it == Hue.neutral) Hue.of("periwinkle") else it }
+    val hue = look.hue(t).let { if (it == Hue.neutral) Hue("accent", "", Tok.accent) else it }
     val time = t.plannedTime!!
     val start = Dates.minutesOf(time)
     val len = t.durationMin
@@ -259,12 +262,16 @@ fun TimelineItem(e: Entry<Task>, look: TaskLookup, past: Boolean, onOpen: () -> 
             color = if (past) Ink.faint else Ink.muted,
             modifier = Modifier.width(62.dp).padding(start = 18.dp, top = 6.dp),
         )
+        // Structured: past and done pills are filled with the task colour and a white glyph; ahead
+        // they are idle grey with the glyph in the task colour.
+        val filled = isDone || past
         Box(
-            Modifier.width(46.dp).height(capsuleH).clip(RoundedCornerShape(23.dp))
-                .background(if (isDone) hue.color.copy(alpha = 0.25f) else hue.color.copy(alpha = if (past) 0.5f else 0.92f)),
+            Modifier.width(52.dp).height(capsuleH).clip(RoundedCornerShape(26.dp)).background(if (filled) hue.color else Tok.pillIdle),
             contentAlignment = Alignment.TopCenter,
         ) {
-            Text(look.emoji(t) ?: "•", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp), color = Ink.night)
+            val glyph = look.glyph(t)
+            if (glyph != null) Glyph(glyph, Modifier.padding(top = 14.dp), size = 24.dp, tint = if (filled) Tok.onAccent else hue.color)
+            else Text(look.emoji(t) ?: "•", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp), color = if (filled) Tok.onAccent else hue.color)
         }
         Column(Modifier.weight(1f).padding(start = 14.dp, top = 4.dp).clickable(onClick = onOpen)) {
             // Start time is already in the left column; here only how long and until when.
