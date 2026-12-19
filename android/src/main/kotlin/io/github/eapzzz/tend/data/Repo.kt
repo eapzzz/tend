@@ -157,7 +157,7 @@ class Repo(private val dao: RecordDao, scope: CoroutineScope, private val onChan
 
     /** Everything as one JSON document: { kind: [ { id, updatedAt, ...record } ] }. */
     suspend fun export(): String = buildJsonObject {
-        listOf(Kind.TASK, Kind.PROJECT, Kind.RHYTHM, Kind.RHYTHM_EVENT, Kind.WISH, Kind.GAME).forEach { kind ->
+        listOf(Kind.TASK, Kind.PROJECT, Kind.RHYTHM, Kind.RHYTHM_EVENT, Kind.WISH, Kind.GAME, Kind.PREFS).forEach { kind ->
             put(kind, buildJsonArray {
                 dao.all(kind).first().forEach { r ->
                     add(JsonObject(mapOf("id" to JsonPrimitive(r.id), "updatedAt" to JsonPrimitive(r.updatedAt)) + (TendJson.parseToJsonElement(r.data) as JsonObject)))

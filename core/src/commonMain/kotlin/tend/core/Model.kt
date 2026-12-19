@@ -22,7 +22,11 @@ object Kind {
     const val RHYTHM_EVENT = "rhythm_event"
     const val WISH = "wish"
     const val GAME = "game"
+    const val PREFS = "prefs"
 }
+
+/** The single synced preferences record. */
+const val PREFS_ID = "prefs"
 
 /** Dates are ISO local dates ("2026-12-08"), times are "HH:mm", instants are epoch ms. */
 @Serializable
@@ -42,8 +46,70 @@ data class Task(
     val rhythmId: String? = null,
     /** Optional symbol; without one the row shows its project's. */
     val emoji: String? = null,
-    /** Length on the day timeline; only meaningful with plannedTime. */
+    /** Length on the day timeline; only meaningful with plannedTime. Null draws a 15-minute circle. */
     val durationMin: Int? = null,
+    /** Palette key (see [Palette]); null uses the project's colour, else the app colour. */
+    val color: String? = null,
+    /** Material Symbols name, e.g. "fitness_center"; see [IconCatalog]. */
+    val icon: String? = null,
+    /** Subtasks synced inside the task; parentId children stay for long-term plans. */
+    val checklist: List<Check> = emptyList(),
+    /** Null means the default alerts from [AppPrefs]. */
+    val alerts: List<Alert>? = null,
+    val alertSound: String? = null,
+    /** -1 relaxing, 0 neutral, 1..3 consuming. */
+    val energy: Int? = null,
+    /** Set only on a series' template task; plannedDate is the series start. */
+    val repeat: Repeat? = null,
+    /** Set on a stored occurrence: the template's id. */
+    val seriesId: String? = null,
+    /** The series date this occurrence stands for, even if it was moved. */
+    val occurrenceDate: String? = null,
+)
+
+@Serializable
+data class Check(val id: String, val title: String, val done: Boolean = false)
+
+@Serializable
+enum class Anchor { START, END }
+
+/** [offsetMin] is relative to the anchor; negative means before. */
+@Serializable
+data class Alert(val anchor: Anchor, val offsetMin: Int)
+
+@Serializable
+enum class Freq { DAILY, WEEKLY, MONTHLY }
+
+@Serializable
+data class Repeat(
+    val freq: Freq,
+    val every: Int = 1,
+    /** ISO 1 (Monday) .. 7, WEEKLY only; empty means the start's weekday. */
+    val weekdays: List<Int> = emptyList(),
+    /** Last date, inclusive. */
+    val until: String? = null,
+    /** The next date counts from completion; only one occurrence is open at a time. */
+    val afterDone: Boolean = false,
+)
+
+@Serializable
+enum class Layout { FULL, SIMPLE, MINIMAL }
+
+/** Preferences shared by every device (kind [Kind.PREFS], id [PREFS_ID]); haptics, sounds and the server stay per device. */
+@Serializable
+data class AppPrefs(
+    /** Palette key of the app colour. */
+    val accent: String = Palette.DEFAULT,
+    val layout: Layout = Layout.FULL,
+    val defaultAlerts: List<Alert> = listOf(Alert(Anchor.START, 0), Alert(Anchor.END, 0)),
+    val firstDayOfWeek: Int = 1,
+    val energyOn: Boolean = false,
+    val energyLimit: Int = 10,
+    /** "HH:mm" of the daily Replan prompt; null = off. */
+    val replanAt: String? = null,
+    /** "HH:mm" of the morning planning reminder; null = off. */
+    val morningPlanningAt: String? = null,
+    val gapHints: Boolean = true,
 )
 
 @Serializable
@@ -51,7 +117,7 @@ data class Project(
     val name: String,
     val order: Int = 0,
     val archived: Boolean = false,
-    /** Hue name from the app palette (e.g. "mint"). */
+    /** Palette key, or a hue name from version 0.2 (e.g. "mint"); read through [Palette.key]. */
     val hue: String? = null,
     val emoji: String? = null,
 )
