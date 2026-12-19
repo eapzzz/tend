@@ -1,5 +1,6 @@
 package io.github.eapzzz.tend.ui
 
+import kotlinx.datetime.toKotlinTimeZone
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -399,7 +400,7 @@ private fun Radar(tasks: List<Entry<Task>>, look: TaskLookup, showRhythms: Boole
             rhythms.filter { !it.value.archived }.forEach { r ->
                 val s = Rhythms.summarize(byRhythm[r.id].orEmpty().map { it.value.at })
                 val last = s.last ?: return@forEach
-                val since = Rhythms.daysSince(last, System.currentTimeMillis(), ZoneId.systemDefault())
+                val since = Rhythms.daysSince(last, System.currentTimeMillis(), ZoneId.systemDefault().toKotlinTimeZone())
                 val limit = r.value.reminderDays ?: s.typicalDays?.last ?: return@forEach
                 if (since > limit) add(Card("r-${r.id}", r.value.emoji ?: "🔁", r.value.hue?.let(Hue::of) ?: Hue.auto(r.id), r.value.name,
                     "${Pl.ago(since)}, " + (s.typicalDays?.let { Pl.typical(it) } ?: "radar po ${Pl.days(limit.toLong())}")) { ui.open(Route.Rhythm(r.id)) })

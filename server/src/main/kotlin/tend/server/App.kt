@@ -28,6 +28,7 @@ import io.ktor.server.routing.routing
 import java.io.File
 import java.net.URI
 import java.time.LocalDate
+import kotlinx.datetime.toKotlinLocalDate
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.Serializable
 import org.slf4j.LoggerFactory
@@ -114,7 +115,7 @@ fun Application.tend(config: Config, db: Db = Db(config.dbPath)) {
                     call.respond(db.pull(since, limit))
                 }
                 post("/parse") {
-                    val today = call.request.queryParameters["today"]?.let(LocalDate::parse) ?: LocalDate.now()
+                    val today = call.request.queryParameters["today"]?.let { kotlinx.datetime.LocalDate.parse(it) } ?: LocalDate.now().toKotlinLocalDate()
                     call.respond(QuickAdd.parse(call.receive<ParseRequest>().text, today))
                 }
                 get("/balance") { call.respond(sure.balance()) }

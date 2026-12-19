@@ -1,10 +1,13 @@
 package tend.core
 
-import java.time.DayOfWeek
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.temporal.TemporalAdjusters
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 import kotlinx.serialization.Serializable
+
+/** Zero-padded "HH:mm". */
+internal fun hhmm(h: Int, m: Int): String = "${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}"
 
 @Serializable
 data class Token(val start: Int, val end: Int, val kind: TokenKind, val label: String)
@@ -81,14 +84,14 @@ object QuickAdd {
                 resolveDate(m.groupValues[1], today)?.let { planned = it; take(m.range, TokenKind.DATE, it.toString()) }
             }
         }
-        var time: LocalTime? = null
+        var time: Pair<Int, Int>? = null
         timeRe.findAll(text).forEach { m ->
             if (time == null && free(m.range)) {
                 val h = m.groupValues[1].toInt()
                 val min = m.groupValues[2].toInt()
                 if (h in 0..23 && min in 0..59) {
-                    time = LocalTime.of(h, min)
-                    take(m.range, TokenKind.TIME, "%02d:%02d".format(h, min))
+                    time = h to min
+                    take(m.range, TokenKind.TIME, hhmm(h, min))
                 }
             }
         }
@@ -97,8 +100,8 @@ object QuickAdd {
             hourAfterDayRe.matchAt(text, dayToken.end)?.let { m ->
                 val h = m.groupValues[1].toInt()
                 if (h in 0..23 && free(m.range)) {
-                    time = LocalTime.of(h, 0)
-                    take(m.range, TokenKind.TIME, "%02d:00".format(h))
+                    time = h to 0
+                    take(m.range, TokenKind.TIME, hhmm(h, 0))
                 }
             }
         }
@@ -127,7 +130,7 @@ object QuickAdd {
         return ParsedTask(
             title = title.ifEmpty { text.trim() },
             plannedDate = planned?.toString(),
-            plannedTime = time?.let { "%02d:%02d".format(it.hour, it.minute) },
+            plannedTime = time?.let { hhmm(it.first, it.second) },
             deadline = deadline?.toString(),
             priority = priority,
             project = project,
@@ -140,18 +143,18 @@ object QuickAdd {
         val s = raw.lowercase().replace(Regex("\\s+"), " ").trim()
         when (s) {
             "dziś", "dzis", "dzisiaj" -> return today
-            "jutro" -> return today.plusDays(1)
-            "pojutrze" -> return today.plusDays(2)
-            "za tydzień", "za tydzien" -> return today.plusWeeks(1)
-            "za miesiąc", "za miesiac" -> return today.plusMonths(1)
+            "jutro" -> return today.plus(1, DateTimeUnit.DAY)
+            "pojutrze" -> return today.plus(2, DateTimeUnit.DAY)
+            "za tydzień", "za tydzien" -> return today.plus(1, DateTimeUnit.WEEK)
+            "za miesiąc", "za miesiac" -> return today.plus(1, DateTimeUnit.MONTH)
         }
         Regex("za (\\d{1,3}) (\\p{L}+)").matchEntire(s)?.let { m ->
-            val n = m.groupValues[1].toLong()
+            val n = m.groupValues[1].toInt()
             val unit = m.groupValues[2]
             return when {
-                unit.startsWith("d") -> today.plusDays(n)
-                unit.startsWith("t") -> today.plusWeeks(n)
-                else -> today.plusMonths(n)
+                unit.startsWith("d") -> today.plus(n, DateTimeUnit.DAY)
+                unit.startsWith("t") -> today.plus(n, DateTimeUnit.WEEK)
+                else -> today.plus(n, DateTimeUnit.MONTH)
             }
         }
         Regex("(\\d{1,2})[./](\\d{1,2})(?:[./](\\d{2,4}))?").matchEntire(s)?.let { m ->
@@ -161,10 +164,10 @@ object QuickAdd {
             return runCatching {
                 if (yRaw.isNotEmpty()) {
                     val y = yRaw.toInt().let { if (it < 100) 2000 + it else it }
-                    LocalDate.of(y, mo, d)
+                    LocalDate(y, mo, d)
                 } else {
-                    val thisYear = LocalDate.of(today.year, mo, d)
-                    if (thisYear.isBefore(today)) thisYear.plusYears(1) else thisYear
+                    val thisYear = LocalDate(today.year, mo, d)
+                    if (thisYear < today) LocalDate(today.year + 1, mo, d) else thisYear
                 }
             }.getOrNull()
         }
@@ -174,6 +177,6 @@ object QuickAdd {
         if (word in abbreviations && !prefixed && !allowBareAbbreviation) return null
         val day = days.entries.firstOrNull { word in it.value }?.key ?: return null
         // Same weekday as today means next week: "w piątek" said on Friday is a plan ahead.
-        return today.with(TemporalAdjusters.next(day))
+        return (1..7).map { today.plus(it, DateTimeUnit.DAY) }.first { it.dayOfWeek == day }
     }
 }

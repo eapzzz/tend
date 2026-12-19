@@ -1,5 +1,6 @@
 package io.github.eapzzz.tend.ui
 
+import kotlinx.datetime.toKotlinTimeZone
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -87,10 +88,10 @@ fun RhythmsScreen() {
     val summaries = remember(active, byRhythm) { active.associate { it.id to Rhythms.summarize(byRhythm[it.id].orEmpty().map { e -> e.value.at }) } }
     val sorted = active.sortedByDescending { r ->
         val s = summaries.getValue(r.id)
-        val since = s.last?.let { Rhythms.daysSince(it, now, zone) }
+        val since = s.last?.let { Rhythms.daysSince(it, now, zone.toKotlinTimeZone()) }
         freshness(s, since, r.value.reminderDays) ?: if (since == null) 100f else since / 30f
     }
-    val due = sorted.count { r -> val s = summaries.getValue(r.id); (freshness(s, s.last?.let { Rhythms.daysSince(it, now, zone) }, r.value.reminderDays) ?: 0f) > 1f }
+    val due = sorted.count { r -> val s = summaries.getValue(r.id); (freshness(s, s.last?.let { Rhythms.daysSince(it, now, zone.toKotlinTimeZone()) }, r.value.reminderDays) ?: 0f) > 1f }
 
     LazyColumn(Modifier.fillMaxSize()) {
         item(key = "header") {
@@ -127,7 +128,7 @@ private fun RhythmTile(r: Entry<Rhythm>, s: RhythmSummary, now: Long, zone: Zone
     val ui = LocalUi.current
     val haptics = rememberHaptics()
     val hue = rhythmHue(r)
-    val since = s.last?.let { Rhythms.daysSince(it, now, zone) }
+    val since = s.last?.let { Rhythms.daysSince(it, now, zone.toKotlinTimeZone()) }
     val f = freshness(s, since, r.value.reminderDays)
     var burst by remember { mutableIntStateOf(0) }
     fun log() {

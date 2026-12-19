@@ -1,14 +1,16 @@
 package tend.core
 
-import java.time.LocalDate
-import java.time.ZoneId
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class QuickAddTest {
-    private val tue = LocalDate.of(2026, 12, 8) // a Tuesday
+    private val tue = LocalDate(2026, 12, 8) // a Tuesday
 
     private fun p(s: String) = QuickAdd.parse(s, tue)
 
@@ -110,9 +112,10 @@ class RhythmTest {
     }
 
     @Test fun daysSinceUsesCalendarDays() {
-        val zone = ZoneId.of("Europe/Warsaw")
-        val lateEvening = java.time.ZonedDateTime.of(2026, 12, 7, 23, 30, 0, 0, zone).toInstant().toEpochMilli()
-        val earlyMorning = java.time.ZonedDateTime.of(2026, 12, 8, 0, 30, 0, 0, zone).toInstant().toEpochMilli()
+        loadTimeZones()
+        val zone = TimeZone.of("Europe/Warsaw")
+        val lateEvening = LocalDateTime(2026, 12, 7, 23, 30).toInstant(zone).toEpochMilliseconds()
+        val earlyMorning = LocalDateTime(2026, 12, 8, 0, 30).toInstant(zone).toEpochMilliseconds()
         assertEquals(1, Rhythms.daysSince(lateEvening, earlyMorning, zone))
     }
 }

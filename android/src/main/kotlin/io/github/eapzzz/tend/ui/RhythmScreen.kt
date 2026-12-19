@@ -1,5 +1,6 @@
 package io.github.eapzzz.tend.ui
 
+import kotlinx.datetime.toKotlinTimeZone
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -62,7 +63,7 @@ fun RhythmScreen(id: String) {
     val s = remember(events) { Rhythms.summarize(events.map { it.value.at }) }
     val hue = rhythmHue(r)
     val now = System.currentTimeMillis()
-    val since = s.last?.let { Rhythms.daysSince(it, now, zone) }
+    val since = s.last?.let { Rhythms.daysSince(it, now, zone.toKotlinTimeZone()) }
     val days = events.map { Instant.ofEpochMilli(it.value.at).atZone(zone).toLocalDate() }
     val gaps = days.sorted().zipWithNext { a, b -> java.time.temporal.ChronoUnit.DAYS.between(a, b).toInt() }
     var editing by remember { mutableStateOf(false) }

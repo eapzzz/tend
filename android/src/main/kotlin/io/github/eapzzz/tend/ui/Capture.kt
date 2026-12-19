@@ -68,6 +68,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
+import kotlinx.datetime.toKotlinLocalDate
 import tend.core.QuickAdd
 import tend.core.Token
 import tend.core.TokenKind
@@ -121,7 +122,7 @@ fun CaptureOverlay(shownDay: LocalDate?, onClose: () -> Unit) {
     var duration by remember { mutableStateOf<Int?>(null) }
     var sheet by remember { mutableStateOf<String?>(null) }
     val today = Dates.today()
-    val parsed = remember(value.text) { QuickAdd.parse(value.text, today) }
+    val parsed = remember(value.text) { QuickAdd.parse(value.text, today.toKotlinLocalDate()) }
     val typedProject = parsed.project?.let { name -> projects.firstOrNull { it.value.name.equals(name, true) } }
     val chosenProject = projectId?.let { id -> projects.firstOrNull { it.id == id } }
     val project = typedProject ?: chosenProject

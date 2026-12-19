@@ -1,9 +1,10 @@
 package tend.core
 
-import java.time.Instant
-import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
+import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.toLocalDateTime
 
 data class RhythmSummary(
     val last: Long?,
@@ -32,8 +33,10 @@ object Rhythms {
     }
 
     /** Calendar days between the event and now in the device zone. */
-    fun daysSince(last: Long, now: Long, zone: ZoneId): Long =
-        ChronoUnit.DAYS.between(Instant.ofEpochMilli(last).atZone(zone).toLocalDate(), Instant.ofEpochMilli(now).atZone(zone).toLocalDate())
+    fun daysSince(last: Long, now: Long, zone: TimeZone): Long =
+        day(last, zone).daysUntil(day(now, zone)).toLong()
+
+    private fun day(ms: Long, zone: TimeZone) = Instant.fromEpochMilliseconds(ms).toLocalDateTime(zone).date
 }
 
 object Pl {
@@ -73,7 +76,7 @@ object Pl {
         val abs = kotlin.math.abs(minor)
         val whole = (abs / 100).toString().reversed().chunked(3).joinToString(" ").reversed()
         val cents = abs % 100
-        val number = (if (negative) "−" else "") + whole + if (cents != 0L) ",%02d".format(cents) else ""
+        val number = (if (negative) "−" else "") + whole + if (cents != 0L) "," + cents.toString().padStart(2, '0') else ""
         return if (currency == "PLN") "$number zł" else "$number $currency"
     }
 }

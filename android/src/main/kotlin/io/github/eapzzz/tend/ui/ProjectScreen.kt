@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.eapzzz.tend.data.Entry
 import tend.core.Pl
+import kotlinx.datetime.toKotlinLocalDate
 import tend.core.QuickAdd
 import tend.core.Task
 
@@ -101,7 +102,7 @@ fun ProjectScreen(id: String) {
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, capitalization = KeyboardCapitalization.Sentences),
                             keyboardActions = KeyboardActions(onDone = {
                                 if (draft.isNotBlank()) {
-                                    val parsed = QuickAdd.parse(draft, today)
+                                    val parsed = QuickAdd.parse(draft, today.toKotlinLocalDate())
                                     haptics.confirm()
                                     ui.launch { ui.repo.capture(parsed, null, projectOverride = id) }
                                 }
