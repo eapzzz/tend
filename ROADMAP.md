@@ -58,4 +58,8 @@ Keyboard-first web app served by the server: capture, Today, Inbox, edit, rhythm
 Accessibility, reduced motion, performance on the Pixel, signed release APK,
 backup/restore evidence, documented remaining limits.
 
+Since 2026-12-18 the app is being rebuilt in Structured's style (C25). The
+[design draft](docs/superpowers/specs/2026-12-19-structured-rebuild-design.md)
+maps its five stages onto these milestones once the owner approves it.
+
 Ideas outside the milestones live in the [idea bank](docs/product/ideas.md).

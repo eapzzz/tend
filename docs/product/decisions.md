@@ -32,6 +32,10 @@ implementation. Entries are paraphrased; examples elsewhere are synthetic.
 | C22 | Deploy with Docker on the existing homelab Compose setup (Dockge today, possibly Portainer later). | One Compose stack; no Coolify, Kubernetes, or Home Assistant integration. |
 | C23 | Web is protected by Cloudflare Access (Google login); the APK sends Access service-token headers configured in its settings. | No separate password system in the app; the server still verifies the Access JWT. |
 | C24 | Implementation is authorized (2026-12-08). | Repository moves from planning to building. |
+| C25 | Tend copies Structured's iPhone app nearly 1:1 in look and features, keeps every Tend feature, and gets a full web app with real sync (2026-12-18). Personal use only. | Rebuild in stages per the [design](../superpowers/specs/2026-12-19-structured-rebuild-design.md); their logo, icon and artwork are not copied. |
+| C26 | Dark theme only, with Structured's blue app colour; no light theme (2026-12-18). | Supersedes C07's graphite and D08's sage accent; black header over a dark sheet. |
+| C27 | Navigation: Inbox, Plan, Rytmy, Więcej (Zakupy, Gry, Wgląd), Ustawienia, plus a separate round + button (2026-12-18). | Supersedes D07. |
+| C28 | An AI assistant comes in a later stage, specified by the owner then (2026-12-18). | Not built before that; "AI chat" leaves the deliberately-out list once specified. |
 
 ## Selected engineering defaults
 
@@ -60,6 +64,8 @@ Revisable with evidence; record the reason when changing one.
 - Five tabs and a separate dashboard (D07).
 - Streaks, quantities and duration habits for rhythms (C14).
 - Todoist synchronization (C01).
+- Graphite surfaces, sage accent, Material look, four tabs (C25–C27 replace C05's
+  Material emphasis, C07, D07 and D08; the translucent capsule of C06 stays).
 
 ## Open decisions
 
