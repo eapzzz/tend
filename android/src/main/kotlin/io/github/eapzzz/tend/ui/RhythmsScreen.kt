@@ -101,7 +101,6 @@ fun RhythmsScreen() {
                 else -> "Wszystko w swoim rytmie"
             }) {
                 RoundIcon(Icons.Rounded.Add, "Nowy rytm") { adding = true }
-                RoundIcon(Icons.Rounded.Settings, "Ustawienia") { ui.open(Route.Settings) }
             }
             Spacer(Modifier.height(8.dp))
         }

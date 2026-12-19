@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
@@ -31,8 +32,10 @@ import kotlinx.coroutines.launch
 
 /** Screens that open on top of the tabs. */
 sealed interface Route {
-    data object Settings : Route
     data object Stats : Route
+    data object Wishes : Route
+    data object Games : Route
+    data object Projects : Route
     data class Project(val id: String) : Route
     data class Rhythm(val id: String) : Route
     data class Game(val id: String) : Route
@@ -80,11 +83,14 @@ fun LazyListScope.bottomClearance() = item(key = "clearance") {
 /** Big tab title with a quiet line under it and round actions on the right. */
 @Composable
 fun TabHeader(title: String, subtitle: String?, actions: @Composable () -> Unit = {}) {
+    // Więcej's screens open as routes; they get a way back above the title.
+    val ui = LocalUi.current
     Row(
         Modifier.fillMaxWidth().statusBarsPadding().padding(start = 22.dp, end = 16.dp, top = 18.dp, bottom = 6.dp),
         verticalAlignment = Alignment.Top,
     ) {
         Column(Modifier.weight(1f)) {
+            if (ui.stack.isNotEmpty()) RoundIcon(Icons.AutoMirrored.Rounded.ArrowBack, "Wróć", Modifier.padding(bottom = 12.dp).offset(x = (-6).dp)) { ui.back() }
             Text(title, style = MaterialTheme.typography.displayMedium)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = Ink.muted, modifier = Modifier.padding(top = 2.dp))
         }

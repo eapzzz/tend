@@ -269,6 +269,7 @@ fun GroupRow(
     icon: ImageVector? = null,
     iconHue: Hue = Hue.neutral,
     emoji: String? = null,
+    glyph: String? = null,
     value: String? = null,
     valueColor: Color = Ink.muted,
     sub: String? = null,
@@ -282,10 +283,13 @@ fun GroupRow(
             .heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null || emoji != null) {
+        if (icon != null || emoji != null || glyph != null) {
             Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(if (iconHue == Hue.neutral) Tok.control else iconHue.color), contentAlignment = Alignment.Center) {
-                if (emoji != null) Text(emoji, fontSize = 16.sp)
-                else Icon(icon!!, null, Modifier.size(18.dp), tint = Tok.onAccent)
+                when {
+                    emoji != null -> Text(emoji, fontSize = 16.sp)
+                    glyph != null -> Glyph(glyph, size = 19.dp, tint = Tok.onAccent)
+                    else -> Icon(icon!!, null, Modifier.size(18.dp), tint = Tok.onAccent)
+                }
             }
             Spacer(Modifier.width(14.dp))
         }

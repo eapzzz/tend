@@ -118,7 +118,6 @@ fun WishScreen() {
                 else -> "$affordable z ${wishes.size} w zasięgu"
             }) {
                 RoundIcon(Icons.Rounded.Add, "Dodaj") { adding = true }
-                RoundIcon(Icons.Rounded.Settings, "Ustawienia") { ui.open(Route.Settings) }
             }
             BalanceHero(balance, Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
         }

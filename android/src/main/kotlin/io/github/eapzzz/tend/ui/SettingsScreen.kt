@@ -86,7 +86,7 @@ fun SettingsScreen() {
     }
 
     LazyColumn(Modifier.fillMaxSize().background(Ink.night)) {
-        item(key = "header") { DetailHeader("Ustawienia") }
+        item(key = "header") { TabHeader("Ustawienia", null) }
         item(key = "body") {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 SectionTitle("Synchronizacja", Modifier.padding(horizontal = 6.dp))
@@ -122,7 +122,7 @@ fun SettingsScreen() {
                     GroupDivider()
                     GroupSwitch("Zrobione widoczne w planie dnia", prefs.showDoneInPlan, icon = Icons.Rounded.TaskAlt, iconHue = Hue.of("mint")) { v -> set { it.copy(showDoneInPlan = v) } }
                     GroupDivider()
-                    GroupRow("Ekran startowy", icon = Icons.Rounded.Home, iconHue = Hue.of("peach"), value = runCatching { Tab.valueOf(prefs.startTab).label }.getOrDefault("Zadania"), onClick = { pickingTab = true })
+                    GroupRow("Ekran startowy", icon = Icons.Rounded.Home, iconHue = Hue.of("peach"), value = Tab.fromStored(prefs.startTab).label, onClick = { pickingTab = true })
                 }
 
                 SectionTitle("Na radarze w planie dnia", Modifier.padding(horizontal = 6.dp))
@@ -220,7 +220,7 @@ private fun StartTabSheet(current: String, onDismiss: () -> Unit, onPick: (Tab) 
         Text("Ekran startowy", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(14.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tab.entries.forEach { t -> Pill(t.label, selected = t.name == current, icon = t.icon) { onPick(t) } }
+            Tab.entries.forEach { t -> Pill(t.label, selected = t == Tab.fromStored(current)) { onPick(t) } }
         }
     }
 }

@@ -86,7 +86,7 @@ class TasksState {
 }
 
 @Composable
-fun TasksScreen(state: TasksState) {
+fun TasksScreen(state: TasksState, view: TaskView = state.view) {
     val ui = LocalUi.current
     val tasks by ui.repo.tasks.collectAsStateWithLifecycle()
     val done by ui.repo.doneTasks.collectAsStateWithLifecycle()
@@ -98,7 +98,7 @@ fun TasksScreen(state: TasksState) {
 
     Column(Modifier.fillMaxSize()) {
         AnimatedContent(
-            state.view,
+            view,
             transitionSpec = { fadeIn(tween(180, delayMillis = 40)) togetherWith fadeOut(tween(80)) },
             label = "view",
         ) { v ->
@@ -122,43 +122,7 @@ fun TasksScreen(state: TasksState) {
     }
 }
 
-/** Plan / Inbox / Projekty switch with a sliding marigold pill. */
-@Composable
-fun Segments(state: TasksState, inboxCount: Int) {
-    val haptics = rememberHaptics()
-    BoxWithConstraints(
-        Modifier.padding(horizontal = 18.dp, vertical = 6.dp).fillMaxWidth().height(44.dp).clip(CircleShape).background(Ink.surface1).padding(4.dp),
-    ) {
-        val w = maxWidth / TaskView.entries.size
-        val x by animateDpAsState(w * state.view.ordinal, spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow), label = "seg")
-        Box(Modifier.offset(x = x).width(w).fillMaxHeight().clip(CircleShape).background(Ink.surface3))
-        Row(Modifier.fillMaxSize()) {
-            TaskView.entries.forEach { v ->
-                Row(
-                    Modifier.weight(1f).fillMaxHeight().clip(CircleShape).clickable { if (state.view != v) haptics.tick(); state.view = v },
-                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(v.label, style = MaterialTheme.typography.labelLarge, color = if (state.view == v) Ink.text else Ink.muted)
-                    if (v == TaskView.INBOX && inboxCount > 0) {
-                        Spacer(Modifier.width(6.dp))
-                        Box(Modifier.clip(CircleShape).background(Ink.marigold).padding(horizontal = 6.dp, vertical = 1.dp)) {
-                            Text("$inboxCount", style = MaterialTheme.typography.labelSmall, color = Ink.onMarigold)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 private fun inboxOf(tasks: List<Entry<Task>>) = tasks.filter { it.value.parentId == null && it.value.projectId == null && it.value.plannedDate == null }
-
-@Composable
-private fun HeaderActions() {
-    val ui = LocalUi.current
-    RoundIcon(Icons.Rounded.Insights, "Podsumowanie") { ui.open(Route.Stats) }
-    RoundIcon(Icons.Rounded.Settings, "Ustawienia") { ui.open(Route.Settings) }
-}
 
 // ------------------------------------------------------------------ plan
 
@@ -200,8 +164,7 @@ private fun PlanView(
 
     LazyColumn(Modifier.fillMaxSize()) {
         item(key = "header") {
-            TabHeader(title, summary) { HeaderActions() }
-            Segments(state, inboxOf(tasks).size)
+            TabHeader(title, summary)
             WeekStrip(day, busy) { state.day = it }
             DaySummary(dayTasks.size, timed.size, doneOnDay.size, timed.firstOrNull()?.value?.plannedTime)
         }
@@ -409,7 +372,7 @@ private fun Radar(tasks: List<Entry<Task>>, look: TaskLookup, showRhythms: Boole
         if (showWishes) {
             val b = balance?.balanceMinor
             wishes.filter { coverage(it.value.priceMinor, b)?.affordable == true && (balance?.currency == null || balance?.currency == it.value.currency) }.forEach { w ->
-                add(Card("w-${w.id}", w.value.emoji ?: "🛍️", w.value.hue?.let(Hue::of) ?: Hue.of("mint"), w.value.title, "stać cię już teraz") { ui.selectTab(Tab.WISH) })
+                add(Card("w-${w.id}", w.value.emoji ?: "🛍️", w.value.hue?.let(Hue::of) ?: Hue.of("mint"), w.value.title, "stać cię już teraz") { ui.selectTab(Tab.MORE); ui.open(Route.Wishes) })
             }
         }
     }
@@ -454,8 +417,7 @@ private fun InboxView(state: TasksState, tasks: List<Entry<Task>>, look: TaskLoo
     val today = Dates.today()
     LazyColumn(Modifier.fillMaxSize()) {
         item(key = "header") {
-            TabHeader("Inbox", if (inbox.isEmpty()) "Wszystko ma swoje miejsce" else "${inbox.size} ${Pl.plural(inbox.size.toLong(), "rzecz", "rzeczy", "rzeczy")} do rozplanowania") { HeaderActions() }
-            Segments(state, inbox.size)
+            TabHeader("Inbox", if (inbox.isEmpty()) "Wszystko ma swoje miejsce" else "${inbox.size} ${Pl.plural(inbox.size.toLong(), "rzecz", "rzeczy", "rzeczy")} do rozplanowania")
             if (inbox.isNotEmpty()) Text(
                 "Przesuń w prawo, gdy zrobione. W lewo, by wybrać dzień.",
                 style = MaterialTheme.typography.bodySmall, color = Ink.faint, modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp),
@@ -491,8 +453,7 @@ private fun ProjectsView(state: TasksState, tasks: List<Entry<Task>>, done: List
     val today = Dates.today()
     LazyColumn(Modifier.fillMaxSize()) {
         item(key = "header") {
-            TabHeader("Projekty", if (active.isEmpty()) "Grupuj zadania po obszarach życia" else "${active.size} ${Pl.plural(active.size.toLong(), "obszar", "obszary", "obszarów")}") { HeaderActions() }
-            Segments(state, inboxOf(tasks).size)
+            TabHeader("Projekty", if (active.isEmpty()) "Grupuj zadania po obszarach życia" else "${active.size} ${Pl.plural(active.size.toLong(), "obszar", "obszary", "obszarów")}")
             Spacer(Modifier.height(8.dp))
         }
         items(active.chunked(2), key = { row -> row.joinToString { it.id } }) { row ->
