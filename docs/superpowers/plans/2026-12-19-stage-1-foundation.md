@@ -238,7 +238,7 @@ Symbols Rounded (Apache 2.0), Python fontTools for the icon subset.
       gives the series dates in `[from, to]`, ascending.
     - `virtual(seriesId: String, series: Task, stored: List<Stored>, from: LocalDate, to: LocalDate): List<Pair<String, Task>>`
       gives the occurrences that have no stored record, as `(occurrenceId, task)`.
-    - `complete(seriesId: String, series: Task, date: LocalDate, at: Long, completedOn: LocalDate): List<Change>`
+    - `complete(seriesId: String, series: Task, date: LocalDate, occurrence: Task, at: Long, completedOn: LocalDate): List<Change>`, where `occurrence` is the task as shown, virtual or stored
     - `edit(scope: Scope, seriesId: String, series: Task, date: LocalDate, before: Task, after: Task, stored: List<Stored>, newSeriesId: String): List<Change>`
     - `delete(scope: Scope, seriesId: String, series: Task, date: LocalDate, stored: List<Stored>): List<Change>`
 
@@ -268,12 +268,14 @@ Symbols Rounded (Apache 2.0), Python fontTools for the icon subset.
   - THIS: put `occurrenceId(seriesId, date)` with `after` as an occurrence.
   - FUTURE, when `date` > start:
     - put the template with `until = date − 1 day`;
-    - put `newSeriesId` as a template starting at `date`, with
+    - put `newSeriesId` as a template starting at `after.plannedDate` (so moving Friday to
+      Saturday "from now on" works), else at `date`, with
       `repeat = after.repeat ?: series.repeat`;
     - move each stored, not-deleted occurrence dated `>= date` (by `occurrenceDate`) to
       the new series: delete the old id, then put `occurrenceId(newSeriesId, d)`.
       Unfinished ones get the changed fields; completed ones keep theirs (*call*: this
-      avoids a duplicate next to the new series).
+      avoids a duplicate next to the new series). Tombstones from the split on are re-written under the new
+      series' ids.
   - FUTURE, when `date` <= start: behaves as ALL.
   - ALL:
     - put the template with the changed fields;
