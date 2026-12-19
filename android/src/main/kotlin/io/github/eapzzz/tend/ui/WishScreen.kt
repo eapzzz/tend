@@ -345,7 +345,7 @@ private fun WishSheet(existing: Entry<Wish>?, balance: BalanceSnapshot?, onClose
         SoftField(note, { note = it }, "Rozmiar, kolor, alternatywy…", singleLine = false, accent = hue.color)
 
         Spacer(Modifier.height(20.dp))
-        BigButton(if (existing == null) "Dodaj do listy" else "Zapisz", Modifier.fillMaxWidth(), enabled = title.isNotBlank(), color = hue.color, onColor = Ink.night) {
+        BigButton(if (existing == null) "Dodaj do listy" else "Zapisz", Modifier.fillMaxWidth(), enabled = title.isNotBlank(), color = hue.color, onColor = Tok.onAccent) {
             haptics.confirm()
             ui.launch { ui.repo.saveWish(existing?.id, build()) }
             onClose()

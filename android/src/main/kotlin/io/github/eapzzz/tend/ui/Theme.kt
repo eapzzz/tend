@@ -16,52 +16,39 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.eapzzz.tend.R
+import tend.core.Palette
 
 /**
- * Tend's palette (docs/product/design/direction.md): a quiet plum-ink night where the colour comes
- * from the user's own things (each project, rhythm, wish, game has a hue and a symbol) and one warm
- * marigold for "add" and "now".
+ * The old palette names, now pointing at Structured's dark tokens ([Tok]).
+ * Bridge for screens not rebuilt yet; removed in stage 2.
  */
 object Ink {
-    val night = Color(0xFF1A1625)
-    val surface1 = Color(0xFF221D30)
-    val surface2 = Color(0xFF2B2540)
-    val surface3 = Color(0xFF352E4C)
-    val line = Color(0xFF40385A)
-    val text = Color(0xFFF4EFFB)
-    val muted = Color(0xFFA9A0BF)
-    val faint = Color(0xFF6F6787)
-    val marigold = Color(0xFFFFC55C)
-    val onMarigold = Color(0xFF2A1B00)
-    val danger = Color(0xFFFF8A7A)
+    val night get() = Tok.sheet
+    val surface1 get() = Tok.card
+    val surface2 get() = Tok.control
+    val surface3 get() = Tok.pillIdle
+    val line get() = Tok.divider
+    val text get() = Tok.text
+    val muted get() = Tok.text2
+    val faint get() = Tok.text3
+    val marigold get() = Tok.accent
+    val onMarigold get() = Tok.onAccent
+    val danger get() = Tok.danger
 }
 
-/** Item hues, stored by name so the palette can be tuned without migrating data. */
+/** An item colour, stored by palette key; names written by 0.2 map through [Palette.key]. */
 @Immutable
 data class Hue(val name: String, val label: String, val color: Color) {
-    /** Soft tile behind an emoji. */
-    val soft get() = color.copy(alpha = 0.18f)
-    val onColor get() = Ink.night
+    /** Soft tile behind a glyph or emoji. */
+    val soft get() = color.copy(alpha = 0.22f)
+    val onColor get() = Tok.onAccent
 
     companion object {
-        val all = listOf(
-            Hue("coral", "Koral", Color(0xFFFF8A7A)),
-            Hue("peach", "Brzoskwinia", Color(0xFFFFB27D)),
-            Hue("marigold", "Nagietek", Color(0xFFFFD36E)),
-            Hue("lime", "Limonka", Color(0xFFC6E37C)),
-            Hue("mint", "Mięta", Color(0xFF7EDDB4)),
-            Hue("teal", "Morski", Color(0xFF6FD3D8)),
-            Hue("sky", "Niebo", Color(0xFF8DC1FF)),
-            Hue("periwinkle", "Barwinek", Color(0xFFA9A8FF)),
-            Hue("lilac", "Bez", Color(0xFFCDA3FF)),
-            Hue("rose", "Róż", Color(0xFFFF97C1)),
-            Hue("sand", "Piasek", Color(0xFFD9C3A5)),
-            Hue("slate", "Łupek", Color(0xFFA6B0C3)),
-        )
+        val all = Palette.keys.map { Hue(it, Palette.labels.getValue(it), Tok.palette(it)) }
         private val byName = all.associateBy { it.name }
-        val neutral = Hue("none", "Brak", Ink.muted)
+        val neutral = Hue("none", "Brak", Tok.text2)
 
-        fun of(name: String?): Hue = name?.let(byName::get) ?: neutral
+        fun of(name: String?): Hue = Palette.key(name)?.let(byName::get) ?: neutral
 
         /** Stable default for things the user never coloured, so lists still look varied. */
         fun auto(seed: String): Hue = all[Math.floorMod(seed.hashCode(), all.size)]
@@ -70,86 +57,84 @@ data class Hue(val name: String, val label: String, val color: Color) {
 
 /** Priority 1–4 as in Todoist; 4 means "none". Rows never rely on colour alone. */
 fun priorityColor(p: Int): Color = when (p) {
-    1 -> Color(0xFFFF7A6B)
-    2 -> Color(0xFFFFB45C)
-    3 -> Color(0xFF8DC1FF)
-    else -> Ink.faint
+    1 -> Tok.palette("red")
+    2 -> Tok.palette("orange")
+    3 -> Tok.palette("night")
+    else -> Tok.text3
 }
 
-private fun bricolage(weight: Int, width: Float = 100f, opsz: Float = 24f) = Font(
-    R.font.bricolage,
-    FontWeight(weight),
-    variationSettings = FontVariation.Settings(FontVariation.weight(weight), FontVariation.width(width), FontVariation.Setting("opsz", opsz)),
+private fun inter(weight: Int) = Font(R.font.inter, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
+
+/** Inter everywhere, as Structured uses one sans; times use tabular figures. */
+val Inter = FontFamily(inter(400), inter(500), inter(600), inter(700), inter(800))
+
+private fun style(size: Int, weight: Int, line: Int, tracking: Double = 0.0) = TextStyle(
+    fontFamily = Inter, fontWeight = FontWeight(weight), fontSize = size.sp, lineHeight = line.sp,
+    letterSpacing = tracking.sp, fontFeatureSettings = "tnum",
 )
 
-private fun figtree(weight: Int) = Font(R.font.figtree, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
-
-/** Display face: characterful grotesque for headings and big numbers. */
-val Display = FontFamily(bricolage(500), bricolage(600), bricolage(700), bricolage(800, width = 92f, opsz = 72f))
-private val DisplayTight = FontFamily(bricolage(700, width = 88f, opsz = 72f))
-
-/** Reading face for everything else. */
-val Body = FontFamily(figtree(400), figtree(500), figtree(600), figtree(700))
-
 private val TendType = Typography(
-    displayLarge = TextStyle(fontFamily = DisplayTight, fontWeight = FontWeight(700), fontSize = 52.sp, lineHeight = 52.sp, letterSpacing = (-1.5).sp),
-    displayMedium = TextStyle(fontFamily = DisplayTight, fontWeight = FontWeight(700), fontSize = 40.sp, lineHeight = 42.sp, letterSpacing = (-1).sp),
-    displaySmall = TextStyle(fontFamily = DisplayTight, fontWeight = FontWeight(700), fontSize = 32.sp, lineHeight = 34.sp, letterSpacing = (-0.6).sp),
-    headlineLarge = TextStyle(fontFamily = Display, fontWeight = FontWeight(700), fontSize = 30.sp, lineHeight = 34.sp, letterSpacing = (-0.6).sp),
-    headlineMedium = TextStyle(fontFamily = Display, fontWeight = FontWeight(600), fontSize = 24.sp, lineHeight = 28.sp, letterSpacing = (-0.3).sp),
-    headlineSmall = TextStyle(fontFamily = Display, fontWeight = FontWeight(600), fontSize = 20.sp, lineHeight = 24.sp, letterSpacing = (-0.2).sp),
-    titleLarge = TextStyle(fontFamily = Display, fontWeight = FontWeight(600), fontSize = 20.sp, lineHeight = 24.sp, letterSpacing = (-0.2).sp),
-    titleMedium = TextStyle(fontFamily = Body, fontWeight = FontWeight(600), fontSize = 16.sp, lineHeight = 21.sp),
-    titleSmall = TextStyle(fontFamily = Body, fontWeight = FontWeight(600), fontSize = 14.sp, lineHeight = 18.sp),
-    bodyLarge = TextStyle(fontFamily = Body, fontWeight = FontWeight(500), fontSize = 16.sp, lineHeight = 22.sp),
-    bodyMedium = TextStyle(fontFamily = Body, fontWeight = FontWeight(400), fontSize = 14.sp, lineHeight = 20.sp),
-    bodySmall = TextStyle(fontFamily = Body, fontWeight = FontWeight(400), fontSize = 12.sp, lineHeight = 16.sp),
-    labelLarge = TextStyle(fontFamily = Body, fontWeight = FontWeight(600), fontSize = 14.sp, lineHeight = 18.sp),
-    labelMedium = TextStyle(fontFamily = Body, fontWeight = FontWeight(600), fontSize = 12.sp, lineHeight = 16.sp),
-    labelSmall = TextStyle(fontFamily = Body, fontWeight = FontWeight(600), fontSize = 11.sp, lineHeight = 14.sp),
+    displayLarge = style(48, 700, 52, -1.2),
+    displayMedium = style(40, 700, 44, -1.0),
+    displaySmall = style(34, 700, 38, -0.6),
+    headlineLarge = style(30, 700, 36, -0.5), // header date
+    headlineMedium = style(26, 700, 32, -0.4),
+    headlineSmall = style(22, 700, 28, -0.3),
+    titleLarge = style(22, 700, 28, -0.3), // section titles
+    titleMedium = style(17, 600, 22, -0.2), // task title
+    titleSmall = style(15, 600, 20, -0.1),
+    bodyLarge = style(16, 400, 22), // settings rows
+    bodyMedium = style(14, 400, 20), // gap hint
+    bodySmall = style(13, 400, 18), // time range
+    labelLarge = style(15, 600, 20),
+    labelMedium = style(13, 500, 16),
+    labelSmall = style(11, 500, 14), // hour labels, tab labels
 )
 
 private val TendColors = darkColorScheme(
-    primary = Ink.marigold,
-    onPrimary = Ink.onMarigold,
-    primaryContainer = Color(0xFF4A3A1C),
-    onPrimaryContainer = Color(0xFFFFE2AE),
-    secondary = Color(0xFFCDA3FF),
-    onSecondary = Ink.night,
-    secondaryContainer = Ink.surface3,
-    onSecondaryContainer = Ink.text,
-    tertiary = Color(0xFF7EDDB4),
-    onTertiary = Ink.night,
-    background = Ink.night,
-    onBackground = Ink.text,
-    surface = Ink.night,
-    onSurface = Ink.text,
-    surfaceVariant = Ink.surface2,
-    onSurfaceVariant = Ink.muted,
-    surfaceContainerLowest = Color(0xFF15111E),
-    surfaceContainerLow = Ink.surface1,
-    surfaceContainer = Ink.surface1,
-    surfaceContainerHigh = Ink.surface2,
-    surfaceContainerHighest = Ink.surface3,
-    inverseSurface = Ink.text,
-    inverseOnSurface = Ink.night,
-    inversePrimary = Color(0xFF7A5A12),
-    outline = Ink.faint,
-    outlineVariant = Ink.line,
-    error = Ink.danger,
-    onError = Ink.night,
-    scrim = Color(0xFF0B0812),
+    primary = Tok.accent,
+    onPrimary = Tok.onAccent,
+    primaryContainer = Tok.control,
+    onPrimaryContainer = Tok.text,
+    secondary = Tok.accent,
+    onSecondary = Tok.onAccent,
+    secondaryContainer = Tok.control,
+    onSecondaryContainer = Tok.text,
+    tertiary = Tok.palette("leaf"),
+    onTertiary = Tok.onAccent,
+    background = Tok.sheet,
+    onBackground = Tok.text,
+    surface = Tok.sheet,
+    onSurface = Tok.text,
+    surfaceVariant = Tok.control,
+    onSurfaceVariant = Tok.text2,
+    surfaceContainerLowest = Tok.bgTop,
+    surfaceContainerLow = Tok.sheet,
+    surfaceContainer = Tok.card,
+    surfaceContainerHigh = Tok.card,
+    surfaceContainerHighest = Tok.control,
+    inverseSurface = Tok.text,
+    inverseOnSurface = Tok.sheet,
+    inversePrimary = Tok.accent,
+    outline = Tok.text3,
+    outlineVariant = Tok.divider,
+    error = Tok.danger,
+    onError = Tok.onAccent,
+    scrim = Color(0xCC000000),
 )
 
-/** Corners follow hierarchy: sheets are softest, rows tighter, chips are pills. */
+/** Corners follow hierarchy: sheets 28, cards 22, rows tighter, chips are pills. */
 private val TendShapes = Shapes(
     extraSmall = RoundedCornerShape(10.dp),
     small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(26.dp),
-    extraLarge = RoundedCornerShape(34.dp),
+    medium = RoundedCornerShape(22.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 @Composable
-fun TendTheme(content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = TendColors, typography = TendType, shapes = TendShapes, content = content)
+fun TendTheme(content: @Composable () -> Unit) {
+    // The accent is read here so material components follow the app colour live.
+    val colors = TendColors.copy(primary = Tok.accent, secondary = Tok.accent, inversePrimary = Tok.accent)
+    MaterialTheme(colorScheme = colors, typography = TendType, shapes = TendShapes, content = content)
+}

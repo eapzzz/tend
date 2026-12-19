@@ -152,9 +152,9 @@ fun SettingsScreen() {
                 Group {
                     GroupRow("Tend", emoji = "🌿", value = "wersja $version", chevron = false)
                     GroupDivider()
-                    GroupRow("Bricolage Grotesque", sub = "Czcionka nagłówków, SIL Open Font License 1.1", icon = Icons.Rounded.TextFields, onClick = { license = "Bricolage Grotesque" to R.raw.ofl_bricolage })
+                    GroupRow("Inter", sub = "Czcionka, SIL Open Font License 1.1", icon = Icons.Rounded.TextFields, onClick = { license = "Inter" to R.raw.ofl_inter })
                     GroupDivider()
-                    GroupRow("Figtree", sub = "Czcionka tekstu, SIL Open Font License 1.1", icon = Icons.Rounded.TextFields, onClick = { license = "Figtree" to R.raw.ofl_figtree })
+                    GroupRow("Material Symbols", sub = "Ikony, Apache License 2.0", icon = Icons.Rounded.TextFields, onClick = { license = "Material Symbols" to R.raw.apache_symbols })
                 }
                 Spacer(Modifier.height(40.dp))
                 Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))

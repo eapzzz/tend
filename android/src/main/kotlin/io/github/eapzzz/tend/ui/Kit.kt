@@ -84,7 +84,17 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import android.os.VibrationEffect
+import android.os.VibrationEffect.Composition.PRIMITIVE_CLICK
+import android.os.VibrationEffect.Composition.PRIMITIVE_LOW_TICK
+import android.os.VibrationEffect.Composition.PRIMITIVE_QUICK_RISE
+import android.os.VibrationEffect.Composition.PRIMITIVE_THUD
+import android.os.VibrationEffect.Composition.PRIMITIVE_TICK
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.provider.Settings as AndroidSettings
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -107,24 +117,60 @@ import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------- feedback
 
-/** Haptics that respect the user's setting. */
-class Haptics(private val enabled: Boolean, private val h: androidx.compose.ui.hapticfeedback.HapticFeedback) {
-    fun tick() = go(HapticFeedbackType.SegmentTick)
-    fun confirm() = go(HapticFeedbackType.Confirm)
-    fun press() = go(HapticFeedbackType.ContextClick)
-    fun long() = go(HapticFeedbackType.LongPress)
-    private fun go(t: HapticFeedbackType) { if (enabled) h.performHapticFeedback(t) }
+/**
+ * Haptics from the rebuild design's table (§7), built from VibrationEffect primitives where the
+ * device supports them and falling back to the view's haptic constants. Respects the user's setting.
+ */
+class Haptics(private val enabled: Boolean, private val h: androidx.compose.ui.hapticfeedback.HapticFeedback, private val vibrator: Vibrator?) {
+    /** Time wheel, chips, every 5-minute snap. */
+    fun tick() = play(HapticFeedbackType.SegmentTick, PRIMITIVE_TICK to 0.5f)
+    /** Hour lines while dragging. */
+    fun strongTick() = play(HapticFeedbackType.SegmentFrequentTick, PRIMITIVE_TICK to 1f)
+    /** Magnet to a neighbour, buttons, crossing a swipe threshold. */
+    fun click() = play(HapticFeedbackType.ContextClick, PRIMITIVE_CLICK to 0.8f)
+    /** Drop, sheet detent. */
+    fun lowTick() = play(HapticFeedbackType.SegmentTick, PRIMITIVE_LOW_TICK to 1f)
+    /** Completing a task: a quick rise, then a click. */
+    fun complete() = play(HapticFeedbackType.Confirm, PRIMITIVE_QUICK_RISE to 0.6f, PRIMITIVE_CLICK to 1f)
+    /** Delete, discard. */
+    fun thud() = play(HapticFeedbackType.Reject, PRIMITIVE_THUD to 1f)
+    fun gestureStart() { if (enabled) h.performHapticFeedback(HapticFeedbackType.LongPress) }
+    fun threshold() = click()
+
+    // Names used by screens written before the design system.
+    fun confirm() = complete()
+    fun press() = click()
+    fun long() = gestureStart()
+
+    private fun play(fallback: HapticFeedbackType, vararg primitives: Pair<Int, Float>) {
+        if (!enabled) return
+        val v = vibrator
+        if (v != null && v.areAllPrimitivesSupported(*primitives.map { it.first }.toIntArray())) {
+            val c = VibrationEffect.startComposition()
+            primitives.forEach { (p, scale) -> c.addPrimitive(p, scale) }
+            v.vibrate(c.compose())
+        } else h.performHapticFeedback(fallback)
+    }
 }
 
 @Composable
 fun rememberHaptics(): Haptics {
     val prefs by LocalUi.current.app.settings.ui.collectAsStateWithLifecycle()
     val h = LocalHapticFeedback.current
-    return remember(prefs.haptics, h) { Haptics(prefs.haptics, h) }
+    val context = LocalContext.current
+    return remember(prefs.haptics, h) {
+        Haptics(prefs.haptics, h, context.getSystemService(VibratorManager::class.java)?.defaultVibrator?.takeIf { it.hasVibrator() })
+    }
 }
 
+/** The app's calm-motion setting, or the system's "remove animations". */
 @Composable
-fun reducedMotion(): Boolean = LocalUi.current.app.settings.ui.collectAsStateWithLifecycle().value.reducedMotion
+fun reducedMotion(): Boolean {
+    val app = LocalUi.current.app.settings.ui.collectAsStateWithLifecycle().value.reducedMotion
+    val context = LocalContext.current
+    val system = remember { AndroidSettings.Global.getFloat(context.contentResolver, AndroidSettings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    return app || system
+}
 
 /** Press feedback: a small springy squash, like a physical button. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -132,7 +178,7 @@ fun Modifier.pressable(onLongClick: (() -> Unit)? = null, enabled: Boolean = tru
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val still = reducedMotion()
-    val scale by animateFloatAsState(if (pressed && !still) 0.96f else 1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium), label = "press")
+    val scale by animateFloatAsState(if (pressed && !still) 0.96f else 1f, Motion.press(), label = "press")
     graphicsLayer { scaleX = scale; scaleY = scale }
         .combinedClickable(interactionSource = source, indication = null, enabled = enabled, onLongClick = onLongClick, onClick = onClick)
 }
@@ -210,11 +256,11 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composa
 /** iOS-style inset group: rows on one rounded surface, separated by hairlines. */
 @Composable
 fun Group(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(Ink.surface2), content = content)
+    Column(modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(Tok.card), content = content)
 }
 
 @Composable
-fun GroupDivider() = HorizontalDivider(Modifier.padding(start = 60.dp), thickness = 0.6.dp, color = Ink.line)
+fun GroupDivider() = HorizontalDivider(Modifier.padding(start = 60.dp), thickness = 0.6.dp, color = Tok.divider)
 
 @Composable
 fun GroupRow(
@@ -237,9 +283,9 @@ fun GroupRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null || emoji != null) {
-            Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(if (iconHue == Hue.neutral) Ink.surface3 else iconHue.soft), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(if (iconHue == Hue.neutral) Tok.control else iconHue.color), contentAlignment = Alignment.Center) {
                 if (emoji != null) Text(emoji, fontSize = 16.sp)
-                else Icon(icon!!, null, Modifier.size(18.dp), tint = if (iconHue == Hue.neutral) Ink.text else iconHue.color)
+                else Icon(icon!!, null, Modifier.size(18.dp), tint = Tok.onAccent)
             }
             Spacer(Modifier.width(14.dp))
         }
@@ -259,7 +305,7 @@ fun GroupSwitch(label: String, checked: Boolean, sub: String? = null, icon: Imag
     GroupRow(label, icon = icon, iconHue = iconHue, sub = sub, chevron = false, onClick = { haptics.tick(); onChange(!checked) }, trailing = {
         Switch(
             checked, { haptics.tick(); onChange(it) },
-            colors = SwitchDefaults.colors(checkedTrackColor = Ink.marigold, checkedThumbColor = Ink.onMarigold, uncheckedTrackColor = Ink.surface3, uncheckedBorderColor = Ink.line, uncheckedThumbColor = Ink.muted),
+            colors = SwitchDefaults.colors(checkedTrackColor = Tok.accent, checkedThumbColor = Tok.onAccent, checkedBorderColor = Tok.accent, uncheckedTrackColor = Tok.control, uncheckedBorderColor = Tok.control, uncheckedThumbColor = Tok.text2),
         )
     })
 }
@@ -280,14 +326,14 @@ fun EmptyState(emoji: String, title: String, body: String, modifier: Modifier = 
     }
 }
 
-/** Primary action button: marigold, pill, springy. */
+/** Primary action button: an accent capsule, 56 dp, springy. */
 @Composable
 fun BigButton(label: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, color: Color = Ink.marigold, onColor: Color = Ink.onMarigold, onClick: () -> Unit) {
     val haptics = rememberHaptics()
     Row(
         modifier.clip(CircleShape).background(if (enabled) color else Ink.surface3)
             .pressable(enabled = enabled) { haptics.press(); onClick() }
-            .heightIn(min = 52.dp).padding(horizontal = 22.dp),
+            .heightIn(min = 56.dp).padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -297,7 +343,7 @@ fun BigButton(label: String, modifier: Modifier = Modifier, icon: ImageVector? =
 }
 
 @Composable
-fun RoundIcon(icon: ImageVector, contentDescription: String, modifier: Modifier = Modifier, tint: Color = Ink.text, bg: Color = Ink.surface2, size: Dp = 44.dp, onClick: () -> Unit) {
+fun RoundIcon(icon: ImageVector, contentDescription: String, modifier: Modifier = Modifier, tint: Color = Tok.text, bg: Color = Tok.control, size: Dp = 44.dp, onClick: () -> Unit) {
     val haptics = rememberHaptics()
     Box(modifier.size(size).clip(CircleShape).background(bg).pressable { haptics.tick(); onClick() }, contentAlignment = Alignment.Center) {
         Icon(icon, contentDescription, Modifier.size(size * 0.48f), tint = tint)
@@ -337,18 +383,19 @@ fun SoftField(
 
 // ---------------------------------------------------------------- sheets
 
-/** Every editor in Tend opens in this sheet: soft corners, plum surface, a calm handle. */
+/** Every editor in Tend opens in this sheet: Structured's dark sheet, 28 dp corners, floating 8 dp from the edges. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TendSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier, skipPartial: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartial),
-        containerColor = Ink.surface1,
-        contentColor = Ink.text,
-        scrimColor = Color(0xCC0B0812),
-        shape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp),
-        dragHandle = { Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 38.dp, height = 4.dp).clip(CircleShape).background(Ink.line)) },
+        modifier = Modifier.padding(horizontal = 8.dp),
+        containerColor = Tok.sheet,
+        contentColor = Tok.text,
+        scrimColor = Color(0x99000000),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = { Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 36.dp, height = 5.dp).clip(CircleShape).background(Tok.text3)) },
     ) {
         Column(modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), content = content)
     }
@@ -369,7 +416,7 @@ fun HuePicker(selected: String?, onPick: (String) -> Unit) {
                     .padding(5.dp).clip(CircleShape).background(h.color)
                     .pressable { haptics.tick(); onPick(h.name) },
                 contentAlignment = Alignment.Center,
-            ) { if (on) Icon(Icons.Rounded.Check, h.label, Modifier.size(16.dp), tint = Ink.night) }
+            ) { if (on) Icon(Icons.Rounded.Check, h.label, Modifier.size(16.dp), tint = Tok.onAccent) }
         }
     }
 }

@@ -95,7 +95,7 @@ fun RhythmScreen(id: String) {
                     Spacer(Modifier.height(16.dp))
                     Box(contentAlignment = Alignment.Center) {
                         Burst(burst, hue.color, Modifier.fillMaxWidth().height(80.dp))
-                        BigButton("Zrobione dziś", Modifier.fillMaxWidth(), color = hue.color, onColor = Ink.night) { log(LocalDate.now(), "Zapisano") }
+                        BigButton("Zrobione dziś", Modifier.fillMaxWidth(), color = hue.color, onColor = Tok.onAccent) { log(LocalDate.now(), "Zapisano") }
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

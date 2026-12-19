@@ -329,7 +329,7 @@ fun ProjectEditSheet(existing: Entry<Project>?, onDismiss: () -> Unit, onSaved: 
                 }
             }
             Spacer(Modifier.weight(1f))
-            BigButton(if (existing == null) "Utwórz" else "Zapisz", enabled = name.isNotBlank(), color = hue.color, onColor = Ink.night) {
+            BigButton(if (existing == null) "Utwórz" else "Zapisz", enabled = name.isNotBlank(), color = hue.color, onColor = Tok.onAccent) {
                 haptics.confirm()
                 val value = (existing?.value ?: Project(name = "", order = projects.size)).copy(name = name.trim(), emoji = emoji, hue = hueName)
                 ui.launch { onSaved(ui.repo.saveProject(existing?.id, value)) }

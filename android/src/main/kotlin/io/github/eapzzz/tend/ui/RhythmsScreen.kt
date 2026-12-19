@@ -248,7 +248,7 @@ fun RhythmEditSheet(existing: Entry<Rhythm>?, onDismiss: () -> Unit) {
             style = MaterialTheme.typography.bodySmall, color = Ink.faint, modifier = Modifier.padding(top = 6.dp),
         )
         Spacer(Modifier.height(20.dp))
-        BigButton(if (existing == null) "Dodaj rytm" else "Zapisz", Modifier.fillMaxWidth(), enabled = name.isNotBlank(), color = hue.color, onColor = Ink.night) {
+        BigButton(if (existing == null) "Dodaj rytm" else "Zapisz", Modifier.fillMaxWidth(), enabled = name.isNotBlank(), color = hue.color, onColor = Tok.onAccent) {
             haptics.confirm()
             ui.launch {
                 if (existing == null) ui.repo.saveRhythmNew(Rhythm(name = name.trim(), createdAt = System.currentTimeMillis(), emoji = emoji, hue = hueName, reminderDays = radar))
