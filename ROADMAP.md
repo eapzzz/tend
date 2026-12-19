@@ -58,8 +58,21 @@ Keyboard-first web app served by the server: capture, Today, Inbox, edit, rhythm
 Accessibility, reduced motion, performance on the Pixel, signed release APK,
 backup/restore evidence, documented remaining limits.
 
-Since 2026-12-18 the app is being rebuilt in Structured's style (C25). The
-[design draft](docs/superpowers/specs/2026-12-19-structured-rebuild-design.md)
-maps its five stages onto these milestones once the owner approves it.
+## Structured-style rebuild (approved 2026-12-19)
+
+Since 2026-12-18 the app is being rebuilt in Structured's style (C25), following the
+[rebuild design](docs/superpowers/specs/2026-12-19-structured-rebuild-design.md).
+Its stages take over the open milestone work as listed; M3, M5 and M7 stay as they are.
+
+| Stage | Takes over | Status |
+| --- | --- | --- |
+| S1 Foundation: `core` multiplatform, data model, design system, new navigation | M2 look and navigation | Planned: [stage 1 plan](docs/superpowers/plans/2026-12-19-stage-1-foundation.md) |
+| S2 Planning: day, week and month views, editor, Inbox, Replan, recurrence UI | rest of M2; M4 projects, subtasks, recurrence, search | Not started |
+| S3 Live: alerts, Live Update, Focus, widgets, Quick Settings tile | M4 reminders and entry points | Not started |
+| S4 Web app with full sync | M6 | Not started |
+| S5 AI assistant, specified by the owner | new | Not started |
+
+Each stage ends with an F-Droid build the owner uses. Its exit line in the design
+document (§5) is the evidence needed before it is marked done.
 
 Ideas outside the milestones live in the [idea bank](docs/product/ideas.md).

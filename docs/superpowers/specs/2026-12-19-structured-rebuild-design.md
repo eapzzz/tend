@@ -1,6 +1,7 @@
 # Tend rebuilt in Structured's style: design (2026-12-19)
 
-Status: draft for the owner's approval. Nothing here is built yet.
+Status: approved by the owner on 2026-12-19. Stage 1 is planned in
+[the stage 1 plan](../plans/2026-12-19-stage-1-foundation.md).
 
 What Structured does is recorded in the [Structured study](../../design/structured-study.md);
 this document decides what Tend builds from it, in which order, and how. Confirmed

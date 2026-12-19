@@ -47,7 +47,7 @@ Revisable with evidence; record the reason when changing one.
 | D02 | Android: Jetpack Compose, Material 3, Room, WorkManager for sync, AlarmManager for reminders, Glance for widgets. | Standard native stack. |
 | D03 | Server: Ktor with SQLite (WAL) in a single container that also serves the web app. | One user does not need PostgreSQL; backup is one file; fits a 4–5 GB RAM host. |
 | D04 | Sync: per-record last-write-wins with a server sequence cursor (see [data and sync](../engineering/data-and-sync.md)). | A few hundred lines instead of a sync engine; conflicts are rare for one person. |
-| D05 | Web companion: TypeScript single-page app served by the server; quick-add parsing happens on the server. | Keyboard-first desktop UI without duplicating Kotlin domain logic. |
+| D05 | Web companion: TypeScript single-page app served by the server. `core` is Kotlin Multiplatform (JVM + JS), so the browser parses quick-add and expands recurrence with the same code as the phone (revised 2026-12-19, rebuild design §4). | Keyboard-first desktop UI, offline parsing, one implementation of the trickiest logic. |
 | D06 | Real-time cross-device updates: Firebase Cloud Messaging data-only "sync now" pings; reminders are always scheduled locally. | Most reliable and battery-friendly push on a Pixel; payload has no personal content. |
 | D07 | Four tabs: Tasks, Rhythms, Wishlist, Games. Today lives inside Tasks. | Comfortable capsule spacing. |
 | D08 | Graphite surfaces with a restrained sage accent; optional dynamic color. | Matches the dark preference. |
@@ -64,6 +64,7 @@ Revisable with evidence; record the reason when changing one.
 - Five tabs and a separate dashboard (D07).
 - Streaks, quantities and duration habits for rhythms (C14).
 - Todoist synchronization (C01).
+- Server-side quick-add parsing for the web (D05, revised 2026-12-19).
 - Graphite surfaces, sage accent, Material look, four tabs (C25–C27 replace C05's
   Material emphasis, C07, D07 and D08; the translucent capsule of C06 stays).
 
@@ -76,5 +77,8 @@ Revisable with evidence; record the reason when changing one.
 | O03 | Sure API key and the selected account. | Live balance integration. |
 | O04 | Steam Web API key and profile visibility. | Live Steam integration. |
 | O05 | HowLongToBeat access versus IGDB time-to-beat data. | Automatic game-length enrichment. |
-| O06 | Recurrence edge rules (month overflow, DST). | Recurring tasks. |
 | O07 | Off-host backup destination. | Relying on Tend as the only copy. |
+
+Resolved: O06 (recurrence edge rules) by §6 of the
+[rebuild design](../superpowers/specs/2026-12-19-structured-rebuild-design.md), approved
+by the owner on 2026-12-19.
