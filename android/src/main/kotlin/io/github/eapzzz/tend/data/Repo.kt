@@ -83,6 +83,18 @@ class Repo(private val dao: RecordDao, scope: CoroutineScope, private val onChan
 
     private suspend fun series(id: String): Task? = dao.get(Kind.TASK, id)?.takeIf { !it.deleted }?.let { TendJson.decodeFromString(Task.serializer(), it.data) }
 
+    /**
+     * Timed tasks for [from]..[to] and the shared preferences, read from the database rather than
+     * the flows, which are still empty when an alarm starts the process cold.
+     */
+    suspend fun planNow(from: java.time.LocalDate, to: java.time.LocalDate): Pair<List<Entry<Task>>, AppPrefs> {
+        fun <T> decode(rows: List<RecordEntity>, s: KSerializer<T>) = rows.mapNotNull { r -> runCatching { Entry(r.id, r.updatedAt, TendJson.decodeFromString(s, r.data)) }.getOrNull() }
+        val tasks = decode(dao.active(Kind.TASK).first(), Task.serializer())
+        val stored = dao.occurrences().first().mapNotNull { r -> if (r.deleted) Stored(r.id, null) else runCatching { Stored(r.id, TendJson.decodeFromString(Task.serializer(), r.data)) }.getOrNull() }
+        val prefs = decode(dao.all(Kind.PREFS).first(), AppPrefs.serializer()).firstOrNull { it.id == PREFS_ID }?.value ?: AppPrefs()
+        return expand(tasks, stored, from, to).filter { it.value.parentId == null } to prefs
+    }
+
     /** Saves an edited task; an occurrence asks [scope] which part of its series changes. */
     suspend fun saveEdit(id: String, before: Task, after: Task, scope: Scope = Scope.THIS) {
         val seriesId = after.seriesId ?: before.seriesId
@@ -90,6 +102,13 @@ class Repo(private val dao: RecordDao, scope: CoroutineScope, private val onChan
         val template = seriesId?.let { series(it) }
         if (seriesId == null || date == null || template == null) return saveTask(id, after)
         apply(Recurrence.edit(scope, seriesId, template, date, before, after, stored.value.filter { it.id.startsWith("$seriesId@") }, newId()))
+    }
+
+    /** The series keeps its past and stops after [lastDate]. */
+    suspend fun endSeries(seriesId: String, lastDate: String) {
+        val t = series(seriesId) ?: return
+        val r = t.repeat ?: return
+        saveTask(seriesId, t.copy(repeat = r.copy(until = lastDate)))
     }
 
     suspend fun deleteScoped(e: Entry<Task>, scope: Scope) {

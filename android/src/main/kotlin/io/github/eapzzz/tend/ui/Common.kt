@@ -25,6 +25,8 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.github.eapzzz.tend.Tend
 import java.time.LocalDate
@@ -90,9 +92,9 @@ fun TabHeader(title: String, subtitle: String?, actions: @Composable () -> Unit 
         verticalAlignment = Alignment.Top,
     ) {
         Column(Modifier.weight(1f)) {
-            if (ui.stack.isNotEmpty()) RoundIcon(Icons.AutoMirrored.Rounded.ArrowBack, "Wróć", Modifier.padding(bottom = 12.dp).offset(x = (-6).dp)) { ui.back() }
-            Text(title, style = MaterialTheme.typography.displayMedium)
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = Ink.muted, modifier = Modifier.padding(top = 2.dp))
+            if (ui.stack.isNotEmpty()) Box(Modifier.padding(bottom = 12.dp).offset(x = (-4).dp)) { RoundButton("chevron_left", size = 40.dp, bg = Color(0xFF262626), tint = Tok.text) { ui.back() } }
+            Text(title, style = Ty.largeTitle)
+            if (subtitle != null) Text(subtitle, style = Ty.meta, color = Tok.text3, modifier = Modifier.padding(top = 2.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) { actions() }
     }
@@ -106,8 +108,8 @@ fun DetailHeader(title: String? = null, actions: @Composable () -> Unit = {}) {
         Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RoundIcon(Icons.AutoMirrored.Rounded.ArrowBack, "Wróć") { ui.back() }
-        if (title != null) Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).padding(start = 14.dp))
+        RoundButton("chevron_left", size = 40.dp, bg = Color(0xFF262626), tint = Tok.text) { ui.back() }
+        if (title != null) Text(title, style = Ty.navTitle, modifier = Modifier.weight(1f).padding(start = 14.dp))
         else Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
     }

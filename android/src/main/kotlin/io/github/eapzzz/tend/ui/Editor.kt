@@ -126,7 +126,13 @@ fun Editor(target: EditTarget, onClose: () -> Unit) {
     val prefs by ui.repo.prefs.collectAsStateWithLifecycle()
     val today = Dates.today()
     val isNew = target is EditTarget.New
-    val before = remember { (target as? EditTarget.Existing)?.entry?.value }
+    // An occurrence has no rule of its own; it shows (and can change) its series' rule.
+    val before = remember {
+        (target as? EditTarget.Existing)?.entry?.value?.let { t ->
+            val sid = t.seriesId
+            if (sid != null && t.repeat == null) t.copy(repeat = ui.repo.tasks.value.firstOrNull { it.id == sid }?.value?.repeat) else t
+        }
+    }
     val id = remember { (target as? EditTarget.Existing)?.entry?.id ?: UUID.randomUUID().toString() }
     var task by remember {
         mutableStateOf(
@@ -166,7 +172,15 @@ fun Editor(target: EditTarget, onClose: () -> Unit) {
             return
         }
         if (task != before && task.title.isNotBlank()) {
-            if (before?.seriesId != null) { askScope = "save"; return }
+            val sid = before?.seriesId
+            if (sid != null && task.repeat != before.repeat) {
+                if (task.repeat != null) { askScope = "repeat"; return }
+                // "Raz": the series ends with this day, which stays as a single task.
+                ui.launch { ui.repo.endSeries(sid, before.occurrenceDate ?: before.plannedDate!!); ui.repo.saveEdit(id, before, task, Scope.THIS) }
+                ui.toast("Seria kończy się na tym dniu")
+                onClose(); return
+            }
+            if (sid != null) { askScope = "save"; return }
             save()
         }
         onClose()
@@ -278,7 +292,10 @@ fun Editor(target: EditTarget, onClose: () -> Unit) {
         }
     }
     askScope?.let { what ->
-        ScopeSheet(if (what == "delete") "Usunąć to zadanie?" else "Zapisać zmiany?", destructive = what == "delete", onDismiss = { askScope = null }) { scope ->
+        ScopeSheet(
+            when (what) { "delete" -> "Usunąć to zadanie?"; "repeat" -> "Zmienić powtarzanie?"; else -> "Zapisać zmiany?" },
+            destructive = what == "delete", allowThis = what != "repeat", onDismiss = { askScope = null },
+        ) { scope ->
             if (what == "delete") ui.launch { ui.repo.deleteScoped(Entry(id, 0, before!!), scope) } else save(scope)
             askScope = null
             onClose()
@@ -497,7 +514,7 @@ private fun DetailsStep(
             CardRow(if (alerts?.isEmpty() == true) "notifications_off" else "notifications", alerts?.let { if (it.isEmpty()) "Bez przypomnień" else tend.core.Pl.plural(it.size.toLong(), "przypomnienie", "przypomnienia", "przypomnień").let { w -> "${it.size} $w" } } ?: "Domyślne przypomnienia", glyphTint = Tok.text2, onClick = { onSheet("alerts") })
         }
         Row(Modifier.padding(top = 14.dp).horizontalScrollRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (task.repeat == null && task.seriesId == null) Chip("repeat", "Powtarzaj") { onSheet("repeat") }
+            if (task.repeat == null) Chip("repeat", "Powtarzaj") { onSheet("repeat") }
             Chip("folder", projectName ?: look.project(task)?.value?.name ?: "Projekt") { onSheet("project") }
             Chip("flag", task.deadline?.let { "Termin: ${Dates.short(LocalDate.parse(it))}" } ?: "Termin") { onSheet("deadline") }
             if (energyOn) Chip("bolt", energyLabel(task.energy)) { onSheet("energy") }
@@ -786,11 +803,11 @@ private fun StyleSheet(task: Task, all: List<Entry<Task>>, onDismiss: () -> Unit
 }
 
 @Composable
-private fun ScopeSheet(title: String, destructive: Boolean, onDismiss: () -> Unit, onPick: (Scope) -> Unit) {
+internal fun ScopeSheet(title: String, destructive: Boolean, allowThis: Boolean = true, onDismiss: () -> Unit, onPick: (Scope) -> Unit) {
     FloatingSheet(onDismiss) {
         Text(title, style = Ty.rowStrong, modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp), textAlign = TextAlign.Center)
         val c = if (destructive) Tok.danger else Tok.accent
-        listOf(Scope.THIS to "Tylko to zadanie", Scope.FUTURE to "To i wszystkie następne", Scope.ALL to "Całą serię").forEach { (s, label) ->
+        listOf(Scope.THIS to "Tylko to zadanie", Scope.FUTURE to "To i wszystkie następne", Scope.ALL to "Wszystkie w serii").filter { allowThis || it.first != Scope.THIS }.forEach { (s, label) ->
             Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(50.dp).clip(CircleShape).background(Tok.card).clickable { onPick(s) }, contentAlignment = Alignment.Center) {
                 Text(label, style = Ty.rowStrong, color = c)
             }

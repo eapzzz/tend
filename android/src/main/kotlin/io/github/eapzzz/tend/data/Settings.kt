@@ -32,6 +32,10 @@ data class Prefs(
     val rhythmsOnToday: Boolean = true,
     /** Wishes you can afford show up on Today. */
     val wishesOnToday: Boolean = true,
+    /** Task alerts on this phone; which alerts a task has is shared, this switch is not. */
+    val alerts: Boolean = true,
+    /** The running task as an ongoing notification with a countdown. */
+    val liveUpdates: Boolean = true,
 )
 
 data class SyncStatus(val lastSuccess: Long? = null, val error: String? = null, val running: Boolean = false)

@@ -58,7 +58,22 @@ import androidx.compose.ui.graphics.graphicsLayer
 import io.github.eapzzz.tend.data.Entry
 import tend.core.Task
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.geometry.Rect
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -102,6 +117,7 @@ fun Shell(app: Tend) {
     val tasksState = remember { TasksState() }
     var editing by remember { mutableStateOf<EditTarget?>(null) }
     var focusing by remember { mutableStateOf<Entry<Task>?>(null) }
+    var searching by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val ui = remember { Ui(app, snackbar) }
     ui.selectTab = { tab = it; ui.stack.clear() }
@@ -109,10 +125,23 @@ fun Shell(app: Tend) {
     val top = ui.stack.lastOrNull()
     val calm = app.settings.ui.collectAsStateWithLifecycle().value.reducedMotion // LocalUi is not provided yet here
     val sheetOpen = editing != null
+    // The editor grows out of the tapped pill (or the +) and shrinks back into it on close.
+    val opening = remember { Animatable(0f) }
+    val shellScope = rememberCoroutineScope()
+    fun openEditor(t: EditTarget) {
+        editing = t
+        shellScope.launch { opening.snapTo(0f); opening.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 320f)) }
+    }
+    fun closeEditor() {
+        shellScope.launch { opening.animateTo(0f, spring(dampingRatio = 1f, stiffness = 420f)); editing = null }
+    }
     // iOS card stack: the screen behind an open editor recedes and dims.
-    val recede by animateFloatAsState(if (sheetOpen) 1f else 0f, spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow), label = "recede")
+    val recede = opening.value
 
-    BackHandler(top != null && !sheetOpen && focusing == null) { ui.back() }
+    BackHandler(top != null && !sheetOpen && focusing == null && !searching) { ui.back() }
+    // Alerts and the Live Update need this from Android 13 on; Android itself stops asking after two refusals.
+    val askNotifications = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) { askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
 
     CompositionLocalProvider(LocalUi provides ui, androidx.compose.material3.LocalContentColor provides Tok.text) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -133,11 +162,11 @@ fun Shell(app: Tend) {
                         label = "tab",
                     ) { t ->
                         when (t) {
-                            Tab.INBOX -> InboxScreen(onOpen = { editing = EditTarget.Existing(it) })
+                            Tab.INBOX -> InboxScreen(onOpen = { openEditor(EditTarget.Existing(it)) }, onSearch = { searching = true })
                             Tab.PLAN -> PlanScreen(
                                 tasksState,
-                                onOpen = { editing = EditTarget.Existing(it) },
-                                onAdd = { d, m -> editing = EditTarget.New(d, m) },
+                                onOpen = { openEditor(EditTarget.Existing(it)) },
+                                onAdd = { d, m -> openEditor(EditTarget.New(d, m)) },
                                 onFocus = { focusing = it },
                             )
                             Tab.RHYTHMS -> RhythmsScreen()
@@ -179,12 +208,12 @@ fun Shell(app: Tend) {
                             tab = it; ui.stack.clear()
                         }
                         Spacer(Modifier.width(6.dp))
-                        CaptureButton {
-                            editing = when {
+                        CaptureButton(tasksState.dragging != null, tasksState.overTrash) {
+                            openEditor(when {
                                 tab == Tab.INBOX -> EditTarget.New(null, null, inbox = true)
                                 tab == Tab.PLAN -> EditTarget.New(tasksState.day, null)
                                 else -> EditTarget.New(Dates.today(), null)
-                            }
+                            })
                         }
                     }
                 }
@@ -193,18 +222,35 @@ fun Shell(app: Tend) {
             // Dims the receded screen; a tap outside does nothing, like iOS.
             if (recede > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f * recede)))
 
-            AnimatedVisibility(
-                editing != null,
-                enter = slideInVertically(spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)) { it },
-                exit = slideOutVertically(spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium)) { it },
-            ) {
-                val target = remember { editing }
-                val shownTarget = editing ?: target
-                if (shownTarget != null) Box(
+            editing?.let { t ->
+                var box by remember { mutableStateOf(Rect.Zero) }
+                val (originKey, veilColor) = when (t) {
+                    is EditTarget.Existing -> t.entry.id to (t.entry.value.color?.let { Tok.palette(it) } ?: Tok.accent)
+                    is EditTarget.New -> "+" to Tok.accent
+                }
+                Box(
                     Modifier.fillMaxSize().statusBarsPadding().padding(top = 8.dp)
-                        .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)),
+                        .onGloballyPositioned { box = it.boundsInRoot() }
+                        .graphicsLayer {
+                            val p = opening.value
+                            val full = Rect(0f, 0f, size.width, size.height)
+                            val from = Origins.rects[originKey]?.translate(-box.left, -box.top)
+                                ?: Rect(0f, size.height, size.width, size.height * 2) // nothing to grow from: rise from below
+                            val r = lerp(from, full, p)
+                            val top = androidx.compose.ui.util.lerp(if (from.height < size.height) from.width / 2 else 26.dp.toPx(), 26.dp.toPx(), p)
+                            val bottom = androidx.compose.ui.util.lerp(from.width / 2, 0f, p)
+                            clip = true
+                            shape = object : Shape {
+                                override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = Outline.Rounded(
+                                    RoundRect(r, CornerRadius(top), CornerRadius(top), CornerRadius(bottom), CornerRadius(bottom)),
+                                )
+                            }
+                        },
                 ) {
-                    androidx.compose.runtime.key(shownTarget) { Editor(shownTarget) { editing = null } }
+                    androidx.compose.runtime.key(t) { Editor(t) { closeEditor() } }
+                    // The pill's colour covers the sheet at first, so it reads as the pill itself growing.
+                    val veil = (1f - opening.value * 2.2f).coerceIn(0f, 1f)
+                    if (veil > 0f) Box(Modifier.fillMaxSize().background(veilColor.copy(alpha = veil)))
                 }
             }
 
@@ -215,6 +261,14 @@ fun Shell(app: Tend) {
             ) {
                 val last = remember { focusing }
                 (focusing ?: last)?.let { FocusScreen(it) { focusing = null } }
+            }
+
+            AnimatedVisibility(searching, enter = fadeIn(tween(160)) + slideInVertically(spring(0.9f, Spring.StiffnessMediumLow)) { it / 12 }, exit = fadeOut(tween(140))) {
+                SearchScreen(
+                    onClose = { searching = false },
+                    onTask = { searching = false; openEditor(EditTarget.Existing(it)) },
+                    onRoute = { searching = false; ui.open(it) },
+                )
             }
 
             // Keeps the status bar icons readable over scrolled content.
@@ -289,12 +343,22 @@ private fun Capsule(selected: Tab, week: Boolean, haze: HazeState, modifier: Mod
 }
 
 @Composable
-private fun CaptureButton(onClick: () -> Unit) {
+private fun CaptureButton(trash: Boolean, hot: Boolean, onClick: () -> Unit) {
     val haptics = rememberHaptics()
+    // While a task is dragged the + becomes the place to drop it to delete it.
+    val bg by animateColorAsState(if (trash) Tok.danger else Tok.accent, spring(0.8f, Spring.StiffnessMedium), label = "trash")
+    val grow by animateFloatAsState(if (hot) 1.22f else if (trash) 1.08f else 1f, spring(0.5f, Spring.StiffnessMedium), label = "grow")
     Box(
-        Modifier.size(62.dp).clip(CircleShape).background(Tok.accent)
+        Modifier.size(62.dp)
+            .onGloballyPositioned { Origins.rects["+"] = it.boundsInRoot() }
+            .graphicsLayer { scaleX = grow; scaleY = grow }
+            .clip(CircleShape).background(bg)
             .border(0.8.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent)), CircleShape)
             .pressable { haptics.press(); onClick() },
         contentAlignment = Alignment.Center,
-    ) { Glyph("add", size = 32.dp, tint = Color.White, contentDescription = "Dodaj zadanie") }
+    ) {
+        AnimatedContent(trash, transitionSpec = { (scaleIn(initialScale = 0.4f) + fadeIn()) togetherWith (scaleOut(targetScale = 0.4f) + fadeOut()) }, label = "glyph") { t ->
+            Glyph(if (t) "delete" else "add", size = 30.dp, tint = Color.White, contentDescription = if (t) "Upuść, aby usunąć" else "Dodaj zadanie")
+        }
+    }
 }

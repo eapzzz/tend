@@ -47,6 +47,7 @@ object Pl {
     }
 
     fun days(n: Long) = "$n ${plural(n, "dzień", "dni", "dni")}"
+    fun minutes(n: Int): String = if (n >= 60 && n % 60 == 0) "${n / 60} godz." else if (n > 60) "${n / 60} godz. ${n % 60} min" else "$n min"
     fun weeks(n: Long) = "$n ${plural(n, "tydzień", "tygodnie", "tygodni")}"
     fun months(n: Long) = "$n ${plural(n, "miesiąc", "miesiące", "miesięcy")}"
 

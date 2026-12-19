@@ -85,6 +85,14 @@ class TasksState {
     var day by mutableStateOf(Dates.today())
     /** Plan shows the week grid instead of the day sheet. */
     var week by mutableStateOf(false)
+    /** The task being dragged on the timeline; the + turns into a trash meanwhile. */
+    var dragging by mutableStateOf<Entry<Task>?>(null)
+    var overTrash by mutableStateOf(false)
+}
+
+/** Screen rectangles (root coordinates) of pills, cards and the + button, for drag and open animations. */
+object Origins {
+    val rects = HashMap<String, androidx.compose.ui.geometry.Rect>()
 }
 
 @Composable

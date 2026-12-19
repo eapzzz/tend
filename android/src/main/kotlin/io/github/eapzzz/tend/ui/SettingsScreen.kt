@@ -24,6 +24,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Celebration
@@ -126,6 +128,12 @@ fun SettingsScreen() {
                         // Recolours the app at once; tasks keep their own colours.
                         HuePicker(shared.accent) { key -> ui.launch { ui.repo.savePrefs(shared.copy(accent = key)) } }
                     }
+                }
+                SectionTitle("Powiadomienia", Modifier.padding(horizontal = 6.dp))
+                Group {
+                    GroupSwitch("Przypomnienia o zadaniach", prefs.alerts, sub = "Na początku i na końcu zadania, chyba że zadanie ma własne", icon = Icons.Rounded.Notifications, iconHue = Hue.of("coral")) { v -> set { it.copy(alerts = v) } }
+                    GroupDivider()
+                    GroupSwitch("Live Update", prefs.liveUpdates, sub = "Trwające zadanie z odliczaniem na ekranie blokady i w powiadomieniach", icon = Icons.Rounded.Timer, iconHue = Hue.of("sky")) { v -> set { it.copy(liveUpdates = v) } }
                 }
                 SectionTitle("Zadania", Modifier.padding(horizontal = 6.dp))
                 Group {

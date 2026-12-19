@@ -78,7 +78,7 @@ fun StatsScreen() {
             }
         }
         item(key = "week") {
-            Card(Modifier.padding(top = 16.dp), Brush.linearGradient(listOf(Ink.marigold.copy(alpha = 0.18f), Ink.surface1))) {
+            Card(Modifier.padding(top = 16.dp), androidx.compose.ui.graphics.SolidColor(Tok.sheet)) {
                 Text("W tym tygodniu", style = MaterialTheme.typography.titleSmall, color = Ink.muted)
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text("${weeks.last().second}", style = MaterialTheme.typography.displayLarge, color = Ink.marigold)

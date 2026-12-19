@@ -151,7 +151,7 @@ fun WishScreen() {
 private fun BalanceHero(b: BalanceSnapshot?, modifier: Modifier) {
     Column(
         modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge)
-            .background(Brush.linearGradient(listOf(Mint.color.copy(alpha = 0.22f), Ink.surface1)))
+            .background(Tok.sheet)
             .padding(20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

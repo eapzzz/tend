@@ -62,6 +62,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.DisposableEffect
+import tend.core.Scope
+import tend.core.Replan
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -207,7 +217,7 @@ fun PlanScreen(state: TasksState, onOpen: (Entry<Task>) -> Unit, onAdd: (LocalDa
                     DayTimeline(
                         day, today, byDay[day].orEmpty(), shown, look,
                         Modifier.fillMaxSize().nestedScroll(pullConnection),
-                        onDay = { state.day = it }, onOpen = onOpen, onAdd = onAdd, onFocus = onFocus,
+                        onDay = { state.day = it }, onOpen = onOpen, onAdd = onAdd, onFocus = onFocus, lift = state,
                     )
                     // Grab handle; dragging it also opens the week.
                     Box(
@@ -331,9 +341,31 @@ private fun DayDots(list: List<Entry<Task>>, look: TaskLookup) {
 private fun DayTimeline(
     day: LocalDate, today: LocalDate, list: List<Entry<Task>>, all: List<Entry<Task>>, look: TaskLookup, modifier: Modifier,
     onDay: (LocalDate) -> Unit, onOpen: (Entry<Task>) -> Unit, onAdd: (LocalDate, Int?) -> Unit, onFocus: (Entry<Task>) -> Unit,
+    lift: TasksState,
 ) {
     val ui = LocalUi.current
     val now = rememberNow()
+    var trashing by remember { mutableStateOf<Entry<Task>?>(null) }
+    fun moveTo(e: Entry<Task>, startMin: Int) {
+        val at = Dates.hhmm(startMin.coerceIn(0, 24 * 60 - 5))
+        ui.launch {
+            if (e.value.seriesId != null) ui.repo.saveEdit(e.id, e.value, e.value.copy(plannedTime = at), Scope.THIS)
+            else ui.repo.saveTask(e.id, e.value.copy(plannedTime = at))
+        }
+        ui.toast("Przeniesione na $at")
+    }
+    fun trash(e: Entry<Task>) {
+        if (e.value.seriesId != null) { trashing = e; return }
+        ui.launch { ui.repo.deleteTask(e) }
+        ui.undoable("Usunięte: ${e.value.title}") { ui.repo.restoreTask(e) }
+    }
+    trashing?.let { e ->
+        ScopeSheet("Usunąć to zadanie?", destructive = true, onDismiss = { trashing = null }) { scope ->
+            ui.launch { ui.repo.deleteScoped(e, scope) }
+            ui.toast("Usunięte: ${e.value.title}")
+            trashing = null
+        }
+    }
     var drag by remember { mutableStateOf(0f) }
     AnimatedContent(
         day,
@@ -380,6 +412,38 @@ private fun DayTimeline(
                     }
                 }
             }
+            val missed = if (d == today) slots.filter { !it.done && it.phase == Phase.PAST } else emptyList()
+            if (missed.isNotEmpty()) item(key = "replan") {
+                Hint("history", buildAnnotatedString {
+                    append("Nie wszystko poszło wg planu: ")
+                    withStyle(SpanStyle(color = Tok.accent)) { append("${missed.size}") }
+                    append(" czeka.")
+                }, Modifier.animateItem()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AddChip("Przeplanuj od teraz", "schedule") {
+                            val busy = slots.filter { it !in missed && !it.done && it.end > now }.map { it.start to (it.len ?: 0) }
+                            val placed = Replan.place(missed.map { Triple(it.e.id, it.start, it.len ?: 0) }, busy, now)
+                            ui.launch {
+                                placed.forEach { (id, at) ->
+                                    val e = missed.first { it.e.id == id }.e
+                                    val moved = if (at == null) e.value.copy(plannedDate = today.plusDays(1).toString()) else e.value.copy(plannedTime = Dates.hhmm(at))
+                                    if (e.value.seriesId != null) ui.repo.saveEdit(e.id, e.value, moved, Scope.THIS) else ui.repo.saveTask(e.id, moved)
+                                }
+                            }
+                            ui.toast("Przeplanowane: ${placed.count { it.second != null }}" + placed.count { it.second == null }.let { if (it > 0) ", na jutro: $it" else "" })
+                        }
+                        AddChip("Na jutro", "arrow_forward_ios") {
+                            ui.launch {
+                                missed.forEach { s ->
+                                    val moved = s.e.value.copy(plannedDate = today.plusDays(1).toString())
+                                    if (s.e.value.seriesId != null) ui.repo.saveEdit(s.e.id, s.e.value, moved, Scope.THIS) else ui.repo.saveTask(s.e.id, moved)
+                                }
+                            }
+                            ui.toast("Na jutro: ${missed.size}")
+                        }
+                    }
+                }
+            }
             if (anytime.isNotEmpty() || d == today) item(key = "allday") { AllDayRow(anytime, look, d == today, Modifier.animateItem(), onOpen) }
             if (slots.isEmpty()) item(key = "empty") {
                 Hint(
@@ -395,8 +459,11 @@ private fun DayTimeline(
                     SlotRow(
                         s, look, now.takeIf { d == today },
                         lineAbove = prev?.let { lineColor(it) }, lineBelow = next?.let { lineColor(s) },
+                        // Back-to-back tasks share one label at the seam.
+                        showStart = prev == null || prev.end < s.start,
                         modifier = Modifier.animateItem(),
                         onOpen = { onOpen(s.e) }, onFocus = { onFocus(s.e) },
+                        drag = lift, onMove = { moveTo(s.e, it) }, onTrash = { trash(s.e) },
                     )
                 }
                 if (next != null) {
@@ -422,16 +489,59 @@ private fun lineColor(s: Slot): Color = if (s.phase == Phase.FUTURE && !s.done) 
 
 @Composable
 private fun SlotRow(
-    s: Slot, look: TaskLookup, now: Int?, lineAbove: Color?, lineBelow: Color?, modifier: Modifier,
-    onOpen: () -> Unit, onFocus: () -> Unit,
+    s: Slot, look: TaskLookup, now: Int?, lineAbove: Color?, lineBelow: Color?, showStart: Boolean, modifier: Modifier,
+    onOpen: () -> Unit, onFocus: () -> Unit, drag: TasksState, onMove: (Int) -> Unit, onTrash: () -> Unit,
 ) {
     val ui = LocalUi.current
     val haptics = rememberHaptics()
     val t = s.e.value
     val h = pillHeight(s.len)
     val density = LocalDensity.current
+    // Long-press lifts the task; vertical travel moves it in 5-minute steps, the + becomes a trash.
+    var dragX by remember { mutableFloatStateOf(0f) }
+    var dragY by remember { mutableFloatStateOf(0f) }
+    var rowTop by remember { mutableStateOf(Offset.Zero) }
+    var grabbed by remember { mutableStateOf(Offset.Zero) }
+    val lifted = drag.dragging?.id == s.e.id
+    val stepPx = with(density) { 7.5.dp.toPx() }
+    val delta = if (lifted) (dragY / stepPx).roundToInt() * 5 else 0
+    LaunchedEffect(delta) { if (lifted && delta != 0) haptics.tick() }
+    DisposableEffect(s.e.id) { onDispose { Origins.rects.remove(s.e.id) } }
+    LaunchedEffect(drag.overTrash) { if (lifted && drag.overTrash) haptics.press() }
+    val lift by animateFloatAsState(if (lifted) 1f else 0f, spring(0.6f, Spring.StiffnessMedium), label = "lift")
+    val start = s.start + delta
+    val end = s.end + delta
+    // The gesture outlives recompositions; read the latest callbacks, not the first ones.
+    val move by rememberUpdatedState(onMove)
+    val drop by rememberUpdatedState(onTrash)
+    val from by rememberUpdatedState(s.start)
     Box(
         modifier.fillMaxWidth().heightIn(min = h)
+            .zIndex(if (lifted) 1f else 0f)
+            .onGloballyPositioned { if (!lifted) rowTop = it.positionInRoot() }
+            .graphicsLayer {
+                translationY = if (lifted) dragY else 0f
+                translationX = if (lifted) dragX * 0.25f else 0f
+                scaleX = 1f + 0.03f * lift; scaleY = 1f + 0.03f * lift
+                alpha = if (lifted && drag.overTrash) 0.55f else 1f
+            }
+            .pointerInput(s.e.id) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { p -> grabbed = p; dragX = 0f; dragY = 0f; drag.dragging = s.e; haptics.press() },
+                    onDrag = { change, amount ->
+                        change.consume()
+                        dragX += amount.x; dragY += amount.y
+                        val finger = rowTop + grabbed + Offset(dragX, dragY)
+                        drag.overTrash = Origins.rects["+"]?.inflate(24f)?.contains(finger) == true
+                    },
+                    onDragEnd = {
+                        val steps = (dragY / stepPx).roundToInt() * 5
+                        if (drag.overTrash) drop() else if (steps != 0) move(from + steps)
+                        drag.dragging = null; drag.overTrash = false; dragX = 0f; dragY = 0f
+                    },
+                    onDragCancel = { drag.dragging = null; drag.overTrash = false; dragX = 0f; dragY = 0f },
+                )
+            }
             .drawBehind {
                 val x = (PillLeft + PillWidth / 2).toPx()
                 val w = LineWidth.toPx()
@@ -443,17 +553,18 @@ private fun SlotRow(
         // Hour labels straddle the pill's edges; the running task prints the current time bold.
         Box(Modifier.align(Alignment.CenterStart).width(PillLeft).height(h)) {
             val label = Modifier.padding(start = 9.dp)
-            if (s.len == null || s.len <= 0) Text(Dates.hhmm(s.start), label.align(Alignment.CenterStart), style = Ty.hour, color = Tok.text3)
+            val hourColor = if (lifted) Tok.accent else Tok.text3
+            if (s.len == null || s.len <= 0) Text(Dates.hhmm(start), label.align(Alignment.CenterStart), style = Ty.hour, color = hourColor)
             else {
-                Text(Dates.hhmm(s.start), label.align(Alignment.TopStart).offset(y = (-7).dp), style = Ty.hour, color = Tok.text3)
-                Text(Dates.hhmm(s.end), label.align(Alignment.BottomStart).offset(y = 7.dp), style = Ty.hour, color = Tok.text3)
+                if (showStart || lifted) Text(Dates.hhmm(start), label.align(Alignment.TopStart).offset(y = (-7).dp), style = Ty.hour, color = hourColor)
+                Text(Dates.hhmm(end), label.align(Alignment.BottomStart).offset(y = 7.dp), style = Ty.hour, color = hourColor)
                 if (s.phase == Phase.RUNNING && now != null) {
                     val f = ((now - s.start).toFloat() / s.len).coerceIn(0f, 1f)
                     Text(Dates.hhmm(now), label.align(Alignment.TopStart).offset(y = h * f - 7.dp), style = Ty.hour.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = Tok.text)
                 }
             }
         }
-        Pill(s, look, now, Modifier.align(Alignment.CenterStart).offset(x = PillLeft), h)
+        Pill(s, look, now, Modifier.align(Alignment.CenterStart).offset(x = PillLeft).onGloballyPositioned { Origins.rects[s.e.id] = it.boundsInRoot() }, h)
         Row(
             Modifier.align(Alignment.CenterStart).padding(start = TextLeft, end = 8.dp).fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -461,6 +572,7 @@ private fun SlotRow(
             Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val meta = when {
+                        lifted -> if (s.len != null && s.len > 0) "${Dates.hhmm(start)}–${Dates.hhmm(end)}" else Dates.hhmm(start)
                         s.phase == Phase.RUNNING && now != null && s.len != null -> "${Pl2.left(s.end - now)} pozostało"
                         s.len != null && s.len > 0 -> "${Dates.hhmm(s.start)}–${Dates.hhmm(s.end)} (${durationLabel(s.len)})"
                         else -> Dates.hhmm(s.start)
@@ -594,7 +706,7 @@ private fun AddChip(label: String, glyph: String, onClick: () -> Unit) {
     ) {
         Glyph(glyph, size = 15.dp, tint = Tok.accent)
         Spacer(Modifier.width(5.dp))
-        Text(label, style = Ty.meta.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = Tok.accent)
+        Text(label, style = Ty.meta.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = Tok.accent, maxLines = 1, softWrap = false)
     }
 }
 

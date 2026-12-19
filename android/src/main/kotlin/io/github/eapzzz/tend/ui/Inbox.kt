@@ -25,6 +25,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
@@ -37,7 +40,7 @@ import tend.core.Task
 
 /** Structured's Inbox: a big title over one card per unscheduled task, + to schedule it. */
 @Composable
-fun InboxScreen(onOpen: (Entry<Task>) -> Unit) {
+fun InboxScreen(onOpen: (Entry<Task>) -> Unit, onSearch: () -> Unit) {
     val ui = LocalUi.current
     val haptics = rememberHaptics()
     val tasks by ui.repo.tasks.collectAsStateWithLifecycle()
@@ -51,7 +54,10 @@ fun InboxScreen(onOpen: (Entry<Task>) -> Unit) {
 
     LazyColumn(Modifier.fillMaxSize().background(Tok.bgTop), contentPadding = PaddingValues(bottom = 150.dp)) {
         item(key = "title") {
-            Text("Inbox", style = Ty.largeTitle, modifier = Modifier.statusBarsPadding().padding(start = 18.dp, top = 22.dp, bottom = 18.dp))
+            Row(Modifier.statusBarsPadding().padding(start = 18.dp, end = 16.dp, top = 22.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Inbox", style = Ty.largeTitle, modifier = Modifier.weight(1f))
+                RoundButton("search", size = 44.dp, bg = Color(0xFF262626), tint = Tok.text, onClick = onSearch)
+            }
         }
         if (inbox.isEmpty()) item(key = "empty") {
             Text(
@@ -104,7 +110,8 @@ fun InboxScreen(onOpen: (Entry<Task>) -> Unit) {
 private fun InboxCard(e: Entry<Task>, look: TaskLookup, onOpen: () -> Unit, onSchedule: () -> Unit) {
     val t = e.value
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Tok.sheet).clickable(onClick = onOpen).padding(start = 18.dp, top = 16.dp, bottom = 16.dp, end = 8.dp),
+        Modifier.fillMaxWidth().onGloballyPositioned { Origins.rects[e.id] = it.boundsInRoot() }
+            .clip(RoundedCornerShape(22.dp)).background(Tok.sheet).clickable(onClick = onOpen).padding(start = 18.dp, top = 16.dp, bottom = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Glyph(look.glyph(t) ?: "circle", size = 26.dp, tint = taskColor(look, t))
