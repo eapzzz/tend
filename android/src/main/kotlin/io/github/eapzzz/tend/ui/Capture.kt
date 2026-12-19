@@ -80,6 +80,7 @@ private fun tokenColor(kind: TokenKind, projectHue: Hue?): Color = when (kind) {
     TokenKind.PRIORITY -> Hue.of("peach").color
     TokenKind.PROJECT -> projectHue?.color ?: Hue.of("lilac").color
     TokenKind.TAG -> Hue.of("teal").color
+    TokenKind.DURATION -> Ink.marigold
 }
 
 /** Colours recognised words in place, the way Todoist does, so you see what was understood. */
@@ -215,7 +216,7 @@ fun CaptureOverlay(shownDay: LocalDate?, onClose: () -> Unit) {
                     data class Action(val icon: androidx.compose.ui.graphics.vector.ImageVector, val label: String, val hue: Hue, val active: Boolean, val onClick: () -> Unit)
                     val actions = listOf(
                         Action(Icons.Rounded.CalendarMonth, parsed.plannedDate?.let { Dates.parse(it) }?.let { Dates.short(it, today) } ?: "Data", Hue.of("marigold"), parsed.plannedDate != null) { sheet = "date" },
-                        Action(Icons.Rounded.Schedule, parsed.plannedTime?.let { t -> duration?.let { "$t, ${durationLabel(it)}" } ?: t } ?: "Godzina", Hue.of("sky"), parsed.plannedTime != null) { sheet = "time" },
+                        Action(Icons.Rounded.Schedule, parsed.plannedTime?.let { t -> (duration ?: parsed.durationMin)?.let { "$t, ${durationLabel(it)}" } ?: t } ?: "Godzina", Hue.of("sky"), parsed.plannedTime != null) { sheet = "time" },
                         Action(Icons.Rounded.Flag, parsed.deadline?.let { Dates.parse(it) }?.let { "do ${Dates.short(it, today)}" } ?: "Termin", Hue.of("coral"), parsed.deadline != null) { sheet = "deadline" },
                         Action(Icons.Rounded.Folder, project?.value?.name ?: "Projekt", projectHue ?: Hue.of("lilac"), project != null) { sheet = "project" },
                         Action(Icons.Rounded.Bolt, if (parsed.priority < 4) "p${parsed.priority}" else "Priorytet", Hue.of("peach"), parsed.priority < 4) {

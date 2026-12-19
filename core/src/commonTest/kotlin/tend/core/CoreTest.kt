@@ -159,3 +159,48 @@ class SyncTest {
         assertEquals(task, decodeData<Task>(back.data))
     }
 }
+
+class DurationTest {
+    private val sat = LocalDate(2026, 12, 19)
+    private fun p(s: String) = QuickAdd.parse(s, sat)
+
+    @Test fun durations() {
+        p("trening 45 min").let { assertEquals(45, it.durationMin); assertEquals("trening", it.title) }
+        assertEquals(90, p("nauka 1,5 h").durationMin)
+        assertEquals(90, p("nauka 1.5h").durationMin)
+        assertEquals(90, p("film 1h30").durationMin)
+        assertEquals(90, p("film 1 h 30 min").durationMin)
+        assertEquals(120, p("sprzątanie 2 godziny").durationMin)
+        assertEquals(15, p("telefon 15 minut").durationMin)
+        assertEquals("1 h 30 min", p("film 1h30").tokens.single { it.kind == TokenKind.DURATION }.label)
+    }
+
+    @Test fun structuredExample() {
+        val r = p("trening jutro 18 45 min")
+        assertEquals("trening", r.title)
+        assertEquals("2026-12-20", r.plannedDate)
+        assertEquals("18:00", r.plannedTime)
+        assertEquals(45, r.durationMin)
+    }
+
+    @Test fun bareHourAtTheEnd() = assertEquals("09:00", p("dentysta w poniedziałek 9").plannedTime)
+
+    @Test fun bareNumbersStayInTitle() {
+        p("kupić 3 jabłka jutro").let { assertEquals("kupić 3 jabłka", it.title); assertNull(it.plannedTime) }
+        p("jutro 3 jabłka").let { assertEquals("3 jabłka", it.title); assertNull(it.plannedTime) }
+        p("spotkanie o 3 sprawach").let { assertNull(it.plannedTime); assertNull(it.plannedDate) }
+        assertNull(p("pokój 12").durationMin)
+    }
+
+    @Test fun durationOutOfRangeStaysInTitle() {
+        val r = p("maraton 999 min")
+        assertNull(r.durationMin)
+        assertEquals("maraton 999 min", r.title)
+    }
+
+    @Test fun durationDoesNotEatClockTime() {
+        val r = p("jutro 18:00 30 min")
+        assertEquals("18:00", r.plannedTime)
+        assertEquals(30, r.durationMin)
+    }
+}

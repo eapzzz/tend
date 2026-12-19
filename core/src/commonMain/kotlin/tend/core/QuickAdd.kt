@@ -13,7 +13,7 @@ internal fun hhmm(h: Int, m: Int): String = "${h.toString().padStart(2, '0')}:${
 data class Token(val start: Int, val end: Int, val kind: TokenKind, val label: String)
 
 @Serializable
-enum class TokenKind { DATE, TIME, DEADLINE, PRIORITY, PROJECT, TAG }
+enum class TokenKind { DATE, TIME, DEADLINE, PRIORITY, PROJECT, TAG, DURATION }
 
 @Serializable
 data class ParsedTask(
@@ -25,6 +25,7 @@ data class ParsedTask(
     val project: String? = null,
     val tags: List<String> = emptyList(),
     val tokens: List<Token> = emptyList(),
+    val durationMin: Int? = null,
 )
 
 /**
@@ -59,6 +60,23 @@ object QuickAdd {
 
     // "o 17" only right after a recognised day ("jutro o 17"); alone it is too ambiguous ("o 3 sprawach").
     private val hourAfterDayRe = Regex("\\s+o\\s+(\\d{1,2})$E", flags)
+    // A bare hour right after a day ("jutro 18") only at the end or before a duration ("jutro 18 45 min").
+    private val bareHourAfterDayRe = Regex("\\s+(\\d{1,2})$E", flags)
+
+    private const val HOURS = "godziny|godzina|godzin|godz|h"
+    private const val MINUTES = "minuty|minuta|minut|min"
+    private val durationRe = Regex(
+        "$B(?:(\\d{1,2})\\s*h\\s*(\\d{1,2})(?:\\s*(?:$MINUTES))?|(\\d{1,2}(?:[.,]5)?)\\s*(?:$HOURS)|(\\d{1,3})\\s*(?:$MINUTES))$E",
+        flags,
+    )
+
+    /** "45 min", "1 h", "1 h 30 min". */
+    fun durationLabel(min: Int): String = when {
+        min < 60 -> "$min min"
+        min % 60 == 0 -> "${min / 60} h"
+        else -> "${min / 60} h ${min % 60} min"
+    }
+
     private val priorityRe = Regex("${B}p([1-4])$E", flags)
     private val projectRe = Regex("(?<!\\S)#([\\p{L}\\d_-]+)")
     private val tagRe = Regex("(?<!\\S)@([\\p{L}\\d_-]+)")
@@ -70,6 +88,19 @@ object QuickAdd {
         fun take(r: IntRange, kind: TokenKind, label: String) {
             taken += r
             tokens += Token(r.first, r.last + 1, kind, label)
+        }
+
+        // Durations first, so "1 h" or "1.5h" can never be read as a time or a date.
+        var duration: Int? = null
+        durationRe.findAll(text).forEach { m ->
+            if (duration != null || !free(m.range)) return@forEach
+            val g = m.groupValues
+            val min = when {
+                g[1].isNotEmpty() -> g[1].toInt() * 60 + g[2].toInt()
+                g[3].isNotEmpty() -> (g[3].replace(',', '.').toDouble() * 60).toInt()
+                else -> g[4].toInt()
+            }
+            if (min in 1..720) { duration = min; take(m.range, TokenKind.DURATION, durationLabel(min)) }
         }
 
         var deadline: LocalDate? = null
@@ -100,6 +131,18 @@ object QuickAdd {
             hourAfterDayRe.matchAt(text, dayToken.end)?.let { m ->
                 val h = m.groupValues[1].toInt()
                 if (h in 0..23 && free(m.range)) {
+                    time = h to 0
+                    take(m.range, TokenKind.TIME, hhmm(h, 0))
+                }
+            }
+        }
+        if (time == null && dayToken != null) {
+            bareHourAfterDayRe.matchAt(text, dayToken.end)?.let { m ->
+                val h = m.groupValues[1].toInt()
+                val rest = text.substring(m.range.last + 1)
+                val next = m.range.last + 1 + (rest.length - rest.trimStart().length)
+                val ok = rest.isBlank() || tokens.any { it.kind == TokenKind.DURATION && it.start == next }
+                if (ok && h in 0..23 && free(m.range)) {
                     time = h to 0
                     take(m.range, TokenKind.TIME, hhmm(h, 0))
                 }
@@ -136,6 +179,7 @@ object QuickAdd {
             project = project,
             tags = tags,
             tokens = tokens.sortedBy { it.start },
+            durationMin = duration,
         )
     }
 

@@ -74,6 +74,7 @@ class Repo(private val dao: RecordDao, scope: CoroutineScope, private val onChan
                 deadline = parsed.deadline,
                 createdAt = now(),
                 tags = parsed.tags,
+                durationMin = parsed.durationMin?.takeIf { parsed.plannedTime != null },
             ),
         )
         return id
