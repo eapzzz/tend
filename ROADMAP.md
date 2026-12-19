@@ -66,7 +66,7 @@ Its stages take over the open milestone work as listed; M3, M5 and M7 stay as th
 
 | Stage | Takes over | Status |
 | --- | --- | --- |
-| S1 Foundation: `core` multiplatform, data model, design system, new navigation | M2 look and navigation | Planned: [stage 1 plan](docs/superpowers/plans/2026-12-19-stage-1-foundation.md) |
+| S1 Foundation: `core` multiplatform, data model, design system, new navigation | M2 look and navigation | Implemented, published as 0.3 on 2026-12-19; checked on an emulator only. Awaits the owner's Pixel review against Structured. [Stage 1 plan](docs/superpowers/plans/2026-12-19-stage-1-foundation.md) |
 | S2 Planning: day, week and month views, editor, Inbox, Replan, recurrence UI | rest of M2; M4 projects, subtasks, recurrence, search | Not started |
 | S3 Live: alerts, Live Update, Focus, widgets, Quick Settings tile | M4 reminders and entry points | Not started |
 | S4 Web app with full sync | M6 | Not started |

@@ -6,6 +6,15 @@ Implementation started on 2026-12-08 (see [roadmap](../ROADMAP.md) for status).
 Read the [decisions](product/decisions.md) first: several 2026-11-04 defaults were
 superseded (stack, sync, capsule, name).
 
+2026-12-19: the [Structured-style rebuild](superpowers/specs/2026-12-19-structured-rebuild-design.md)
+is under way. Stage 1 (0.3) is shipped: `core` is Kotlin Multiplatform (JVM + JS),
+the model has task colour, icon, checklist, alerts, energy and repeat fields, the
+recurrence engine and icon catalogue live in `core`, and the app uses the dark
+Structured tokens, Inter, Material Symbols and the five-place capsule. Stage 2
+inherits: screens other than the shell are still the 0.2 layouts recoloured; no UI
+creates repeating tasks yet, and Repo does not yet merge virtual occurrences; the
+F-Droid listing icon (metadata icon.png on apps) is still the old green one.
+
 ## Facts to preserve
 
 - Tend replaces Todoist for one person; tasks are recreated manually.
