@@ -36,6 +36,9 @@ implementation. Entries are paraphrased; examples elsewhere are synthetic.
 | C26 | Dark theme only, with Structured's blue app colour; no light theme (2026-12-18). | Supersedes C07's graphite and D08's sage accent; black header over a dark sheet. |
 | C27 | Navigation: Inbox, Plan, Rytmy, Więcej (Zakupy, Gry, Wgląd), Ustawienia, plus a separate round + button (2026-12-18). | Supersedes D07. |
 | C28 | An AI assistant comes in a later stage, specified by the owner then (2026-12-18). | Not built before that; "AI chat" leaves the deliberately-out list once specified. |
+| C29 | Visual direction is native Google Material 3 Expressive, not a copy of Structured's iPhone look (2026-12-20). Dock, fonts and feel borrow from the open-source Zenith app (reimplemented, no code copied); everything else follows m3.material.io. As much motion as fits, native and clean. | Supersedes C25's "look" half and C26: Structured stays the feature reference. Colours come from the wallpaper (dynamic colour) with Structured blue as the fallback seed; dark only stays. The dock is a solid pill, not a blurred capsule. |
+| C30 | The day opens at wake-up and closes at bedtime, set per weekday and movable per day, with fixed names "Pobudka" and "Dobranoc" (2026-12-20). Wake-up can follow the phone's next alarm (Daybreak sets one); bedtime is wake-up minus the sleep length (default 7 h 30 min). No alerts for either. Can be switched off. | Replaces the owner's hand-made daily "Pobudka"/"Koniec dnia" tasks, which they delete themselves. |
+| C31 | Moments: a task with no length is a point in time (a small circle, "chwila"); 5 minutes is the shortest length. Moments and tasks under 10 minutes get no Live Update (2026-12-20). | Owner's request for quick timestamps; "jednorazowe" read as these short ones. |
 
 ## Selected engineering defaults
 
@@ -67,6 +70,8 @@ Revisable with evidence; record the reason when changing one.
 - Server-side quick-add parsing for the web (D05, revised 2026-12-19).
 - Graphite surfaces, sage accent, Material look, four tabs (C25–C27 replace C05's
   Material emphasis, C07, D07 and D08; the translucent capsule of C06 stays).
+- Structured's iPhone look and the blurred capsule (C29 replaces the look half of C25,
+  C26 and C06's blur; Structured stays the feature reference).
 
 ## Open decisions
 

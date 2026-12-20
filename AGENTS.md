@@ -28,7 +28,7 @@ additional confirmed user demands. Preserve this distinction when updating docs.
   reported Sure balance. Do not add allocation, budgeting, or reserved savings.
 - Steam achievement completion is not universal story completion.
 - HowLongToBeat automation is conditional research, not a verified API contract.
-- Material 3, a dark non-black default, a translucent floating capsule, motion, and
+- Material 3 Expressive, a dark non-black default, a floating dock, motion, and
   interaction quality are core requirements.
 - Calm by default: the owner has ADHD. Avoid chores, streaks and guilt UI; keep
   enjoyable optional touches.

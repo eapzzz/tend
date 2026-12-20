@@ -67,7 +67,7 @@ transfer, future affordability forecast, or grocery-list module.
 | X02 | Browser editing. | A computer browser can create and edit the same private records through the service, with keyboard navigation and an adaptive desktop layout. |
 | X03 | Publicly reachable private service. | Access works outside the home without VPN through Cloudflare Access (Google login in the browser, service token in the APK). The server verifies the Access JWT; application data and integration secrets are not public. |
 | X04 | Coherent offline sync. | Pending operations survive restarts, retries are idempotent, deletions do not resurrect, and material conflicting edits are recoverable. |
-| X05 | Material design and motion. | A tasteful Material 3 system, dark non-black default, translucent blurred floating capsule, responsive motion, and haptics are reviewed as core product behavior. |
+| X05 | Material design and motion. | A Material 3 Expressive system (C29), dark non-black default, a floating dock, responsive motion, and haptics are reviewed as core product behavior. |
 | X11 | Calm by default. | A new user can save a task with only a title; no streaks, badges, or punitive overdue styling; advanced controls appear only once used or requested. |
 | X06 | Customization. | Provide a coherent default plus selected appearance, density, navigation/start-view, filtering, gesture, and reminder preferences. Exact controls are designed progressively, not all exposed on first launch. |
 | X07 | Android entry points. | Support a home-screen task/capture widget and a Quick Settings capture action. These are distinct Android surfaces and must be validated separately. |

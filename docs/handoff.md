@@ -26,6 +26,20 @@ fire on time on the owner's phone is unverified. Games, Stats and Settings still
 use the 0.2 card internals. Not started: widgets, Quick Settings tile, the web
 companion rebuild (S4), the assistant (S5).
 
+0.6 (2026-12-20) dropped the Structured copy for native Material 3 Expressive (C29):
+`ui/Theme.kt` and `ui/Tokens.kt` build the scheme from the wallpaper or a seed
+(material-color-utilities), `ui/Type.kt` uses Google Sans Flex, `ui/Glyph.kt` draws
+Material Symbols centred on their em box, `ui/Motion.kt` holds the expressive springs,
+and `ui/Shell.kt` has the Zenith-style dock and the morphing + button. Day bounds
+(C30) live in `core` `Day` with `data/NextAlarm.kt` reading the phone's next alarm;
+moments (C31) are tasks without length. `core` `Recurrence` now keeps one occurrence
+per series per day (the duplicate bug). The Live Update in `notify/Reminders.kt` draws
+task icons from `notify/Badges.kt`. Every screen was restyled; Settings moved under
+Więcej. Checked on an Android 16 emulator only. Unverified: the Live Update chip and
+alarm timing on the owner's phone, reading Daybreak's alarm there, the look under the
+owner's own wallpaper colours. The owner's old daily "Pobudka"/"Koniec dnia" series
+still exist in their data until they delete them.
+
 ## Facts to preserve
 
 - Tend replaces Todoist for one person; tasks are recreated manually.

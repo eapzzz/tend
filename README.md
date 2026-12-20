@@ -17,8 +17,8 @@ Sure account balance, and keeps a curated game queue with Steam progress.
 | Wishlist | Each item's price compared with one Sure account balance. |
 | Games | Your queue with status, Steam playtime and achievements. |
 
-Design: Material 3 with tasteful Expressive touches, dark graphite, a translucent
-floating capsule, and motion that never blocks the next action. Calm by default.
+Design: native Material 3 Expressive in dark, colours from the wallpaper, a
+floating dock, and motion that never blocks the next action. Calm by default.
 
 ## Repository
 
