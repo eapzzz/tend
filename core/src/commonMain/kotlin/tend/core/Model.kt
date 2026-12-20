@@ -46,7 +46,7 @@ data class Task(
     val rhythmId: String? = null,
     /** Optional symbol; without one the row shows its project's. */
     val emoji: String? = null,
-    /** Length on the day timeline; only meaningful with plannedTime. Null draws a 15-minute circle. */
+    /** Length on the day timeline; only meaningful with plannedTime. Null or 0 is a moment: a point in time, drawn as a small circle. */
     val durationMin: Int? = null,
     /** Palette key (see [Palette]); null uses the project's colour, else the app colour. */
     val color: String? = null,
@@ -110,6 +110,8 @@ data class AppPrefs(
     /** "HH:mm" of the morning planning reminder; null = off. */
     val morningPlanningAt: String? = null,
     val gapHints: Boolean = true,
+    /** Wake-up and bedtime that open and close each day of the plan. */
+    val day: DayBounds = DayBounds(),
 )
 
 @Serializable

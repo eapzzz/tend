@@ -97,7 +97,7 @@ fun StatsScreen() {
                     style = MaterialTheme.typography.bodyMedium, color = Ink.muted,
                 )
                 Spacer(Modifier.height(18.dp))
-                Bars(weeks.map { it.second }, weeks.map { "${it.first.dayOfMonth}.${"%02d".format(it.first.monthValue)}" }, highlight = weeks.lastIndex, Modifier.fillMaxWidth().height(130.dp))
+                Bars(weeks.map { it.second }, weeks.mapIndexed { i, w -> "${w.first.dayOfMonth}" + if (i == 0 || weeks[i - 1].first.monthValue != w.first.monthValue) "\n${Dates.monthShort(w.first.monthValue)}" else "" }, highlight = weeks.lastIndex, Modifier.fillMaxWidth().height(150.dp))
             }
         }
         if (doneDays.isNotEmpty()) item(key = "weekday") {
@@ -220,11 +220,15 @@ private fun Tile(emoji: String, title: String, modifier: Modifier, hue: Hue, con
 @Composable
 private fun Bars(values: List<Int>, labels: List<String>, highlight: Int, modifier: Modifier, color: Color = Ink.marigold) {
     val max = (values.maxOrNull() ?: 0).coerceAtLeast(1)
+    // Bars grow in from the baseline, one after another.
+    val grow = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(if (reducedMotionFlag) 1f else 0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { grow.animateTo(1f, Motion.slowSpatial()) }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
         values.forEachIndexed { i, v ->
             Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                    val barH = (maxHeight - 18.dp) * (v.toFloat() / max) + 4.dp
+                    val stagger = ((grow.value * values.size - i * 0.5f) / 2f).coerceIn(0f, 1.2f)
+                    val barH = (maxHeight - 18.dp) * (v.toFloat() / max) * stagger + 4.dp
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         if (v > 0) Text("$v", style = MaterialTheme.typography.labelSmall, color = if (i == highlight) Ink.text else Ink.faint)
                         Box(
@@ -235,7 +239,7 @@ private fun Bars(values: List<Int>, labels: List<String>, highlight: Int, modifi
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text(labels[i], style = MaterialTheme.typography.labelSmall, color = if (i == highlight) Ink.text else Ink.faint, maxLines = 1)
+                Text(labels[i], style = MaterialTheme.typography.labelSmall, color = if (i == highlight) Ink.text else Ink.faint, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
     }

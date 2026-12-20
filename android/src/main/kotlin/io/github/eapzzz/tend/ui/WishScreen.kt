@@ -1,5 +1,8 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package io.github.eapzzz.tend.ui
 
+import androidx.compose.material3.toShape
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -150,13 +153,15 @@ fun WishScreen() {
 @Composable
 private fun BalanceHero(b: BalanceSnapshot?, modifier: Modifier) {
     Column(
-        modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge)
-            .background(Tok.sheet)
+        modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+            .background(Tok.secondaryContainer)
             .padding(20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("💰", fontSize = 16.sp)
-            Spacer(Modifier.width(8.dp))
+            Box(Modifier.size(36.dp).clip(androidx.compose.material3.MaterialShapes.Cookie6Sided.toShape()).background(Tok.accent), contentAlignment = Alignment.Center) {
+                Glyph("savings", size = 20.dp, tint = Tok.onAccent)
+            }
+            Spacer(Modifier.width(10.dp))
             Text(b?.accountName ?: "Saldo", style = MaterialTheme.typography.titleSmall, color = Ink.muted, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             b?.fetchedAt?.let { Meta(Dates.relativeTime(it), icon = if (b.status == "stale") Icons.Rounded.CloudOff else null, color = if (b.status == "stale") Ink.marigold else Ink.faint) }
         }

@@ -22,10 +22,12 @@ class Tend : Application() {
     lateinit var settings: Settings
     lateinit var repo: Repo
     lateinit var sync: SyncClient
+    lateinit var alarm: io.github.eapzzz.tend.data.NextAlarm
 
     override fun onCreate() {
         super.onCreate()
         settings = Settings(this)
+        alarm = io.github.eapzzz.tend.data.NextAlarm(this)
         repo = Repo(TendDatabase.open(this).records(), scope) {
             if (settings.server.value != null) SyncWorker.soon(this)
         }

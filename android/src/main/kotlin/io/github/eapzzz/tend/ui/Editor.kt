@@ -1,6 +1,15 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package io.github.eapzzz.tend.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.material3.toShape
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -152,7 +161,8 @@ fun Editor(target: EditTarget, onClose: () -> Unit) {
     val scroll = rememberScrollState()
     val look = remember(tasks, done, projects) { TaskLookup(tasks, done, projects) }
     val color = Palette.key(task.color)?.let { Tok.palette(it) } ?: look.project(task)?.let { hueOf(it).color } ?: Tok.accent
-    val header by animateColorAsState(color.headerShade(), tween(250), label = "header")
+    val header by animateColorAsState(color.headerShade(), Motion.slowEffect(), label = "header")
+    val ink by animateColorAsState(Tones.onContainer(color), Motion.slowEffect(), label = "ink")
     val date = Dates.parse(task.plannedDate)
     val start = task.plannedTime?.let { Dates.minutesOf(it) }
     val past = date != null && (date < today || date == today && start != null && start + (task.durationMin ?: 0) <= LocalTime.now().let { it.hour * 60 + it.minute })
@@ -205,17 +215,17 @@ fun Editor(target: EditTarget, onClose: () -> Unit) {
         Box(Modifier.fillMaxWidth().background(header)) {
             Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    GlassCircle("close") { close() }
+                    GlassCircle("close", tint = ink) { close() }
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         androidx.compose.animation.AnimatedVisibility(!expanded, enter = fadeIn(), exit = fadeOut()) {
-                            Text(task.title.ifBlank { "Nowe zadanie" }, style = Ty.rowStrong.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp))
+                            Text(task.title.ifBlank { "Nowe zadanie" }, style = Ty.navTitle, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp))
                         }
                     }
-                    if (!isNew) GlassCircle("more_horiz") { sheet = "more" } else Spacer(Modifier.size(44.dp))
+                    if (!isNew) GlassCircle("more_vert", tint = ink) { sheet = "more" } else Spacer(Modifier.size(44.dp))
                 }
-                AnimatedVisibility(expanded, enter = expandVertically(spring(0.85f, Spring.StiffnessMediumLow)) + fadeIn(), exit = shrinkVertically(spring(0.9f, Spring.StiffnessMedium)) + fadeOut()) {
+                AnimatedVisibility(expanded, enter = expandVertically(Motion.spatial()) + fadeIn(Motion.effect()), exit = shrinkVertically(Motion.spatial()) + fadeOut(Motion.fastEffect())) {
                     HeaderBody(
-                        task, step, color, glyph, past, isNew,
+                        task, step, color, ink, glyph, past, isNew,
                         onTitle = { task = task.copy(title = it) },
                         onDone = { d -> task = task.copy(completedAt = if (d) System.currentTimeMillis() else null); if (d) haptics.complete() },
                         onPalette = { sheet = "style" },
@@ -228,7 +238,11 @@ fun Editor(target: EditTarget, onClose: () -> Unit) {
         // ------------------------------------------------ body
         AnimatedContent(
             step,
-            transitionSpec = { (fadeIn(tween(220, 60)) + slideInVertically(spring(0.85f, Spring.StiffnessMediumLow)) { it / 10 }) togetherWith fadeOut(tween(100)) },
+            transitionSpec = {
+                val forward = targetState > initialState
+                (fadeIn(tween(220, 60)) + slideInHorizontally(Motion.spatial()) { if (forward) it / 5 else -it / 5 }) togetherWith
+                    (fadeOut(tween(100)) + slideOutHorizontally(Motion.spatial()) { if (forward) -it / 8 else it / 8 })
+            },
             label = "step", modifier = Modifier.weight(1f),
         ) { s ->
             when (s) {
@@ -311,68 +325,76 @@ fun Editor(target: EditTarget, onClose: () -> Unit) {
 
 @Composable
 private fun HeaderBody(
-    task: Task, step: Int, color: Color, glyph: String, past: Boolean, isNew: Boolean,
+    task: Task, step: Int, color: Color, ink: Color, glyph: String, past: Boolean, isNew: Boolean,
     onTitle: (String) -> Unit, onDone: (Boolean) -> Unit, onPalette: () -> Unit, onSubmit: () -> Unit,
 ) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (isNew && step == 0) focus.requestFocus() }
     val len = task.durationMin
     val capsule = step > 1 && task.plannedTime != null && (len ?: 0) > 0
-    val h by animateDpAsState(if (capsule) (160f + (len ?: 0).coerceAtMost(120) * 0.35f).dp else 75.dp, spring(0.7f, Spring.StiffnessMediumLow), label = "pill")
+    val h by animateDpAsState(if (capsule) (160f + (len ?: 0).coerceAtMost(120) * 0.35f).dp else 75.dp, Motion.slowSpatial(), label = "pill")
     val filled = (past || task.completedAt != null) && step > 0
     Row(
         Modifier.fillMaxWidth().padding(start = 30.dp, end = 14.dp, top = 14.dp, bottom = 24.dp)
             .drawBehind {
                 // The header continues the timeline through the pill.
                 val x = 30.dp.toPx() + 37.5.dp.toPx() - 30.dp.toPx()
-                drawLine(Color.Black.copy(alpha = 0.18f), Offset(x, -40.dp.toPx()), Offset(x, size.height + 24.dp.toPx()), 3.dp.toPx())
+                drawLine(ink.copy(alpha = 0.18f), Offset(x, -40.dp.toPx()), Offset(x, size.height + 24.dp.toPx()), 3.dp.toPx())
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box {
             Box(
-                Modifier.width(75.dp).height(h).clip(CircleShape).background(if (filled) color else Color(0xFF3A393C)).border(3.5.dp, Color.White, CircleShape),
+                Modifier.width(75.dp).height(h).clip(CircleShape).background(if (filled) color else ink.copy(alpha = 0.1f)).border(3.dp, color, CircleShape),
                 contentAlignment = Alignment.Center,
-            ) { Glyph(glyph, size = 34.dp, tint = Color.White) }
-            if (step > 1) GlassCircle("palette", 38.dp, Modifier.align(Alignment.BottomStart).offset(x = (-14).dp, y = (-4).dp), onClick = onPalette)
+            ) {
+                AnimatedContent(glyph, transitionSpec = { (scaleIn(Motion.fastSpatial(), initialScale = 0.4f) + fadeIn()) togetherWith (scaleOut(targetScale = 0.4f) + fadeOut()) }, label = "glyph") { g ->
+                    if (g == "circle") TaskGlyph(task, null, 34.dp, if (filled) color.onTone else color) else Glyph(g, size = 34.dp, tint = if (filled) color.onTone else color)
+                }
+            }
+            if (step > 1) Box(
+                Modifier.align(Alignment.BottomStart).offset(x = (-14).dp, y = (-4).dp).size(38.dp)
+                    .clip(androidx.compose.material3.MaterialShapes.Cookie6Sided.toShape()).background(color).clickable(onClick = onPalette),
+                contentAlignment = Alignment.Center,
+            ) { Glyph("palette", size = 20.dp, tint = color.onTone) }
         }
         Spacer(Modifier.width(22.dp))
         Column(Modifier.weight(1f)) {
             if (step > 0 && task.plannedTime != null) {
                 val s = Dates.minutesOf(task.plannedTime!!)
-                Text(if ((len ?: 0) > 0) "${task.plannedTime}–${Dates.hhmm(s + len!!)} (${durationLabel(len)})" else task.plannedTime!!, style = Ty.meta, color = Color.White.copy(alpha = 0.7f))
+                Text(if ((len ?: 0) > 0) "${task.plannedTime}–${Dates.hhmm(s + len!!)} (${durationLabel(len)})" else task.plannedTime!!, style = Ty.meta, color = ink.copy(alpha = 0.75f))
                 Spacer(Modifier.height(2.dp))
             }
             BasicTextField(
-                task.title, onTitle,
-                textStyle = Ty.editorTitle.copy(color = Color.White),
-                cursorBrush = SolidColor(Color.White),
+                task.title, { v -> if ('\n' in v) onSubmit() else onTitle(v) },
+                textStyle = Ty.editorTitle.copy(color = ink),
+                cursorBrush = SolidColor(ink),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
                 keyboardActions = KeyboardActions(onNext = { onSubmit() }),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 decorationBox = { inner ->
                     Column {
                         Box {
-                            if (task.title.isEmpty()) Text("Np. Odpisać na maile", style = Ty.editorTitle, color = Color.White.copy(alpha = 0.45f))
+                            if (task.title.isEmpty()) Text("Np. Odpisać na maile", style = Ty.editorTitle, color = ink.copy(alpha = 0.45f))
                             inner()
                         }
                         Spacer(Modifier.height(6.dp))
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.5f)))
+                        Box(Modifier.fillMaxWidth().height(2.dp).clip(CircleShape).background(ink.copy(alpha = 0.35f)))
                     }
                 },
             )
             if (step > 0 && (task.repeat != null || task.checklist.isNotEmpty() || task.notes.isNotBlank())) {
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (task.repeat != null || task.seriesId != null) Glyph("repeat", size = 17.dp, tint = Color.White.copy(alpha = 0.7f))
+                    if (task.repeat != null || task.seriesId != null) Glyph("repeat", size = 17.dp, tint = ink.copy(alpha = 0.75f))
                     if (task.checklist.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                        Glyph("check_box", size = 17.dp, tint = Color.White.copy(alpha = 0.7f))
-                        Text(" ${task.checklist.count { it.done }}/${task.checklist.size}", style = Ty.meta, color = Color.White.copy(alpha = 0.7f))
+                        Glyph("check_box", size = 17.dp, tint = ink.copy(alpha = 0.75f))
+                        Text(" ${task.checklist.count { it.done }}/${task.checklist.size}", style = Ty.meta, color = ink.copy(alpha = 0.75f))
                     }
-                    if (task.notes.isNotBlank()) Glyph("sticky_note_2", size = 17.dp, tint = Color.White.copy(alpha = 0.7f))
+                    if (task.notes.isNotBlank()) Glyph("sticky_note_2", size = 17.dp, tint = ink.copy(alpha = 0.75f))
                 }
             }
         }
-        if (step > 0) CheckRing(Color.White, task.completedAt != null, 25.dp) { onDone(it) }
+        if (step > 0) CheckRing(color, task.completedAt != null, 26.dp) { onDone(it) }
     }
 }
 
@@ -388,7 +410,7 @@ private fun TitleStep(query: String, all: List<Entry<Task>>, look: TaskLookup, o
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         if (suggestions.isNotEmpty()) {
             SectionLabel("Sugestie")
-            CardGroup {
+            CardGroup(plain = true) {
                 LazyColumn {
                     items(suggestions.size) { i ->
                         val t = suggestions[i]
@@ -403,7 +425,7 @@ private fun TitleStep(query: String, all: List<Entry<Task>>, look: TaskLookup, o
                                 Text(t.title, style = Ty.rowStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
-                        if (i < suggestions.lastIndex) HorizontalDivider(Modifier.padding(start = 58.dp, end = 16.dp), thickness = 0.7.dp, color = Color(0xFF302F32))
+                        if (i < suggestions.lastIndex) HorizontalDivider(Modifier.padding(start = 58.dp, end = 16.dp), thickness = 1.dp, color = Tok.divider)
                     }
                 }
             }
@@ -411,11 +433,13 @@ private fun TitleStep(query: String, all: List<Entry<Task>>, look: TaskLookup, o
     }
 }
 
-private val durations = listOf(1, 15, 30, 45, 60, 90)
-private fun durationChip(m: Int, selected: Boolean) = when {
-    m < 60 -> if (selected) "${m}m" else "$m"
-    m == 60 -> "1h"
-    else -> "1,5h"
+/** 0 is a moment: a point in time with no length. */
+private val durations = listOf(0, 5, 15, 30, 45, 60, 90)
+private fun durationChip(m: Int) = when {
+    m == 0 -> "Chwila"
+    m < 60 -> "$m min"
+    m % 60 == 0 -> "${m / 60} godz."
+    else -> "${m / 60},5 godz."
 }
 
 @Composable
@@ -438,29 +462,38 @@ private fun TimeBlock(task: Task, onTask: (Task) -> Unit) {
         )
     })
     if (task.plannedTime != null) {
-        CardGroup {
+        CardGroup(plain = true) {
             TimeWheel(Dates.minutesOf(task.plannedTime!!), task.durationMin ?: 0) { onTask(task.copy(plannedTime = Dates.hhmm(it))) }
         }
         SectionLabel("Czas trwania")
-        Row(
-            Modifier.fillMaxWidth().height(58.dp).clip(CircleShape).background(Tok.card).padding(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            durations.forEach { m ->
-                val sel = task.durationMin == m
-                val bg by animateColorAsState(if (sel) Tok.accent else Color.Transparent, spring(0.8f, Spring.StiffnessMedium), label = "dur")
-                Box(
-                    Modifier.weight(1f).fillMaxSize().clip(CircleShape).background(bg).clickable { onTask(task.copy(durationMin = m)) },
-                    contentAlignment = Alignment.Center,
-                ) { Text(durationChip(m, sel), style = Ty.chip.copy(fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal), color = if (sel) Color.White else Tok.text3) }
+        val cur = task.durationMin?.takeIf { it > 0 } ?: 0
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            (durations + listOfNotNull(cur.takeIf { it !in durations })).forEach { m ->
+                val sel = cur == m
+                val bg by animateColorAsState(if (sel) Tok.accent else Tok.card, Motion.effect(), label = "dur")
+                val fg by animateColorAsState(if (sel) Tok.onAccent else Tok.text, Motion.effect(), label = "durInk")
+                val r by animateDpAsState(if (sel) 22.dp else 12.dp, Motion.fastSpatial(), label = "durShape")
+                Row(
+                    Modifier.height(44.dp).clip(RoundedCornerShape(r)).background(bg).clickable { onTask(task.copy(durationMin = m.takeIf { it > 0 })) }.padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AnimatedVisibility(sel, enter = expandHorizontally(Motion.fastSpatial()) + fadeIn(), exit = shrinkHorizontally(Motion.fastSpatial()) + fadeOut()) {
+                        Glyph(if (m == 0) "radio_button_checked" else "check", Modifier.padding(end = 6.dp), size = 18.dp, tint = fg, weight = 600)
+                    }
+                    Text(durationChip(m), style = Ty.chip, color = fg)
+                }
             }
         }
+        Text(
+            if (cur == 0) "Chwila to punkt w czasie, bez długości: telefon, leki, wyjście z domu." else "Od ${task.plannedTime} do ${Dates.hhmm(Dates.minutesOf(task.plannedTime!!) + cur)}.",
+            style = Ty.footnote, color = Tok.text3, modifier = Modifier.padding(start = 8.dp, top = 10.dp),
+        )
     }
 }
 
 /** A 5-minute wheel; the centred start shows the whole range in an app-colour capsule. */
 @Composable
-private fun TimeWheel(startMin: Int, len: Int, onChange: (Int) -> Unit) {
+internal fun TimeWheel(startMin: Int, len: Int, onChange: (Int) -> Unit) {
     val haptics = rememberHaptics()
     val rowH = 36.dp
     val rowPx = with(LocalDensity.current) { rowH.toPx() }
@@ -474,7 +507,7 @@ private fun TimeWheel(startMin: Int, len: Int, onChange: (Int) -> Unit) {
             }
     }
     Box(Modifier.fillMaxWidth().height(rowH * 5), contentAlignment = Alignment.Center) {
-        Box(Modifier.width(196.dp).height(44.dp).clip(CircleShape).background(Tok.accent))
+        Box(Modifier.width(196.dp).height(48.dp).clip(CircleShape).background(Tok.accentContainer))
         LazyColumn(state = state, flingBehavior = fling, contentPadding = PaddingValues(vertical = rowH * 2), modifier = Modifier.fillMaxSize()) {
             items(288) { i ->
                 val m = i * 5
@@ -483,8 +516,8 @@ private fun TimeWheel(startMin: Int, len: Int, onChange: (Int) -> Unit) {
                 Box(Modifier.fillMaxWidth().height(rowH), contentAlignment = Alignment.Center) {
                     Text(
                         if (sel && len > 0) "${Dates.hhmm(m)}–${Dates.hhmm(m + len)}" else Dates.hhmm(m),
-                        style = Ty.row.copy(fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal, fontSize = if (sel) 18.sp else 16.sp),
-                        color = if (sel) Color.White else Tok.text.copy(alpha = (0.55f - distance * 0.18f).coerceAtLeast(0.08f)),
+                        style = if (sel) Ty.rowStrong.copy(fontSize = 19.sp) else Ty.row,
+                        color = if (sel) Tok.onAccentContainer else Tok.text.copy(alpha = (0.55f - distance * 0.18f).coerceAtLeast(0.08f)),
                     )
                 }
             }
@@ -520,7 +553,7 @@ private fun DetailsStep(
             if (energyOn) Chip("bolt", energyLabel(task.energy)) { onSheet("energy") }
         }
         Spacer(Modifier.height(14.dp))
-        CardGroup {
+        CardGroup(plain = true) {
             task.checklist.forEach { c ->
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(44.dp).clickable { haptics.tick(); onTask(task.copy(checklist = task.checklist.map { if (it.id == c.id) it.copy(done = !it.done) else it })) }, contentAlignment = Alignment.CenterStart) {
@@ -533,7 +566,7 @@ private fun DetailsStep(
                     )
                     Box(Modifier.size(40.dp).clickable { onTask(task.copy(checklist = task.checklist - c)) }, contentAlignment = Alignment.Center) { Glyph("close", size = 20.dp, tint = Tok.text3) }
                 }
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 0.7.dp, color = Color(0xFF302F32))
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 1.dp, color = Tok.divider)
             }
             var newCheck by remember { mutableStateOf("") }
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -550,7 +583,7 @@ private fun DetailsStep(
                     decorationBox = { inner -> Box { if (newCheck.isEmpty()) Text("Dodaj podzadanie", style = Ty.row, color = Tok.text3); inner() } },
                 )
             }
-            HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 0.7.dp, color = Color(0xFF302F32))
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 1.dp, color = Tok.divider)
             BasicTextField(
                 task.notes, { onTask(task.copy(notes = it)) },
                 textStyle = Ty.row.copy(color = Tok.text), cursorBrush = SolidColor(Tok.accent),
@@ -561,13 +594,7 @@ private fun DetailsStep(
         }
         if (!isNew) {
             Spacer(Modifier.height(18.dp))
-            CardGroup {
-                Row(Modifier.fillMaxWidth().height(54.dp).clickable(onClick = onDelete), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Glyph("delete", size = 22.dp, tint = Tok.danger)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Usuń zadanie", style = Ty.button, color = Tok.danger)
-                }
-            }
+            PrimaryButton("Usuń zadanie", color = Tok.dangerContainer, glyph = "delete", onClick = onDelete)
         }
         Spacer(Modifier.height(40.dp))
     }
@@ -613,12 +640,12 @@ fun DatePickSheet(title: String, initial: LocalDate?, allowNone: Boolean, onDism
     val today = Dates.today()
     FloatingSheet(onDismiss) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("${Dates.month(month.monthValue).replaceFirstChar { it.uppercase() }} ${month.year}", style = Ty.rowStrong.copy(fontSize = 20.sp), modifier = Modifier.weight(1f))
+            Text("${Dates.month(month.monthValue).replaceFirstChar { it.uppercase() }} ${month.year}", style = Ty.navTitle, modifier = Modifier.weight(1f))
             RoundButton("chevron_left") { month = month.minusMonths(1) }
             Spacer(Modifier.width(6.dp))
             RoundButton("chevron_right") { month = month.plusMonths(1) }
             Spacer(Modifier.width(6.dp))
-            Text("Dziś", style = Ty.chip, modifier = Modifier.clip(CircleShape).background(Tok.control).clickable { onPick(today) }.padding(horizontal = 14.dp, vertical = 8.dp))
+            Text("Dziś", style = Ty.chip, color = Tok.onAccentContainer, modifier = Modifier.clip(CircleShape).background(Tok.accentContainer).clickable { onPick(today) }.padding(horizontal = 14.dp, vertical = 8.dp))
         }
         Spacer(Modifier.height(12.dp))
         Row { days3.forEach { Text(it, Modifier.weight(1f), style = Ty.footnote.copy(fontSize = 11.sp), color = Tok.text3, textAlign = TextAlign.Center) } }
@@ -632,8 +659,12 @@ fun DatePickSheet(title: String, initial: LocalDate?, allowNone: Boolean, onDism
                         if (n in 1..count) {
                             val d = month.withDayOfMonth(n)
                             val sel = d == initial
-                            Box(Modifier.size(38.dp).clip(CircleShape).background(if (sel) Tok.accent else Color.Transparent).clickable { onPick(d) }, contentAlignment = Alignment.Center) {
-                                Text("$n", style = Ty.row.copy(fontWeight = FontWeight.SemiBold), color = if (sel) Color.White else if (d == today) Tok.accent else if (d < today) Tok.text3 else Tok.text)
+                            Box(
+                                Modifier.size(40.dp).clip(if (sel) androidx.compose.material3.MaterialShapes.Cookie9Sided.toShape() else CircleShape).background(if (sel) Tok.accent else Color.Transparent)
+                                    .then(if (d == today && !sel) Modifier.border(2.dp, Tok.accent.copy(alpha = 0.6f), CircleShape) else Modifier).clickable { onPick(d) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("$n", style = Ty.dayNumber.copy(fontSize = 16.sp), color = if (sel) Tok.onAccent else if (d == today) Tok.accent else if (d < today) Tok.text3 else Tok.text)
                             }
                         }
                     }
@@ -670,7 +701,7 @@ private fun RepeatSheet(current: Repeat?, start: LocalDate, onDismiss: () -> Uni
                 val sel = r?.freq == f
                 val bg by animateColorAsState(if (sel) Tok.accent else Color.Transparent, label = "freq")
                 Box(Modifier.weight(1f).fillMaxSize().clip(CircleShape).background(bg).clickable { set(f?.let { Repeat(it, weekdays = if (it == Freq.WEEKLY) listOf(start.dayOfWeek.value) else emptyList()) }) }, contentAlignment = Alignment.Center) {
-                    Text(label, style = Ty.chip.copy(fontSize = 13.5.sp), color = if (sel) Color.White else Tok.text2, maxLines = 1)
+                    Text(label, style = Ty.chip.copy(fontSize = 13.5.sp), color = if (sel) Tok.onAccent else Tok.text2, maxLines = 1)
                 }
             }
         }
@@ -691,10 +722,10 @@ private fun RepeatSheet(current: Repeat?, start: LocalDate, onDismiss: () -> Uni
                     (1..7).forEach { wd ->
                         val on = wd in cur.weekdays
                         Box(
-                            Modifier.weight(1f).height(40.dp).clip(CircleShape).background(if (on) Tok.accent else Tok.card)
+                            Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(if (on) 22.dp else 12.dp)).background(if (on) Tok.accent else Tok.card)
                                 .clickable { val next = if (on) cur.weekdays - wd else cur.weekdays + wd; if (next.isNotEmpty()) set(cur.copy(weekdays = next.sorted())) },
                             contentAlignment = Alignment.Center,
-                        ) { Text(days3[wd - 1], style = Ty.chip.copy(fontSize = 13.sp), color = if (on) Color.White else Tok.text2) }
+                        ) { Text(days3[wd - 1], style = Ty.chip.copy(fontSize = 13.sp), color = if (on) Tok.onAccent else Tok.text2) }
                     }
                 }
             }
@@ -708,11 +739,10 @@ private fun RepeatSheet(current: Repeat?, start: LocalDate, onDismiss: () -> Uni
 
 @Composable
 fun TendSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
+    val haptics = rememberHaptics()
     androidx.compose.material3.Switch(
-        on, onChange,
-        colors = androidx.compose.material3.SwitchDefaults.colors(
-            checkedTrackColor = Tok.accent, checkedThumbColor = Color.White, uncheckedTrackColor = Tok.control, uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent,
-        ),
+        on, { haptics.tick(); onChange(it) },
+        thumbContent = { androidx.compose.animation.AnimatedVisibility(on, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) { Glyph("check", size = 16.dp, tint = Tok.accentContainer, weight = 700) } },
     )
 }
 
@@ -763,9 +793,10 @@ private fun StyleSheet(task: Task, all: List<Entry<Task>>, onDismiss: () -> Unit
             items(Palette.keys) { k ->
                 val sel = Palette.key(t.color) == k
                 Box(
-                    Modifier.size(38.dp).clip(CircleShape).background(Tok.palette(k)).then(if (sel) Modifier.border(3.dp, Color.White, CircleShape) else Modifier)
+                    Modifier.size(40.dp).clip(if (sel) androidx.compose.material3.MaterialShapes.Cookie6Sided.toShape() else CircleShape).background(Tok.palette(k))
                         .clickable { haptics.tick(); set(t.copy(color = if (sel) null else k)) },
-                )
+                    contentAlignment = Alignment.Center,
+                ) { if (sel) Glyph("check", size = 20.dp, tint = Tok.palette(k).onTone, weight = 700) }
             }
         }
         val c = Palette.key(t.color)?.let { Tok.palette(it) } ?: Tok.accent
@@ -774,9 +805,9 @@ private fun StyleSheet(task: Task, all: List<Entry<Task>>, onDismiss: () -> Unit
             names.forEach { n ->
                 val sel = t.icon == n
                 Box(
-                    Modifier.size(46.dp).clip(CircleShape).background(if (sel) c else Color.Transparent).clickable { haptics.tick(); set(t.copy(icon = n)) },
+                    Modifier.size(46.dp).clip(if (sel) androidx.compose.material3.MaterialShapes.Cookie9Sided.toShape() else CircleShape).background(if (sel) c else Color.Transparent).clickable { haptics.tick(); set(t.copy(icon = n)) },
                     contentAlignment = Alignment.Center,
-                ) { Glyph(n, size = 26.dp, tint = if (sel) Color.White else Tok.text) }
+                ) { Glyph(n, size = 26.dp, tint = if (sel) c.onTone else Tok.text, fill = if (sel) 1f else 0f) }
             }
         }
         Spacer(Modifier.height(14.dp))

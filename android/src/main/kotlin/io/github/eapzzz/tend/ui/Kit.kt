@@ -1,5 +1,12 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package io.github.eapzzz.tend.ui
 
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.toShape
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -34,6 +41,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -185,15 +193,22 @@ fun Modifier.pressable(onLongClick: (() -> Unit)? = null, enabled: Boolean = tru
 
 // ---------------------------------------------------------------- atoms
 
-/** A soft coloured tile with the item's symbol: the core visual unit of Tend. */
+/**
+ * A tonal tile with the item's symbol. Without an emoji it shows the first letter of [name],
+ * or a soft clover: something that reads as intended, never a stray dot.
+ */
 @Composable
-fun EmojiTile(emoji: String?, hue: Hue, size: Dp = 40.dp, modifier: Modifier = Modifier) {
+fun EmojiTile(emoji: String?, hue: Hue, size: Dp = 40.dp, modifier: Modifier = Modifier, name: String? = null) {
     Box(
-        modifier.size(size).clip(RoundedCornerShape(size * 0.34f)).background(hue.soft),
+        modifier.size(size).clip(RoundedCornerShape(size * 0.34f)).background(Tones.container(hue.color)),
         contentAlignment = Alignment.Center,
     ) {
-        if (emoji != null) Text(emoji, fontSize = (size.value * 0.5f).sp, lineHeight = (size.value * 0.6f).sp)
-        else Box(Modifier.size(size * 0.28f).clip(CircleShape).background(hue.color))
+        val letter = name?.trim()?.firstOrNull { it.isLetterOrDigit() }?.uppercase()
+        when {
+            emoji != null -> Text(emoji, fontSize = (size.value * 0.5f).sp, lineHeight = (size.value * 0.6f).sp)
+            letter != null -> Text(letter, style = Ty.number.copy(fontSize = (size.value * 0.46f).sp, lineHeight = (size.value * 0.5f).sp), color = Tones.onContainer(hue.color))
+            else -> Box(Modifier.size(size * 0.46f).clip(MaterialShapes.Clover4Leaf.toShape()).background(hue.color))
+        }
     }
 }
 
@@ -205,32 +220,39 @@ fun Pill(
     hue: Hue? = null,
     icon: ImageVector? = null,
     emoji: String? = null,
+    glyph: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val bg by animateColorAsState(
         when {
-            selected && hue != null -> hue.color
-            selected -> Ink.text
-            hue != null -> hue.soft
-            else -> Ink.surface2
+            selected && hue != null && hue != Hue.neutral -> hue.color
+            selected -> Tok.accent
+            hue != null && hue != Hue.neutral -> Tones.container(hue.color)
+            else -> Tok.control
         },
-        label = "pill",
+        Motion.effect(), label = "pill",
     )
     val fg = when {
-        selected -> Ink.night
-        hue != null -> hue.color
-        else -> Ink.text
+        selected && hue != null && hue != Hue.neutral -> hue.color.onTone
+        selected -> Tok.onAccent
+        hue != null && hue != Hue.neutral -> Tones.onContainer(hue.color)
+        else -> Tok.text
     }
+    val r by animateDpAsState(if (selected) 20.dp else 10.dp, Motion.fastSpatial(), label = "pillShape")
     Row(
-        modifier.clip(CircleShape).background(bg)
+        modifier.clip(RoundedCornerShape(r)).background(bg)
             .then(if (onClick != null) Modifier.pressable(onClick = onClick) else Modifier)
-            .heightIn(min = 34.dp).padding(horizontal = 13.dp, vertical = 7.dp),
+            .heightIn(min = 38.dp).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (emoji != null) Text(emoji, fontSize = 14.sp)
-        if (icon != null) Icon(icon, null, Modifier.size(16.dp), tint = fg)
-        Text(label, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)
+        if (icon != null) Icon(icon, null, Modifier.size(18.dp), tint = fg)
+        if (glyph != null) {
+            val fill by androidx.compose.animation.core.animateFloatAsState(if (selected) 1f else 0f, Motion.effect(), label = "fill")
+            Glyph(glyph, size = 18.dp, tint = fg, fill = fill)
+        }
+        Text(label, style = Ty.chip, color = fg, maxLines = 1)
     }
 }
 
@@ -239,31 +261,40 @@ fun Pill(
 fun Meta(text: String, icon: ImageVector? = null, color: Color = Ink.muted, emoji: String? = null) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (emoji != null) { Text(emoji, fontSize = 11.sp); Spacer(Modifier.width(3.dp)) }
-        if (icon != null) { Icon(icon, null, Modifier.size(13.dp), tint = color); Spacer(Modifier.width(3.dp)) }
-        Text(text, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1)
+        if (icon != null) { Icon(icon, null, Modifier.size(14.dp), tint = color); Spacer(Modifier.width(4.dp)) }
+        Text(text, style = Ty.footnote, color = color, maxLines = 1)
     }
 }
 
-/** Section heading inside screens and sheets: sentence case, quiet. */
+/** Section heading inside screens and sheets: Material's list subheader in the app colour. */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit = {}) {
-    Row(modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = MaterialTheme.typography.titleSmall, color = Ink.muted, modifier = Modifier.weight(1f))
+    Row(modifier.fillMaxWidth().padding(start = 8.dp, top = 22.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = Ty.section, color = Tok.accent, modifier = Modifier.weight(1f))
         trailing()
     }
 }
 
-/** True inside sheets, whose background is already #19181B; groups step up to #252427 there. */
+/** True inside sheets, whose background is a step lighter; groups step up with it. */
 val LocalOnSheet = androidx.compose.runtime.staticCompositionLocalOf { false }
 
-/** iOS-style inset group: rows on one rounded surface, separated by hairlines. */
+/**
+ * Material Expressive's segmented list: rows on rounded surfaces, split by 2 dp of the
+ * background instead of hairlines, so each row reads as its own piece of one group.
+ */
 @Composable
 fun Group(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(if (LocalOnSheet.current) Tok.card else Tok.sheet), content = content)
+    val onSheet = LocalOnSheet.current
+    val bg = if (onSheet) MaterialTheme.colorScheme.surfaceContainerHigh else Tok.card
+    androidx.compose.runtime.CompositionLocalProvider(LocalGap provides if (onSheet) Tok.sheet else Tok.bgTop) {
+        Column(modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(bg), content = content)
+    }
 }
 
+private val LocalGap = androidx.compose.runtime.compositionLocalOf { Color.Transparent }
+
 @Composable
-fun GroupDivider() = HorizontalDivider(Modifier.padding(start = 60.dp), thickness = 0.6.dp, color = Tok.divider)
+fun GroupDivider() = Box(Modifier.fillMaxWidth().height(2.dp).background(LocalGap.current))
 
 @Composable
 fun GroupRow(
@@ -283,81 +314,99 @@ fun GroupRow(
 ) {
     Row(
         modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+            .heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null || emoji != null || glyph != null) {
-            Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(if (iconHue == Hue.neutral) Tok.control else iconHue.color), contentAlignment = Alignment.Center) {
+            val neutral = iconHue == Hue.neutral
+            val tile = if (neutral) Tok.secondaryContainer else Tones.container(iconHue.color)
+            val ink = if (neutral) Tok.onSecondaryContainer else Tones.onContainer(iconHue.color)
+            Box(Modifier.size(40.dp).clip(CircleShape).background(tile), contentAlignment = Alignment.Center) {
                 when {
-                    emoji != null -> Text(emoji, fontSize = 16.sp)
-                    glyph != null -> Glyph(glyph, size = 19.dp, tint = Tok.onAccent)
-                    else -> Icon(icon!!, null, Modifier.size(18.dp), tint = Tok.onAccent)
+                    emoji != null -> Text(emoji, fontSize = 18.sp)
+                    glyph != null -> Glyph(glyph, size = 22.dp, tint = ink)
+                    else -> Icon(icon!!, null, Modifier.size(22.dp), tint = ink)
                 }
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(16.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge)
-            if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = Ink.muted)
+            Text(label, style = Ty.rowStrong)
+            if (sub != null) Text(sub, style = Ty.footnote, color = Tok.text2, modifier = Modifier.padding(top = 2.dp))
         }
-        if (value != null) Text(value, style = MaterialTheme.typography.bodyMedium, color = valueColor, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
+        if (value != null) Text(value, style = Ty.row, color = valueColor, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
         trailing?.invoke()
-        if (chevron && onClick != null && trailing == null) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Ink.faint)
+        if (chevron && onClick != null && trailing == null) Glyph("chevron_right", Modifier.padding(start = 4.dp), size = 22.dp, tint = Tok.text3)
     }
 }
 
 @Composable
-fun GroupSwitch(label: String, checked: Boolean, sub: String? = null, icon: ImageVector? = null, iconHue: Hue = Hue.neutral, onChange: (Boolean) -> Unit) {
+fun GroupSwitch(label: String, checked: Boolean, sub: String? = null, icon: ImageVector? = null, iconHue: Hue = Hue.neutral, glyph: String? = null, onChange: (Boolean) -> Unit) {
     val haptics = rememberHaptics()
-    GroupRow(label, icon = icon, iconHue = iconHue, sub = sub, chevron = false, onClick = { haptics.tick(); onChange(!checked) }, trailing = {
-        Switch(
-            checked, { haptics.tick(); onChange(it) },
-            colors = SwitchDefaults.colors(checkedTrackColor = Tok.accent, checkedThumbColor = Tok.onAccent, checkedBorderColor = Tok.accent, uncheckedTrackColor = Tok.control, uncheckedBorderColor = Tok.control, uncheckedThumbColor = Tok.text2),
-        )
+    GroupRow(label, icon = icon, glyph = glyph, iconHue = iconHue, sub = sub, chevron = false, onClick = { haptics.tick(); onChange(!checked) }, trailing = {
+        Spacer(Modifier.width(12.dp))
+        TendSwitch(checked) { onChange(it) }
     })
 }
 
+/** An empty screen: a slowly turning Material shape with the symbol, then one way forward. */
 @Composable
 fun EmptyState(emoji: String, title: String, body: String, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) {
+    val turn = androidx.compose.animation.core.rememberInfiniteTransition(label = "empty")
+        .animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(tween(30_000, easing = androidx.compose.animation.core.LinearEasing)), label = "turn")
     Column(
         modifier.fillMaxWidth().padding(horizontal = 36.dp, vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(88.dp).clip(RoundedCornerShape(30.dp)).background(Ink.surface2), contentAlignment = Alignment.Center) { Text(emoji, fontSize = 40.sp) }
-        Spacer(Modifier.height(18.dp))
-        Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = if (reducedMotionFlag) 0f else turn.value }.clip(MaterialShapes.Cookie12Sided.toShape()).background(Tok.secondaryContainer))
+            // A symbol name draws the Material symbol; anything else is an emoji.
+            if (emoji.all { it.isLowerCase() || it == '_' }) Glyph(emoji, size = 52.dp, tint = Tok.onSecondaryContainer)
+            else Text(emoji, fontSize = 44.sp)
+        }
+        Spacer(Modifier.height(20.dp))
+        Text(title, style = Ty.navTitle, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
-        Text(body, style = MaterialTheme.typography.bodyMedium, color = Ink.muted, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(16.dp))
+        Text(body, style = Ty.meta, color = Tok.text2, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(18.dp))
         action()
     }
 }
 
-/** Primary action button: an accent capsule, 56 dp, springy. */
+/** Set once per frame by the theme; lets drawing code skip decorative motion. */
+var reducedMotionFlag = false
+
+/** Primary action button: a filled capsule whose corners tighten under the finger. */
 @Composable
-fun BigButton(label: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, color: Color = Ink.marigold, onColor: Color = Ink.onMarigold, onClick: () -> Unit) {
+fun BigButton(label: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, color: Color = Tok.accent, onColor: Color = Tok.onAccent, onClick: () -> Unit) {
     val haptics = rememberHaptics()
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val r by animateDpAsState(if (pressed) 14.dp else 28.dp, Motion.fastSpatial(), label = "corner")
     Row(
-        modifier.clip(CircleShape).background(if (enabled) color else Ink.surface3)
-            .pressable(enabled = enabled) { haptics.press(); onClick() }
+        modifier.clip(RoundedCornerShape(r)).background(if (enabled) color else Tok.control)
+            .clickable(source, androidx.compose.material3.ripple(color = onColor), enabled = enabled) { haptics.press(); onClick() }
             .heightIn(min = 56.dp).padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        if (icon != null) { Icon(icon, null, Modifier.size(20.dp), tint = if (enabled) onColor else Ink.faint); Spacer(Modifier.width(8.dp)) }
-        Text(label, style = MaterialTheme.typography.titleMedium, color = if (enabled) onColor else Ink.faint)
+        if (icon != null) { Icon(icon, null, Modifier.size(20.dp), tint = if (enabled) onColor else Tok.text3); Spacer(Modifier.width(8.dp)) }
+        Text(label, style = Ty.button, color = if (enabled) onColor else Tok.text3)
     }
 }
 
 @Composable
 fun RoundIcon(icon: ImageVector, contentDescription: String, modifier: Modifier = Modifier, tint: Color = Tok.text, bg: Color = Tok.control, size: Dp = 44.dp, onClick: () -> Unit) {
     val haptics = rememberHaptics()
-    Box(modifier.size(size).clip(CircleShape).background(bg).pressable { haptics.tick(); onClick() }, contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription, Modifier.size(size * 0.48f), tint = tint)
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val r by animateDpAsState(if (pressed) size * 0.3f else size / 2, Motion.fastSpatial(), label = "corner")
+    Box(modifier.size(size).clip(RoundedCornerShape(r)).background(bg).clickable(source, androidx.compose.material3.ripple()) { haptics.tick(); onClick() }, contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription, Modifier.size(size * 0.5f), tint = tint)
     }
 }
 
-/** Filled, borderless text field used inside sheets. */
+/** Material's filled text field, without the underline: a rounded tonal surface. */
 @Composable
 fun SoftField(
     value: String,
@@ -366,22 +415,26 @@ fun SoftField(
     modifier: Modifier = Modifier,
     keyboard: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
     singleLine: Boolean = true,
-    accent: Color = Ink.marigold,
+    accent: Color = Tok.accent,
     icon: ImageVector? = null,
     visual: androidx.compose.ui.text.input.VisualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    var focused by remember { mutableStateOf(false) }
+    val ring by animateColorAsState(if (focused) accent else Color.Transparent, Motion.effect(), label = "ring")
     Row(
-        modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(Ink.surface2).heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Tok.control).border(2.dp, ring, RoundedCornerShape(18.dp))
+            .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) { Icon(icon, null, Modifier.size(20.dp), tint = Ink.muted); Spacer(Modifier.width(12.dp)) }
+        if (icon != null) { Icon(icon, null, Modifier.size(22.dp), tint = if (focused) accent else Tok.text2); Spacer(Modifier.width(12.dp)) }
         Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = Ink.faint, maxLines = if (singleLine) 1 else 3)
+            if (value.isEmpty()) Text(placeholder, style = Ty.row, color = Tok.text3, maxLines = if (singleLine) 1 else 3)
             BasicTextField(
                 value, onChange, singleLine = singleLine,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink.text), cursorBrush = SolidColor(accent),
-                keyboardOptions = keyboard, visualTransformation = visual, modifier = Modifier.fillMaxWidth(),
+                textStyle = Ty.row.copy(color = Tok.text), cursorBrush = SolidColor(accent),
+                keyboardOptions = keyboard, visualTransformation = visual,
+                modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
             )
         }
         trailing?.invoke()
@@ -390,21 +443,21 @@ fun SoftField(
 
 // ---------------------------------------------------------------- sheets
 
-/** Every editor in Tend opens in this sheet: Structured's dark sheet, 28 dp corners, floating 8 dp from the edges. */
+/** Every form in Tend opens in Material's bottom sheet: drag handle, 32 dp corners. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TendSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier, skipPartial: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartial),
-        modifier = Modifier.padding(horizontal = 8.dp),
         containerColor = Tok.sheet,
         contentColor = Tok.text,
-        scrimColor = Color(0x99000000),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        dragHandle = { Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 36.dp, height = 5.dp).clip(CircleShape).background(Tok.text3)) },
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        dragHandle = { androidx.compose.material3.BottomSheetDefaults.DragHandle(color = Tok.text3.copy(alpha = 0.6f)) },
     ) {
-        Column(modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), content = content)
+        androidx.compose.runtime.CompositionLocalProvider(LocalOnSheet provides true) {
+            Column(modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), content = content)
+        }
     }
 }
 
@@ -417,14 +470,13 @@ fun HuePicker(selected: String?, onPick: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         Hue.all.forEach { h ->
             val on = h.name == selected
-            val ring by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.6f), label = "ring")
+            val p by animateFloatAsState(if (on) 1f else 0f, Motion.fastSpatial(), label = "ring")
             Box(
-                Modifier.size(36.dp).clip(CircleShape)
-                    .border(BorderStroke(2.5.dp, h.color.copy(alpha = ring)), CircleShape)
-                    .padding(5.dp).clip(CircleShape).background(h.color)
+                Modifier.size(38.dp).graphicsLayer { rotationZ = 45f * p }
+                    .clip(if (on) MaterialShapes.Cookie6Sided.toShape() else CircleShape).background(h.color)
                     .pressable { haptics.tick(); onPick(h.name) },
                 contentAlignment = Alignment.Center,
-            ) { if (on) Icon(Icons.Rounded.Check, h.label, Modifier.size(16.dp), tint = Tok.onAccent) }
+            ) { if (on) Icon(Icons.Rounded.Check, h.label, Modifier.size(18.dp).graphicsLayer { rotationZ = -45f * p }, tint = h.color.onTone) }
         }
     }
 }
@@ -454,7 +506,7 @@ fun EmojiPicker(selected: String?, hue: Hue, onPick: (String?) -> Unit) {
             val on = e == selected
             Box(
                 Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(12.dp))
-                    .background(if (on) hue.color.copy(alpha = 0.35f) else Ink.surface2)
+                    .background(if (on) Tones.container(hue.color) else Tok.control)
                     .pressable { haptics.tick(); onPick(if (on) null else e) },
                 contentAlignment = Alignment.Center,
             ) { Text(e, fontSize = 22.sp) }

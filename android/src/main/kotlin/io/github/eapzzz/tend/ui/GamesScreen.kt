@@ -84,11 +84,11 @@ val GameStatus.label get() = when (this) {
     GameStatus.DROPPED -> "Odłożona"
 }
 
-private enum class Shelf(val label: String, val emoji: String, val statuses: Set<GameStatus>) {
-    PLAYING("Gram", "🎮", setOf(GameStatus.PLAYING, GameStatus.PAUSED)),
-    QUEUE("Kolejka", "📚", setOf(GameStatus.QUEUED)),
-    DONE("Ukończone", "🏆", setOf(GameStatus.COMPLETED)),
-    SHELVED("Odłożone", "💤", setOf(GameStatus.DROPPED)),
+private enum class Shelf(val label: String, val glyph: String, val statuses: Set<GameStatus>) {
+    PLAYING("Gram", "sports_esports", setOf(GameStatus.PLAYING, GameStatus.PAUSED)),
+    QUEUE("Kolejka", "pending", setOf(GameStatus.QUEUED)),
+    DONE("Ukończone", "emoji_events", setOf(GameStatus.COMPLETED)),
+    SHELVED("Odłożone", "bedtime", setOf(GameStatus.DROPPED)),
 }
 
 private fun dateOf(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate()
@@ -128,17 +128,17 @@ fun GamesScreen() {
             LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(Shelf.entries) { s ->
                     val n = byShelf.getValue(s).size
-                    Pill(if (n > 0) "${s.label} $n" else s.label, selected = shelf == s, emoji = s.emoji) { haptics.tick(); shelf = s }
+                    Pill(if (n > 0) "${s.label} $n" else s.label, selected = shelf == s, glyph = s.glyph) { haptics.tick(); shelf = s }
                 }
             }
         }
         val list = byShelf.getValue(shelf)
         if (games.isEmpty()) full("empty") {
-            EmptyState("🎮", "Półka czeka", "Wyszukaj grę w Steamie: okładkę i grafiki pobiorę sam. Gry spoza Steama też możesz dodać.") {
+            EmptyState("sports_esports", "Półka czeka", "Wyszukaj grę w Steamie: okładkę i grafiki pobiorę sam. Gry spoza Steama też możesz dodać.") {
                 BigButton("Dodaj grę", icon = Icons.Rounded.Add) { adding = true }
             }
         } else if (list.isEmpty()) full("shelf-empty") {
-            EmptyState(shelf.emoji, when (shelf) {
+            EmptyState(shelf.glyph, when (shelf) {
                 Shelf.PLAYING -> "Teraz nic nie grasz"
                 Shelf.QUEUE -> "Kolejka pusta"
                 Shelf.DONE -> "Jeszcze nic ukończonego"
@@ -264,8 +264,8 @@ private fun AddGameSheet(existing: List<Entry<Game>>, onDismiss: () -> Unit) {
             trailing = { if (searching) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Ink.marigold) },
         )
         Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("Do kolejki", selected = status == GameStatus.QUEUED, emoji = "📚") { status = GameStatus.QUEUED }
-            Pill("Gram teraz", selected = status == GameStatus.PLAYING, emoji = "🎮") { status = GameStatus.PLAYING }
+            Pill("Do kolejki", selected = status == GameStatus.QUEUED, glyph = "pending") { status = GameStatus.QUEUED }
+            Pill("Gram teraz", selected = status == GameStatus.PLAYING, glyph = "sports_esports") { status = GameStatus.PLAYING }
         }
         results.take(6).forEach { app ->
             Row(

@@ -1,5 +1,8 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package io.github.eapzzz.tend.ui
 
+import androidx.compose.material3.toShape
 import kotlinx.datetime.toKotlinTimeZone
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -444,7 +447,7 @@ private fun InboxView(state: TasksState, tasks: List<Entry<Task>>, look: TaskLoo
             }
         }
         if (inbox.isEmpty()) item(key = "empty") {
-            EmptyState("📭", "Inbox pusty", "Wszystko, co zapiszesz bez daty i projektu, czeka tutaj, aż zdecydujesz, co z tym zrobić.", Modifier.animateItem())
+            EmptyState("inbox", "Inbox pusty", "Wszystko, co zapiszesz bez daty i projektu, czeka tutaj, aż zdecydujesz, co z tym zrobić.", Modifier.animateItem())
         }
         bottomClearance()
     }
@@ -484,7 +487,7 @@ private fun ProjectsView(state: TasksState, tasks: List<Entry<Task>>, done: List
         }
         if (active.isEmpty()) item(key = "hint") {
             Text(
-                "Np. 🏠 Dom, 💼 Praca, 🎓 Studia. Zadanie trafi do projektu, gdy wpiszesz #nazwa przy dodawaniu.",
+                "Np. Dom, Praca, Studia. Zadanie trafi do projektu, gdy wpiszesz #nazwa przy dodawaniu.",
                 style = MaterialTheme.typography.bodyMedium, color = Ink.muted, modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
             )
         }
@@ -497,18 +500,18 @@ private fun ProjectsView(state: TasksState, tasks: List<Entry<Task>>, done: List
 private fun ProjectCard(p: Entry<tend.core.Project>, open: Int, due: Int, finished: Int, modifier: Modifier, onClick: () -> Unit) {
     val hue = hueOf(p)
     Column(
-        modifier.aspectRatio(1.05f).clip(MaterialTheme.shapes.large)
-            .background(Brush.linearGradient(listOf(hue.color.copy(alpha = 0.20f), Ink.surface1)))
+        modifier.aspectRatio(1.05f).clip(RoundedCornerShape(28.dp))
+            .background(Tones.container(hue.color))
             .pressable(onClick = onClick).padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            EmojiTile(p.value.emoji, hue, 44.dp)
+            EmojiTile(p.value.emoji, hue, 44.dp, name = p.value.name)
             Spacer(Modifier.weight(1f))
             val total = open + finished
             if (total > 0) ProgressRing(finished.toFloat() / total, hue.color, Modifier.size(30.dp), stroke = 3.5.dp)
         }
         Spacer(Modifier.weight(1f))
-        Text(p.value.name, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(p.value.name, style = Ty.navTitle, color = Tones.onContainer(hue.color), maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(
             when {
                 open == 0 && finished > 0 -> "wszystko zrobione"
@@ -516,7 +519,7 @@ private fun ProjectCard(p: Entry<tend.core.Project>, open: Int, due: Int, finish
                 due > 0 -> "$open otwarte, $due na dziś"
                 else -> "$open ${Pl.plural(open.toLong(), "otwarte", "otwarte", "otwartych")}"
             },
-            style = MaterialTheme.typography.bodySmall, color = if (due > 0) hue.color else Ink.muted,
+            style = Ty.meta, color = Tones.onContainer(hue.color).copy(alpha = if (due > 0) 1f else 0.7f),
         )
     }
 }
@@ -524,11 +527,13 @@ private fun ProjectCard(p: Entry<tend.core.Project>, open: Int, due: Int, finish
 @Composable
 private fun NewProjectCard(modifier: Modifier, onClick: () -> Unit) {
     Column(
-        modifier.aspectRatio(1.05f).clip(MaterialTheme.shapes.large).border(1.5.dp, Ink.line, MaterialTheme.shapes.large).pressable(onClick = onClick).padding(16.dp),
+        modifier.aspectRatio(1.05f).clip(RoundedCornerShape(28.dp)).background(Tok.card).pressable(onClick = onClick).padding(16.dp),
         verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(Icons.Rounded.Add, null, tint = Ink.muted, modifier = Modifier.size(28.dp))
-        Spacer(Modifier.height(6.dp))
-        Text("Nowy projekt", style = MaterialTheme.typography.titleSmall, color = Ink.muted)
+        Box(Modifier.size(52.dp).clip(androidx.compose.material3.MaterialShapes.Cookie9Sided.toShape()).background(Tok.accentContainer), contentAlignment = Alignment.Center) {
+            Glyph("add", size = 26.dp, tint = Tok.onAccentContainer)
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("Nowy projekt", style = Ty.rowStrong, color = Tok.text)
     }
 }

@@ -76,6 +76,8 @@ fun SettingsScreen() {
     var editingServer by remember { mutableStateOf(false) }
     var pickingTab by remember { mutableStateOf(false) }
     var license by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    var dayEdit by remember { mutableStateOf<String?>(null) }
+    val alarm by app.alarm.at.collectAsStateWithLifecycle()
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?" }
     fun set(change: (Prefs) -> Prefs) = app.settings.update(change)
     fun syncNow() = ui.launch {
@@ -121,19 +123,46 @@ fun SettingsScreen() {
                     style = MaterialTheme.typography.bodySmall, color = Ink.faint, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
                 )
 
+                SectionTitle("Dzień", Modifier.padding(horizontal = 6.dp))
+                val day = shared.day
+                fun setDay(d: tend.core.DayBounds) = ui.launch { ui.repo.savePrefs(shared.copy(day = d)) }
+                Group {
+                    GroupSwitch("Pobudka i dobranoc", day.on, sub = "Każdy dzień w planie zaczyna się pobudką i kończy dobranocą. Bez powiadomień.", glyph = "wb_twilight", iconHue = Hue.of("marigold")) { v -> setDay(day.copy(on = v)) }
+                    androidx.compose.animation.AnimatedVisibility(day.on, enter = androidx.compose.animation.expandVertically(Motion.spatial()) + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.shrinkVertically(Motion.spatial()) + androidx.compose.animation.fadeOut()) {
+                        Column {
+                            GroupDivider()
+                            GroupSwitch(
+                                "Pobudka z budzika", day.fromAlarm,
+                                sub = "Bierze godzinę następnego budzika w telefonie, np. z Daybreak. " + (alarm?.let { "Najbliższy: ${Dates.short(java.time.LocalDate.of(it.year, it.month.ordinal + 1, it.day))} ${"%02d:%02d".format(it.hour, it.minute)}." } ?: "Teraz żaden nie jest ustawiony."),
+                                glyph = "alarm", iconHue = Hue.of("marigold"),
+                            ) { v -> setDay(day.copy(fromAlarm = v)) }
+                            GroupDivider()
+                            GroupRow("Pobudka w tygodniu", glyph = "wb_sunny", iconHue = Hue.of("marigold"), sub = wakeSummary(day.wake), onClick = { dayEdit = "wake" })
+                            GroupDivider()
+                            GroupRow("Sen", glyph = "bedtime", iconHue = Hue.of("periwinkle"), value = Pl2.left(day.sleepMin), sub = "Tyle przed pobudką wypada dobranoc", onClick = { dayEdit = "sleep" })
+                        }
+                    }
+                }
+
                 SectionTitle("Wygląd", Modifier.padding(horizontal = 6.dp))
                 Group {
-                    GroupRow("Kolor aplikacji", glyph = "palette", iconHue = Hue.of(shared.accent), value = Palette.labels[shared.accent], chevron = false)
-                    Box(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
-                        // Recolours the app at once; tasks keep their own colours.
-                        HuePicker(shared.accent) { key -> ui.launch { ui.repo.savePrefs(shared.copy(accent = key)) } }
+                    GroupSwitch("Kolory z tapety", prefs.wallpaperColors, sub = "Material You: barwy aplikacji z twojej tapety", glyph = "wallpaper", iconHue = Hue.of(shared.accent)) { v -> set { it.copy(wallpaperColors = v) } }
+                    androidx.compose.animation.AnimatedVisibility(!prefs.wallpaperColors, enter = androidx.compose.animation.expandVertically(Motion.spatial()) + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.shrinkVertically(Motion.spatial()) + androidx.compose.animation.fadeOut()) {
+                        Column {
+                            GroupDivider()
+                            GroupRow("Kolor aplikacji", glyph = "palette", iconHue = Hue.of(shared.accent), value = Palette.labels[shared.accent], chevron = false)
+                            Box(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
+                                // Recolours the app at once; tasks keep their own colours.
+                                HuePicker(shared.accent) { key -> ui.launch { ui.repo.savePrefs(shared.copy(accent = key)) } }
+                            }
+                        }
                     }
                 }
                 SectionTitle("Powiadomienia", Modifier.padding(horizontal = 6.dp))
                 Group {
                     GroupSwitch("Przypomnienia o zadaniach", prefs.alerts, sub = "Na początku i na końcu zadania, chyba że zadanie ma własne", icon = Icons.Rounded.Notifications, iconHue = Hue.of("coral")) { v -> set { it.copy(alerts = v) } }
                     GroupDivider()
-                    GroupSwitch("Live Update", prefs.liveUpdates, sub = "Trwające zadanie z odliczaniem na ekranie blokady i w powiadomieniach", icon = Icons.Rounded.Timer, iconHue = Hue.of("sky")) { v -> set { it.copy(liveUpdates = v) } }
+                    GroupSwitch("Live Update", prefs.liveUpdates, sub = "Odliczanie trwającego zadania i zapowiedź kwadrans przed. Bez chwil i zadań krótszych niż 10 min", icon = Icons.Rounded.Timer, iconHue = Hue.of("sky")) { v -> set { it.copy(liveUpdates = v) } }
                 }
                 SectionTitle("Zadania", Modifier.padding(horizontal = 6.dp))
                 Group {
@@ -171,7 +200,7 @@ fun SettingsScreen() {
                 Group {
                     GroupRow("Tend", emoji = "🌿", value = "wersja $version", chevron = false)
                     GroupDivider()
-                    GroupRow("Inter", sub = "Czcionka, SIL Open Font License 1.1", icon = Icons.Rounded.TextFields, onClick = { license = "Inter" to R.raw.ofl_inter })
+                    GroupRow("Google Sans Flex", sub = "Czcionka, SIL Open Font License 1.1", icon = Icons.Rounded.TextFields, onClick = { license = "Google Sans Flex" to R.raw.ofl_sans_flex })
                     GroupDivider()
                     GroupRow("Material Symbols", sub = "Ikony, Apache License 2.0", icon = Icons.Rounded.TextFields, onClick = { license = "Material Symbols" to R.raw.apache_symbols })
                 }
@@ -184,6 +213,60 @@ fun SettingsScreen() {
     if (editingServer) ServerSheet(server) { editingServer = false }
     if (pickingTab) StartTabSheet(prefs.startTab, { pickingTab = false }) { t -> set { it.copy(startTab = t.name) }; pickingTab = false }
     license?.let { (name, res) -> LicenseSheet(name, res) { license = null } }
+    when (dayEdit) {
+        "wake" -> WakeSheet(shared.day, onDismiss = { dayEdit = null }) { d -> ui.launch { ui.repo.savePrefs(shared.copy(day = d)) } }
+        "sleep" -> SleepSheet(shared.day.sleepMin, onDismiss = { dayEdit = null }) { m -> ui.launch { ui.repo.savePrefs(shared.copy(day = shared.day.copy(sleepMin = m))) }; dayEdit = null }
+    }
+}
+
+private val dayNames = listOf("Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota", "Niedziela")
+
+/** "Pn–Pt 07:00 · Sb–Nd 08:30", or each day when they differ. */
+private fun wakeSummary(w: List<String>): String {
+    val work = w.take(5).distinct()
+    val free = w.drop(5).distinct()
+    return if (work.size == 1 && free.size == 1) "Pn–Pt ${work[0]} · Sb–Nd ${free[0]}"
+    else w.mapIndexed { i, t -> "${listOf("Pn", "Wt", "Śr", "Cz", "Pt", "Sb", "Nd")[i]} $t" }.joinToString(" · ")
+}
+
+/** The weekly wake-up plan: tap a day, turn the wheel. A budzik, when on, wins over this. */
+@Composable
+private fun WakeSheet(day: tend.core.DayBounds, onDismiss: () -> Unit, onChange: (tend.core.DayBounds) -> Unit) {
+    var w by remember { mutableStateOf(day.wake) }
+    var open by remember { mutableStateOf<Int?>(null) }
+    FloatingSheet(onDismiss) {
+        SheetTitle("Pobudka w tygodniu") { }
+        CardGroup {
+            w.forEachIndexed { i, t ->
+                CardRow(null, dayNames[i], t, chevron = false, onClick = { open = if (open == i) null else i })
+                androidx.compose.animation.AnimatedVisibility(open == i, enter = androidx.compose.animation.expandVertically(Motion.spatial()) + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.shrinkVertically(Motion.spatial()) + androidx.compose.animation.fadeOut()) {
+                    Box(Modifier.background(Tok.card)) {
+                        TimeWheel(Dates.minutesOf(t), 0) { m -> w = w.toMutableList().also { it[i] = Dates.hhmm(m) }; onChange(day.copy(wake = w)) }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("Zmiana jednego dnia w planie dotyczy tylko tego dnia; tutaj ustawiasz zwykły tydzień.", style = Ty.footnote, color = Tok.text3, modifier = Modifier.padding(horizontal = 8.dp))
+        Spacer(Modifier.height(16.dp))
+        PrimaryButton("Gotowe", onClick = onDismiss)
+    }
+}
+
+@Composable
+private fun SleepSheet(current: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
+    val haptics = rememberHaptics()
+    FloatingSheet(onDismiss) {
+        SheetTitle("Ile snu") { }
+        Text("Dobranoc pojawi się w planie tyle przed następną pobudką.", style = Ty.meta, color = Tok.text2)
+        Spacer(Modifier.height(16.dp))
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(360, 390, 420, 450, 480, 510, 540).forEach { m ->
+                Pill(Pl2.left(m), selected = m == current) { haptics.tick(); onPick(m) }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
 }
 
 /** Address plus the Cloudflare Access service token. The owner types the secret; it is stored encrypted. */

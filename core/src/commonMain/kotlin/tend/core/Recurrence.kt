@@ -79,12 +79,14 @@ object Recurrence {
         val repeat = series.repeat ?: return emptyList()
         val start = series.plannedDate?.let(LocalDate::parse) ?: return emptyList()
         val taken = stored.mapTo(HashSet()) { it.id }
+        // An occurrence moved to another day takes that day's place: one per series per day.
+        val occupied = stored.mapNotNullTo(HashSet()) { it.task?.plannedDate }
         val dates = if (repeat.afterDone) {
             // Only one open occurrence: the template's current date.
             listOf(start).filter { it in from..to && (repeat.until == null || it <= LocalDate.parse(repeat.until)) }
         } else dates(repeat, start, from, to)
         return dates.map { occurrenceId(seriesId, it) to it }
-            .filter { it.first !in taken }
+            .filter { it.first !in taken && it.second.toString() !in occupied }
             .map { (id, d) -> id to occurrence(seriesId, series, d) }
     }
 

@@ -41,6 +41,7 @@ sealed interface Route {
     data class Project(val id: String) : Route
     data class Rhythm(val id: String) : Route
     data class Game(val id: String) : Route
+    data object Settings : Route
 }
 
 /** What every screen needs: data, a scope that outlives the screen, navigation and undo. */
@@ -75,28 +76,26 @@ class Ui(val app: Tend, val snackbar: SnackbarHostState) {
 val LocalUi = staticCompositionLocalOf<Ui> { error("Ui not provided") }
 
 /** Space under lists so the last row clears the floating capsule. */
-val CapsuleClearance = 116.dp
+val CapsuleClearance = 112.dp
 
 fun LazyListScope.bottomClearance() = item(key = "clearance") {
     Spacer(Modifier.height(CapsuleClearance))
     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
 }
 
-/** Big tab title with a quiet line under it and round actions on the right. */
+/** A large expressive title with a quiet line under it and tonal actions on the right. */
 @Composable
 fun TabHeader(title: String, subtitle: String?, actions: @Composable () -> Unit = {}) {
     // Więcej's screens open as routes; they get a way back above the title.
     val ui = LocalUi.current
-    Row(
-        Modifier.fillMaxWidth().statusBarsPadding().padding(start = 22.dp, end = 16.dp, top = 18.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Column(Modifier.weight(1f)) {
-            if (ui.stack.isNotEmpty()) Box(Modifier.padding(bottom = 12.dp).offset(x = (-4).dp)) { RoundButton("chevron_left", size = 40.dp, bg = Color(0xFF262626), tint = Tok.text) { ui.back() } }
-            Text(title, style = Ty.largeTitle)
-            if (subtitle != null) Text(subtitle, style = Ty.meta, color = Tok.text3, modifier = Modifier.padding(top = 2.dp))
+    Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 10.dp)) {
+        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (ui.stack.isNotEmpty()) Box(Modifier.offset(x = (-4).dp)) { RoundButton("arrow_back", size = 44.dp) { ui.back() } }
+            Spacer(Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) { actions() }
+        Text(title, style = Ty.largeTitle, modifier = Modifier.padding(top = 10.dp))
+        if (subtitle != null) Text(subtitle, style = Ty.meta, color = Tok.text2, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -105,10 +104,10 @@ fun TabHeader(title: String, subtitle: String?, actions: @Composable () -> Unit 
 fun DetailHeader(title: String? = null, actions: @Composable () -> Unit = {}) {
     val ui = LocalUi.current
     Row(
-        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RoundButton("chevron_left", size = 40.dp, bg = Color(0xFF262626), tint = Tok.text) { ui.back() }
+        RoundButton("arrow_back", size = 44.dp) { ui.back() }
         if (title != null) Text(title, style = Ty.navTitle, modifier = Modifier.weight(1f).padding(start = 14.dp))
         else Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() }

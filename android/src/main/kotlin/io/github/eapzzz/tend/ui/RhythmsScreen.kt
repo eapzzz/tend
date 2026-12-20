@@ -1,5 +1,11 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package io.github.eapzzz.tend.ui
 
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material3.toShape
+import androidx.compose.animation.core.animateFloat
 import kotlinx.datetime.toKotlinTimeZone
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -101,12 +107,12 @@ fun RhythmsScreen() {
                 due > 0 -> "$due ${Pl.plural(due.toLong(), "rzecz", "rzeczy", "rzeczy")} po zwykłym czasie"
                 else -> "Wszystko w swoim rytmie"
             }) {
-                RoundIcon(Icons.Rounded.Add, "Nowy rytm") { adding = true }
+                RoundButton("add", size = 44.dp, bg = Tok.accentContainer, tint = Tok.onAccentContainer) { adding = true }
             }
             Spacer(Modifier.height(8.dp))
         }
-        items(sorted, key = { it.id }) { r ->
-            RhythmTile(r, summaries.getValue(r.id), now, zone, Modifier.animateItem().padding(horizontal = 16.dp, vertical = 5.dp))
+        itemsIndexed(sorted, key = { _, r -> r.id }) { i, r ->
+            RhythmTile(r, summaries.getValue(r.id), now, zone, segment(i, sorted.size), Modifier.animateItem().padding(horizontal = 16.dp).padding(bottom = 2.dp))
         }
         if (active.isEmpty()) item(key = "empty") { RhythmSuggestions { e, n -> ui.launch { ui.repo.saveRhythmNew(Rhythm(name = n, createdAt = System.currentTimeMillis(), emoji = e, hue = Hue.all.random().name)) } } }
         else item(key = "hint") {
@@ -121,7 +127,7 @@ fun RhythmsScreen() {
 }
 
 @Composable
-private fun RhythmTile(r: Entry<Rhythm>, s: RhythmSummary, now: Long, zone: ZoneId, modifier: Modifier) {
+private fun RhythmTile(r: Entry<Rhythm>, s: RhythmSummary, now: Long, zone: ZoneId, shape: androidx.compose.ui.graphics.Shape, modifier: Modifier) {
     val ui = LocalUi.current
     val haptics = rememberHaptics()
     val hue = rhythmHue(r)
@@ -136,15 +142,23 @@ private fun RhythmTile(r: Entry<Rhythm>, s: RhythmSummary, now: Long, zone: Zone
             ui.undoable("Zapisano: ${r.value.name}") { ui.repo.deleteEvent(Entry(id, 0, RhythmEvent(r.id, at))) }
         }
     }
-    // Same card as an Inbox task: colour circle, grey meta, bold name, a ring that logs "done today".
+    // A wavy ring fills as the usual interval passes; it is a gauge, never a warning.
+    val gauge by androidx.compose.animation.core.animateFloatAsState(if (since == 0L) 1f else (f ?: 0f).coerceIn(0f, 1f), Motion.slowSpatial(), label = "gauge")
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Tok.sheet)
+        modifier.fillMaxWidth().clip(shape).background(Tok.card)
             .pressable(onLongClick = ::log) { ui.open(Route.Rhythm(r.id)) }
-            .padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 10.dp),
+            .padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(46.dp).clip(CircleShape).background(if (since == 0L) hue.color else Tok.pillIdle), contentAlignment = Alignment.Center) {
-            Text(r.value.emoji ?: "🔁", fontSize = 21.sp)
+        Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.CircularWavyProgressIndicator(
+                progress = { gauge }, modifier = Modifier.fillMaxSize(),
+                color = hue.color, trackColor = Tones.container(hue.color),
+            )
+            Box(Modifier.size(40.dp).clip(CircleShape).background(if (since == 0L) hue.color else Tones.container(hue.color)), contentAlignment = Alignment.Center) {
+                if (r.value.emoji != null) Text(r.value.emoji!!, fontSize = 19.sp)
+                else Glyph("autorenew", size = 22.dp, tint = if (since == 0L) hue.color.onTone else Tones.onContainer(hue.color))
+            }
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -169,15 +183,19 @@ private fun RhythmTile(r: Entry<Rhythm>, s: RhythmSummary, now: Long, zone: Zone
 private fun RhythmSuggestions(onAdd: (String, String) -> Unit) {
     val haptics = rememberHaptics()
     Column(Modifier.padding(horizontal = 22.dp, vertical = 12.dp)) {
-        Box(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(Ink.surface1).padding(22.dp)) {
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Tok.secondaryContainer).padding(22.dp)) {
             Column {
-                Text("🔁", fontSize = 36.sp)
-                Spacer(Modifier.height(10.dp))
-                Text("Kiedy ostatnio…?", style = MaterialTheme.typography.headlineMedium)
+                Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+                    val turn = androidx.compose.animation.core.rememberInfiniteTransition(label = "intro").animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(24_000, easing = androidx.compose.animation.core.LinearEasing)), label = "turn")
+                    Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = if (reducedMotionFlag) 0f else turn.value }.clip(androidx.compose.material3.MaterialShapes.Cookie9Sided.toShape()).background(Tok.accent))
+                    Glyph("autorenew", size = 32.dp, tint = Tok.onAccent)
+                }
+                Spacer(Modifier.height(14.dp))
+                Text("Kiedy ostatnio…?", style = Ty.navTitle, color = Tok.onSecondaryContainer)
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "Rzeczy, które robisz co jakiś czas, ale nie według kalendarza. Zapisujesz, kiedy zrobione, a Tend sam pokaże, co ile to zwykle robisz. Bez serii, bez czerwonych liczników.",
-                    style = MaterialTheme.typography.bodyMedium, color = Ink.muted,
+                    style = Ty.meta, color = Tok.onSecondaryContainer.copy(alpha = 0.8f),
                 )
             }
         }
@@ -200,7 +218,7 @@ fun RhythmEditSheet(existing: Entry<Rhythm>?, onDismiss: () -> Unit) {
     val hue = Hue.of(hueName)
     TendSheet(onDismiss) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            EmojiTile(emoji, hue, 64.dp)
+            EmojiTile(emoji, hue, 64.dp, name = name)
             Spacer(Modifier.width(16.dp))
             Box(Modifier.weight(1f)) {
                 if (name.isEmpty()) Text("Np. Pranie ręczników", style = MaterialTheme.typography.headlineMedium, color = Ink.faint)
@@ -227,7 +245,7 @@ fun RhythmEditSheet(existing: Entry<Rhythm>?, onDismiss: () -> Unit) {
             style = MaterialTheme.typography.bodySmall, color = Ink.faint, modifier = Modifier.padding(top = 6.dp),
         )
         Spacer(Modifier.height(20.dp))
-        BigButton(if (existing == null) "Dodaj rytm" else "Zapisz", Modifier.fillMaxWidth(), enabled = name.isNotBlank(), color = hue.color, onColor = Tok.onAccent) {
+        BigButton(if (existing == null) "Dodaj rytm" else "Zapisz", Modifier.fillMaxWidth(), enabled = name.isNotBlank(), color = hue.color, onColor = hue.color.onTone) {
             haptics.confirm()
             ui.launch {
                 if (existing == null) ui.repo.saveRhythmNew(Rhythm(name = name.trim(), createdAt = System.currentTimeMillis(), emoji = emoji, hue = hueName, reminderDays = radar))

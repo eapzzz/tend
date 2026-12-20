@@ -34,6 +34,11 @@ object Reminders {
     private const val LIVE_ID = 1
     private const val ACTION_FIRE = "io.github.eapzzz.tend.FIRE"
     const val ACTION_DONE = "io.github.eapzzz.tend.DONE"
+    const val ACTION_EXTEND = "io.github.eapzzz.tend.EXTEND"
+    /** Shorter tasks are moments: no Live Update for a phone call or pills. */
+    private const val LIVE_MIN = 10
+    /** How long before a task starts the Live Update announces it. */
+    private const val HEADS_UP_MS = 15 * 60_000L
     private val lock = Mutex()
 
     fun channels(context: Context) {
@@ -60,13 +65,23 @@ object Reminders {
         if (device.alerts) Alerts.upcoming(plan, shared.defaultAlerts, zone, last, until).filter { !it.boundary }.forEach { post(app, it) }
         sp.edit().putLong("last", until).apply()
 
-        val running = if (device.liveUpdates) Alerts.running(plan, zone, now) else null
-        if (running != null) live(app, running, now) else NotificationManagerCompat.from(app).cancel(LIVE_ID)
+        val lasting = plan.filter { (it.second.durationMin ?: 0) >= LIVE_MIN }
+        val windows = plan.mapNotNull { (id, t) -> Alerts.window(id, t, zone) }.sortedBy { it.start }
+        val running = if (device.liveUpdates) Alerts.running(lasting, zone, now) else null
+        // With nothing running, the next lasting task is announced a quarter of an hour ahead.
+        val soon = if (device.liveUpdates && running == null) lasting.mapNotNull { (id, t) -> Alerts.window(id, t, zone) }
+            .filter { it.start > now && it.start - now <= HEADS_UP_MS }.minByOrNull { it.start } else null
+        when {
+            running != null -> live(app, running, windows.firstOrNull { it.start >= running.end - 60_000L && it.taskId != running.taskId }, now)
+            soon != null -> headsUp(app, soon, now)
+            else -> NotificationManagerCompat.from(app).cancel(LIVE_ID)
+        }
 
         val next = Alerts.upcoming(plan, shared.defaultAlerts, zone, until, now + 3 * 86_400_000L).firstOrNull()?.at
-        // The progress bar does not move by itself; a running task refreshes it every two minutes.
-        val tick = running?.let { minOf(it.end, now + 120_000L) }
-        schedule(app, listOfNotNull(next, tick).minOrNull())
+        // The progress bar does not move by itself; a running task refreshes it every minute or two.
+        val tick = running?.let { minOf(it.end, now + 90_000L) } ?: soon?.let { minOf(it.start, now + 60_000L) }
+        val nextHeadsUp = lasting.mapNotNull { (id, t) -> Alerts.window(id, t, zone) }.map { it.start - HEADS_UP_MS }.filter { it > now }.minOrNull()
+        schedule(app, listOfNotNull(next, tick, nextHeadsUp).minOrNull())
     }
 
     private fun allowed(context: Context) =
@@ -101,32 +116,85 @@ object Reminders {
         NotificationManagerCompat.from(context).notify("alert:${f.taskId}", 0, n)
     }
 
-    private fun live(context: Context, w: Alerts.Window, now: Long) {
+    private fun extend(context: Context, taskId: String) = PendingIntent.getBroadcast(
+        context, taskId.hashCode() + 1, Intent(context, ReminderReceiver::class.java).setAction(ACTION_EXTEND).putExtra("id", taskId),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    /**
+     * The running task, Structured-style: its icon travels along a bar in the task colour toward
+     * the next task's icon; the text says until when, and what comes after.
+     */
+    private fun live(context: Context, w: Alerts.Window, next: Alerts.Window?, now: Long) {
         if (!allowed(context)) return
         val total = (w.end - w.start).toInt().coerceAtLeast(1)
-        val color = Palette.argb[Palette.key(w.task.color) ?: Palette.DEFAULT]!!.toInt()
+        val color = taskArgb(w.task)
         val left = ((w.end - now + 59_999) / 60_000).toInt()
+        val end = hhmm(w.task.plannedTime, w.task.durationMin)
+        val after = next?.let { n ->
+            val gap = ((n.start - w.end) / 60_000).toInt()
+            "potem: ${n.task.title} " + if (gap <= 1) "od razu" else "o ${n.task.plannedTime}"
+        }
+        val style = NotificationCompat.ProgressStyle()
+            .setStyledByProgress(false)
+            .setProgressSegments(listOf(NotificationCompat.ProgressStyle.Segment(total).setColor(color)))
+            .setProgress((now - w.start).toInt().coerceIn(0, total))
+            .setProgressTrackerIcon(androidx.core.graphics.drawable.IconCompat.createWithBitmap(Badges.icon(context, w.task, 96)))
+        next?.let { style.setProgressEndIcon(androidx.core.graphics.drawable.IconCompat.createWithBitmap(Badges.icon(context, it.task, 72, quiet = true))) }
         val n = NotificationCompat.Builder(context, LIVE)
             .setSmallIcon(R.drawable.ic_notify)
+            .setLargeIcon(Badges.icon(context, w.task, 128))
             .setContentTitle(w.task.title)
-            .setContentText("${w.task.plannedTime}–${hhmm(w.task.plannedTime, w.task.durationMin)} · zostało ${left} min")
+            .setContentText(listOfNotNull("do $end", after).joinToString(" · "))
+            // Reads "zostało 20:43" with the countdown beside it.
+            .setSubText("zostało")
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setColor(color).setColorized(false)
             .setGroup("tend.live")
             // Counts down to the end on its own, between refreshes.
             .setWhen(w.end).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
-            .setShortCriticalText("$left min")
+            .setShortCriticalText(if (left >= 60) "${left / 60} h ${left % 60}" else "$left min")
             .setRequestPromotedOngoing(true)
-            .setStyle(
-                NotificationCompat.ProgressStyle()
-                    .setProgressSegments(listOf(NotificationCompat.ProgressStyle.Segment(total).setColor(color)))
-                    .setProgress((now - w.start).toInt().coerceIn(0, total)),
-            )
+            .setStyle(style)
             .setContentIntent(open(context, LIVE_ID))
             .addAction(0, "Zrobione", done(context, w.taskId))
+            .addAction(0, "+5 min", extend(context, w.taskId))
             .build()
         NotificationManagerCompat.from(context).notify(LIVE_ID, n)
     }
+
+    /** A quarter of an hour before a task: what comes, a countdown to its start, no bar yet. */
+    private fun headsUp(context: Context, w: Alerts.Window, now: Long) {
+        if (!allowed(context)) return
+        val color = taskArgb(w.task)
+        val inMin = ((w.start - now + 59_999) / 60_000).toInt()
+        val len = w.task.durationMin ?: 0
+        val n = NotificationCompat.Builder(context, LIVE)
+            .setSmallIcon(R.drawable.ic_notify)
+            .setLargeIcon(Badges.icon(context, w.task, 128))
+            .setContentTitle(w.task.title)
+            .setSubText("zacznie się za")
+            .setContentText("${w.task.plannedTime}–${hhmm(w.task.plannedTime, w.task.durationMin)} · ${tend.core.Pl.minutes(len)} · czas się przygotować")
+            .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_EVENT)
+            .setColor(color)
+            .setGroup("tend.live")
+            .setWhen(w.start).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
+            .setShortCriticalText("za $inMin min")
+            .setRequestPromotedOngoing(true)
+            .setStyle(
+                NotificationCompat.ProgressStyle()
+                    .setProgressSegments(listOf(NotificationCompat.ProgressStyle.Segment(1).setColor(color)))
+                    .setProgress(0)
+                    .setProgressStartIcon(androidx.core.graphics.drawable.IconCompat.createWithBitmap(Badges.icon(context, w.task, 72))),
+            )
+            .setContentIntent(open(context, LIVE_ID))
+            .build()
+        NotificationManagerCompat.from(context).notify(LIVE_ID, n)
+    }
+
+    private fun taskArgb(t: tend.core.Task) = Palette.argb[Palette.key(t.color) ?: Palette.DEFAULT]!!.toInt()
 
     private fun hhmm(start: String?, len: Int?): String {
         val (h, m) = (start ?: "00:00").split(":").map { it.toInt() }
@@ -153,11 +221,17 @@ class ReminderReceiver : BroadcastReceiver() {
         val pending = goAsync()
         app.scope.launch {
             try {
+                val id = intent.getStringExtra("id")
+                val today = LocalDate.now()
                 if (intent.action == Reminders.ACTION_DONE) {
-                    val id = intent.getStringExtra("id")
-                    val today = LocalDate.now()
                     app.repo.planNow(today.minusDays(1), today.plusDays(1)).first.firstOrNull { it.id == id }?.let { app.repo.setDone(it, true) }
                     id?.let { NotificationManagerCompat.from(context).cancel("alert:$it", 0) }
+                }
+                if (intent.action == Reminders.ACTION_EXTEND) {
+                    // Five more minutes for this occurrence only; the series keeps its length.
+                    app.repo.planNow(today.minusDays(1), today.plusDays(1)).first.firstOrNull { it.id == id }?.let { e ->
+                        app.repo.saveEdit(e.id, e.value, e.value.copy(durationMin = (e.value.durationMin ?: 0) + 5), tend.core.Scope.THIS)
+                    }
                 }
                 Reminders.refresh(app)
             } finally {

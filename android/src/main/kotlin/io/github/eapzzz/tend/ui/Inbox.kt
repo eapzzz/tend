@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -54,19 +55,15 @@ fun InboxScreen(onOpen: (Entry<Task>) -> Unit, onSearch: () -> Unit) {
 
     LazyColumn(Modifier.fillMaxSize().background(Tok.bgTop), contentPadding = PaddingValues(bottom = 150.dp)) {
         item(key = "title") {
-            Row(Modifier.statusBarsPadding().padding(start = 18.dp, end = 16.dp, top = 22.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Inbox", style = Ty.largeTitle, modifier = Modifier.weight(1f))
-                RoundButton("search", size = 44.dp, bg = Color(0xFF262626), tint = Tok.text, onClick = onSearch)
-            }
+            TabHeader(
+                "Inbox",
+                if (inbox.isEmpty()) null else tend.core.Pl.plural(inbox.size.toLong(), "rzecz czeka", "rzeczy czekają", "rzeczy czeka").let { "${inbox.size} $it na swój dzień" },
+            ) { RoundButton("search", size = 44.dp, onClick = onSearch) }
         }
         if (inbox.isEmpty()) item(key = "empty") {
-            Text(
-                "Pusto. To, co dodasz bez daty, poczeka tutaj, aż znajdziesz na to czas.",
-                style = Ty.meta, color = Tok.text3, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 40.dp),
-            )
+            EmptyState("inbox", "Pusto w Inboxie", "To, co dodasz bez daty, poczeka tu, aż znajdziesz na to czas.", Modifier.animateItem())
         }
-        items(inbox, key = { it.id }) { e ->
+        itemsIndexed(inbox, key = { _, e -> e.id }) { i, e ->
             SwipeRow(
                 onRight = {
                     haptics.complete()
@@ -77,9 +74,9 @@ fun InboxScreen(onOpen: (Entry<Task>) -> Unit, onSearch: () -> Unit) {
                     ui.launch { ui.repo.deleteTask(e) }
                     ui.undoable("Usunięte: ${e.value.title}") { ui.repo.restoreTask(e) }
                 },
-                modifier = Modifier.animateItem().padding(horizontal = 16.dp, vertical = 5.dp),
+                modifier = Modifier.animateItem().padding(horizontal = 16.dp).padding(bottom = 2.dp),
             ) {
-                InboxCard(e, look, onOpen = { onOpen(e) }) { scheduling = e }
+                InboxCard(e, look, segment(i, inbox.size), onOpen = { onOpen(e) }) { scheduling = e }
             }
         }
         if (finished.isNotEmpty()) {
@@ -107,22 +104,25 @@ fun InboxScreen(onOpen: (Entry<Task>) -> Unit, onSearch: () -> Unit) {
 }
 
 @Composable
-private fun InboxCard(e: Entry<Task>, look: TaskLookup, onOpen: () -> Unit, onSchedule: () -> Unit) {
+private fun InboxCard(e: Entry<Task>, look: TaskLookup, shape: androidx.compose.ui.graphics.Shape, onOpen: () -> Unit, onSchedule: () -> Unit) {
     val t = e.value
+    val c = taskColor(look, t)
     Row(
         Modifier.fillMaxWidth().onGloballyPositioned { Origins.rects[e.id] = it.boundsInRoot() }
-            .clip(RoundedCornerShape(22.dp)).background(Tok.sheet).clickable(onClick = onOpen).padding(start = 18.dp, top = 16.dp, bottom = 16.dp, end = 8.dp),
+            .clip(shape).background(Tok.card).clickable(onClick = onOpen).padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Glyph(look.glyph(t) ?: "circle", size = 26.dp, tint = taskColor(look, t))
-        Spacer(Modifier.width(16.dp))
+        Box(Modifier.size(44.dp).clip(CircleShape).background(Tones.container(c)), contentAlignment = Alignment.Center) {
+            TaskGlyph(t, look.glyph(t), 24.dp, Tones.onContainer(c))
+        }
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             val meta = listOfNotNull(t.durationMin?.takeIf { it > 0 }?.let { durationLabel(it) }, t.checklist.takeIf { it.isNotEmpty() }?.let { "${it.count { c -> c.done }}/${it.size}" })
             if (meta.isNotEmpty()) Text(meta.joinToString("  ·  "), style = Ty.footnote, color = Tok.text3)
             Text(t.title, style = Ty.rowStrong, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onSchedule), contentAlignment = Alignment.Center) {
-            Glyph("add", size = 28.dp, tint = Tok.accent)
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Tok.secondaryContainer).clickable(onClick = onSchedule), contentAlignment = Alignment.Center) {
+            Glyph("event_available", size = 22.dp, tint = Tok.onSecondaryContainer, contentDescription = "Zaplanuj")
         }
     }
 }

@@ -1,5 +1,10 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package io.github.eapzzz.tend.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material3.toShape
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -63,59 +68,68 @@ fun FocusScreen(entry: Entry<Task>, onClose: () -> Unit) {
     var panel by remember { mutableStateOf<String?>(null) }
     androidx.activity.compose.BackHandler(onBack = onClose)
 
-    Box(
-        Modifier.fillMaxSize().background(Brush.radialGradient(listOf(color, color.headerShade(), color.headerShade().headerShade()), radius = 2200f))
-            .clickable(enabled = false) {},
-    ) {
+    // The task's tonal container fills the screen; everything on it uses the matching ink.
+    val bg = Tones.container(color)
+    val ink = Tones.onContainer(color)
+    val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "focus").animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(60_000, easing = androidx.compose.animation.core.LinearEasing)), label = "spin")
+    val shown by androidx.compose.animation.core.animateFloatAsState(progress, Motion.slowSpatial(), label = "progress")
+    Box(Modifier.fillMaxSize().background(bg).clickable(enabled = false) {}) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Box(Modifier.align(Alignment.TopCenter).size(40.dp, 5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.35f)))
-                GlassCircle("close", 40.dp, Modifier.align(Alignment.TopEnd)) { onClose() }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Fokus", style = Ty.navTitle, color = ink, modifier = Modifier.weight(1f).padding(start = 6.dp))
+                GlassCircle("close", 44.dp, tint = ink) { onClose() }
             }
-            Text(
-                "%d:%02d:%02d".format(left / 3600, left / 60 % 60, left % 60),
-                style = Ty.countdown, color = Color.White, modifier = Modifier.padding(top = 4.dp),
-            )
-            Text("POZOSTAŁO", style = Ty.footnote.copy(letterSpacing = 1.2.sp), color = Color.White.copy(alpha = 0.65f))
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Box(Modifier.width(3.dp).fillMaxHeight(0.92f).background(Color.Black.copy(alpha = 0.25f)))
-                Box(
-                    Modifier.width(150.dp).fillMaxHeight(0.78f).clip(CircleShape).background(Color(0xFF3A393C)).border(7.dp, Color.White, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().fillMaxHeight(progress).background(Brush.verticalGradient(0.7f to color.copy(alpha = 0.9f), 1f to color.copy(alpha = 0.2f))))
-                    Glyph(look.glyph(t) ?: "circle", size = 60.dp, tint = if (progress > 0.5f) Color.White else color)
+                // A wavy ring that fills to the end of the task, around a slowly turning cookie with the icon.
+                Box(Modifier.size(300.dp), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.CircularWavyProgressIndicator(
+                        progress = { shown }, modifier = Modifier.fillMaxSize(),
+                        color = color, trackColor = ink.copy(alpha = 0.12f),
+                        stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                        trackStroke = androidx.compose.ui.graphics.drawscope.Stroke(width = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                        wavelength = 36.dp, amplitude = { 1f },
+                    )
+                    Box(
+                        Modifier.size(150.dp).graphicsLayer { rotationZ = if (reducedMotionFlag) 0f else spin.value }
+                            .clip(androidx.compose.material3.MaterialShapes.Cookie12Sided.toShape()).background(color),
+                    )
+                    TaskGlyph(t, look.glyph(t), 64.dp, color.onTone)
                 }
             }
+            Text(
+                if (left >= 3600) "%d:%02d:%02d".format(left / 3600, left / 60 % 60, left % 60) else "%d:%02d".format(left / 60, left % 60),
+                style = Ty.countdown, color = ink,
+            )
+            Text(if (left > 0) "do końca, o ${Dates.hhmm(end / 60)}" else "Czas minął. Bez pośpiechu.", style = Ty.meta, color = ink.copy(alpha = 0.75f))
+            Spacer(Modifier.height(24.dp))
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color.Black.copy(alpha = 0.22f))
-                    .border(0.7.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp)).padding(start = 20.dp, top = 16.dp, bottom = 16.dp, end = 8.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(ink.copy(alpha = 0.08f)).padding(start = 20.dp, top = 16.dp, bottom = 16.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
                     val len = t.durationMin ?: 0
-                    Text("${t.plannedTime}–${Dates.hhmm(start / 60 + len)} (${durationLabel(len)})", style = Ty.meta, color = Color.White.copy(alpha = 0.7f))
+                    Text("${t.plannedTime}–${Dates.hhmm(start / 60 + len)} · ${durationLabel(len)}", style = Ty.meta, color = ink.copy(alpha = 0.7f))
                     Text(
-                        t.title, style = Ty.editorTitle.copy(fontSize = 22.sp), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        t.title, style = Ty.editorTitle.copy(fontSize = 22.sp), color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         textDecoration = if (t.completedAt != null) TextDecoration.LineThrough else null,
                     )
                 }
-                CheckRing(Color.White, t.completedAt != null, 25.dp) { d ->
+                CheckRing(color, t.completedAt != null, 26.dp) { d ->
                     val e = (tasks + done).firstOrNull { it.id == entry.id } ?: entry
                     ui.launch { ui.repo.setDone(e, d) }
                     if (d) haptics.complete()
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Row(
-                Modifier.fillMaxWidth().height(52.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.22f)).border(0.7.dp, Color.White.copy(alpha = 0.18f), CircleShape),
-                horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
-            ) {
-                listOf("check_box_outline_blank" to "Podzadania", "sticky_note_2" to "Notatki").forEach { (g, label) ->
-                    Row(Modifier.clip(CircleShape).clickable { panel = label }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Glyph(g, size = 19.dp, tint = Color.White.copy(alpha = 0.85f))
-                        Spacer(Modifier.width(6.dp))
-                        Text(label, style = Ty.chip, color = Color.White.copy(alpha = 0.85f))
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("check_box" to "Podzadania", "sticky_note_2" to "Notatki").forEach { (g, label) ->
+                    Row(
+                        Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(20.dp)).background(ink.copy(alpha = 0.08f)).clickable { panel = label },
+                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Glyph(g, size = 20.dp, tint = ink)
+                        Spacer(Modifier.width(8.dp))
+                        Text(label, style = Ty.chip, color = ink)
                     }
                 }
             }

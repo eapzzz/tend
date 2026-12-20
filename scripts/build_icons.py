@@ -8,7 +8,7 @@ codepoints file from github.com/google/material-design-icons (variablefont/). Th
 not committed; only the generated outputs are:
 
 - core/src/commonMain/kotlin/tend/core/IconData.kt   (catalogue + UI glyphs)
-- android/src/main/res/font/symbols.ttf               (FILL=1, wght 500, subset)
+- android/src/main/res/font/symbols.ttf               (FILL 0-1 and wght 300-700 kept variable, subset)
 """
 import sys
 from pathlib import Path
@@ -34,6 +34,13 @@ UI = [
     "notifications_off", "group", "timer", "snooze", "check_box", "check_box_outline_blank", "delete", "calendar_month",
     "flag", "remove", "today", "adjust", "event_note", "person", "bedtime", "sticky_note_2", "grid_view",
     "self_improvement", "local_fire_department", "hourglass_top", "arrow_forward_ios", "event_upcoming", "edit_note", "content_copy", "keyboard_arrow_down", "view_agenda",
+    "alarm", "wb_twilight", "clear_night", "routine", "push_pin", "acute", "more_time", "update", "event_busy",
+    "warning", "arrow_forward", "arrow_downward", "arrow_upward", "done_all", "play_arrow", "pause", "stop",
+    "skip_next", "replay", "low_priority", "move_down", "keyboard_arrow_up", "home", "auto_awesome", "swipe",
+    "keyboard_double_arrow_right", "pending", "sunny", "wb_sunny", "fiber_manual_record", "event_available",
+    "playlist_add_check", "electric_bolt", "hotel", "coffee", "nightlight", "event_repeat",
+    "wallpaper", "radio_button_checked", "add_circle", "dark_mode", "brightness_6", "notifications_active",
+    "check_circle", "snooze", "timelapse", "fast_forward", "do_not_disturb_on", "tune", "info",
 ]
 
 
@@ -88,14 +95,15 @@ def main(font_path: str, codepoints_path: str) -> None:
     KOTLIN.write_text("\n".join(lines))
 
     font = TTFont(font_path)
-    static = instancer.instantiateVariableFont(font, {"FILL": 1, "GRAD": 0, "opsz": 24, "wght": 500})
     options = subset.Options()
     options.layout_features = []  # glyphs are drawn by codepoint, so no ligatures
     options.name_IDs = ["*"]
     options.notdef_outline = True
     sub = subset.Subsetter(options)
     sub.populate(unicodes={codepoints[n] for n, _, _ in rows} | {codepoints[n] for n in UI})
-    sub.subset(static)
+    sub.subset(font)
+    # FILL and weight stay variable so the app can fill selected icons, as Material does.
+    static = instancer.instantiateVariableFont(font, {"FILL": (0, 1), "GRAD": 0, "opsz": 24, "wght": (300, 700)})
     FONT_OUT.parent.mkdir(parents=True, exist_ok=True)
     static.save(FONT_OUT)
     print(f"{len(rows)} catalogue icons, {len(UI)} UI glyphs, {FONT_OUT.stat().st_size // 1024} KB font")

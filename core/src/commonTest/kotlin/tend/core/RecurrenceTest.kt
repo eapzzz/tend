@@ -68,7 +68,8 @@ class RecurrenceTest {
         val s = series("2026-12-01", Repeat(Freq.DAILY))
         val moved = occ("s", s, "2026-12-05").copy(plannedDate = "2026-12-06")
         val v = Recurrence.virtual("s", s, listOf(Stored("s@2026-12-03", null), Stored("s@2026-12-05", moved)), d("2026-12-01"), d("2026-12-06"))
-        assertEquals(listOf("s@2026-12-01", "s@2026-12-02", "s@2026-12-04", "s@2026-12-06"), v.map { it.first })
+        // The 5th moved onto the 6th, so the 6th shows that one, not a second copy.
+        assertEquals(listOf("s@2026-12-01", "s@2026-12-02", "s@2026-12-04"), v.map { it.first })
         val first = v.first().second
         assertEquals("2026-12-01", first.plannedDate)
         assertEquals("2026-12-01", first.occurrenceDate)

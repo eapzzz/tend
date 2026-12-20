@@ -1,27 +1,51 @@
 package io.github.eapzzz.tend.ui
 
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import io.github.eapzzz.tend.R
+import com.materialkolor.dynamiccolor.ColorSpec
+import com.materialkolor.dynamiccolor.MaterialDynamicColors
+import com.materialkolor.hct.Hct
+import com.materialkolor.scheme.SchemeTonalSpot
 import tend.core.Palette
 
-/**
- * The old palette names, now pointing at Structured's dark tokens ([Tok]).
- * Bridge for screens not rebuilt yet; removed in stage 2.
- */
+/** An item colour, stored by palette key; names written by 0.2 map through [Palette.key]. */
+@Immutable
+data class Hue(val name: String, val label: String, val color: Color) {
+    val soft get() = color.copy(alpha = 0.22f)
+    val onColor get() = color.onTone
+
+    companion object {
+        val all get() = Palette.keys.map { Hue(it, Palette.labels.getValue(it), Tok.palette(it)) }
+        val neutral get() = Hue("none", "Brak", Tok.text2)
+
+        fun of(name: String?): Hue = Palette.key(name)?.let { k -> Hue(k, Palette.labels.getValue(k), Tok.palette(k)) } ?: neutral
+
+        /** Stable default for things the user never coloured, so lists still look varied. */
+        fun auto(seed: String): Hue = Palette.keys[Math.floorMod(seed.hashCode(), Palette.keys.size)].let(::of)
+    }
+}
+
+/** Priority 1–4 as in Todoist; 4 means "none". Rows never rely on colour alone. */
+fun priorityColor(p: Int): Color = when (p) {
+    1 -> Tok.palette("red")
+    2 -> Tok.palette("orange")
+    3 -> Tok.palette("night")
+    else -> Tok.text3
+}
+
+/** The 0.2 names, kept for screens that still say Ink. */
 object Ink {
     val night get() = Tok.bgTop
     val surface1 get() = Tok.sheet
@@ -36,105 +60,47 @@ object Ink {
     val danger get() = Tok.danger
 }
 
-/** An item colour, stored by palette key; names written by 0.2 map through [Palette.key]. */
-@Immutable
-data class Hue(val name: String, val label: String, val color: Color) {
-    /** Soft tile behind a glyph or emoji. */
-    val soft get() = color.copy(alpha = 0.22f)
-    val onColor get() = Tok.onAccent
-
-    companion object {
-        val all = Palette.keys.map { Hue(it, Palette.labels.getValue(it), Tok.palette(it)) }
-        private val byName = all.associateBy { it.name }
-        val neutral = Hue("none", "Brak", Tok.text2)
-
-        fun of(name: String?): Hue = Palette.key(name)?.let(byName::get) ?: neutral
-
-        /** Stable default for things the user never coloured, so lists still look varied. */
-        fun auto(seed: String): Hue = all[Math.floorMod(seed.hashCode(), all.size)]
-    }
+/** A dark Material scheme grown from one colour (Material 3 Expressive's 2025 colour spec). */
+private fun schemeFrom(seed: Color): ColorScheme {
+    val s = SchemeTonalSpot(Hct.fromInt(android.graphics.Color.argb(255, (seed.red * 255).toInt(), (seed.green * 255).toInt(), (seed.blue * 255).toInt())), true, 0.0, ColorSpec.SpecVersion.SPEC_2025)
+    val m = MaterialDynamicColors()
+    fun c(d: com.materialkolor.dynamiccolor.DynamicColor) = Color(d.getArgb(s))
+    return darkColorScheme(
+        primary = c(m.primary), onPrimary = c(m.onPrimary), primaryContainer = c(m.primaryContainer), onPrimaryContainer = c(m.onPrimaryContainer),
+        inversePrimary = c(m.inversePrimary),
+        secondary = c(m.secondary), onSecondary = c(m.onSecondary), secondaryContainer = c(m.secondaryContainer), onSecondaryContainer = c(m.onSecondaryContainer),
+        tertiary = c(m.tertiary), onTertiary = c(m.onTertiary), tertiaryContainer = c(m.tertiaryContainer), onTertiaryContainer = c(m.onTertiaryContainer),
+        background = c(m.background), onBackground = c(m.onBackground), surface = c(m.surface), onSurface = c(m.onSurface),
+        surfaceVariant = c(m.surfaceVariant), onSurfaceVariant = c(m.onSurfaceVariant), surfaceTint = c(m.surfaceTint),
+        inverseSurface = c(m.inverseSurface), inverseOnSurface = c(m.inverseOnSurface),
+        error = c(m.error), onError = c(m.onError), errorContainer = c(m.errorContainer), onErrorContainer = c(m.onErrorContainer),
+        outline = c(m.outline), outlineVariant = c(m.outlineVariant), scrim = Color.Black,
+        surfaceBright = c(m.surfaceBright), surfaceDim = c(m.surfaceDim),
+        surfaceContainerLowest = c(m.surfaceContainerLowest), surfaceContainerLow = c(m.surfaceContainerLow), surfaceContainer = c(m.surfaceContainer),
+        surfaceContainerHigh = c(m.surfaceContainerHigh), surfaceContainerHighest = c(m.surfaceContainerHighest),
+    )
 }
 
-/** Priority 1–4 as in Todoist; 4 means "none". Rows never rely on colour alone. */
-fun priorityColor(p: Int): Color = when (p) {
-    1 -> Tok.palette("red")
-    2 -> Tok.palette("orange")
-    3 -> Tok.palette("night")
-    else -> Tok.text3
-}
-
-private fun inter(weight: Int) = Font(R.font.inter, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
-
-/** Inter everywhere, as Structured uses one sans; times use tabular figures. */
-val Inter = FontFamily(inter(400), inter(500), inter(600), inter(700), inter(800))
-
-private fun style(size: Int, weight: Int, line: Int, tracking: Double = 0.0) = TextStyle(
-    fontFamily = Inter, fontWeight = FontWeight(weight), fontSize = size.sp, lineHeight = line.sp,
-    letterSpacing = tracking.sp, fontFeatureSettings = "tnum",
-)
-
-private val TendType = Typography(
-    displayLarge = style(48, 700, 52, -1.2),
-    displayMedium = style(40, 700, 44, -1.0),
-    displaySmall = style(34, 700, 38, -0.6),
-    headlineLarge = style(30, 700, 36, -0.5), // header date
-    headlineMedium = style(26, 700, 32, -0.4),
-    headlineSmall = style(22, 700, 28, -0.3),
-    titleLarge = style(22, 700, 28, -0.3), // section titles
-    titleMedium = style(17, 600, 22, -0.2), // task title
-    titleSmall = style(15, 600, 20, -0.1),
-    bodyLarge = style(16, 400, 22), // settings rows
-    bodyMedium = style(14, 400, 20), // gap hint
-    bodySmall = style(13, 400, 18), // time range
-    labelLarge = style(15, 600, 20),
-    labelMedium = style(13, 500, 16),
-    labelSmall = style(11, 500, 14), // hour labels, tab labels
-)
-
-private val TendColors = darkColorScheme(
-    primary = Tok.accent,
-    onPrimary = Tok.onAccent,
-    primaryContainer = Tok.control,
-    onPrimaryContainer = Tok.text,
-    secondary = Tok.accent,
-    onSecondary = Tok.onAccent,
-    secondaryContainer = Tok.control,
-    onSecondaryContainer = Tok.text,
-    tertiary = Tok.palette("leaf"),
-    onTertiary = Tok.onAccent,
-    background = Tok.sheet,
-    onBackground = Tok.text,
-    surface = Tok.sheet,
-    onSurface = Tok.text,
-    surfaceVariant = Tok.control,
-    onSurfaceVariant = Tok.text2,
-    surfaceContainerLowest = Tok.bgTop,
-    surfaceContainerLow = Tok.sheet,
-    surfaceContainer = Tok.card,
-    surfaceContainerHigh = Tok.card,
-    surfaceContainerHighest = Tok.control,
-    inverseSurface = Tok.text,
-    inverseOnSurface = Tok.sheet,
-    inversePrimary = Tok.accent,
-    outline = Tok.text3,
-    outlineVariant = Tok.divider,
-    error = Tok.danger,
-    onError = Tok.onAccent,
-    scrim = Color(0xCC000000),
-)
-
-/** Corners follow hierarchy: sheets 28, cards 22, rows tighter, chips are pills. */
+/** Material 3 Expressive's corner scale; cards use large, sheets extra large. */
 private val TendShapes = Shapes(
-    extraSmall = RoundedCornerShape(10.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(22.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(32.dp),
 )
 
+/**
+ * Material You: the wallpaper's colours by default, or a scheme from the chosen app colour.
+ * Always dark (the owner's choice); motion uses Material 3 Expressive springs.
+ */
 @Composable
-fun TendTheme(content: @Composable () -> Unit) {
-    // The accent is read here so material components follow the app colour live.
-    val colors = TendColors.copy(primary = Tok.accent, secondary = Tok.accent, inversePrimary = Tok.accent)
-    MaterialTheme(colorScheme = colors, typography = TendType, shapes = TendShapes, content = content)
+fun TendTheme(wallpaper: Boolean, accentKey: String, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val seed = Color(Palette.argb[Palette.key(accentKey) ?: Palette.DEFAULT]!!)
+    val scheme = remember(wallpaper, seed) { if (wallpaper) dynamicDarkColorScheme(context) else schemeFrom(seed) }
+    // Set during composition so everything below reads the new colours in this very frame.
+    Tok.follow(scheme)
+    SideEffect { Tok.follow(scheme) }
+    MaterialExpressiveTheme(colorScheme = scheme, motionScheme = MotionScheme.expressive(), shapes = TendShapes, typography = TendTypography, content = content)
 }

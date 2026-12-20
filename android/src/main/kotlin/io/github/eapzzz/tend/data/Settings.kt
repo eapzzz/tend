@@ -36,6 +36,8 @@ data class Prefs(
     val alerts: Boolean = true,
     /** The running task as an ongoing notification with a countdown. */
     val liveUpdates: Boolean = true,
+    /** Material You: take the app's colours from the wallpaper instead of the app colour. */
+    val wallpaperColors: Boolean = true,
 )
 
 data class SyncStatus(val lastSuccess: Long? = null, val error: String? = null, val running: Boolean = false)
