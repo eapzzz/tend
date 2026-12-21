@@ -5,15 +5,16 @@ package io.github.eapzzz.tend.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -26,13 +27,13 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -54,11 +55,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.Text
 import androidx.compose.material3.toPath
@@ -67,6 +70,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -76,11 +80,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.PathEffect
@@ -92,16 +103,19 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -113,27 +127,42 @@ import androidx.compose.ui.zIndex
 import androidx.graphics.shapes.Morph
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.eapzzz.tend.data.Entry
+import io.github.eapzzz.tend.data.blocks
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.toKotlinLocalDate
 import kotlinx.datetime.toKotlinTimeZone
 import tend.core.Day
+import tend.core.DayFeed
+import tend.core.Freq
+import tend.core.Repeat
+import tend.core.Rhythm
 import tend.core.Rhythms
+import tend.core.School
 import tend.core.Scope
 import tend.core.Task
+import tend.core.TaskOrder
 import tend.core.coverage
 
 // Timeline geometry.
-private val PillLeft = 50.dp
-private val PillWidth = 52.dp
-private val TextLeft = 118.dp
+internal val PillLeft = 50.dp
+internal val PillWidth = 52.dp
+internal val TextLeft = 118.dp
 private val LineWidth = 3.dp
-private val LineX = PillLeft + PillWidth / 2
+internal val LineX = PillLeft + PillWidth / 2
 
 /** Pill height for a length: 30 min ≈ 77 dp, 90 min ≈ 169 dp, capped at 210; a moment is a circle. */
 fun pillHeight(min: Int?): Dp = if (min == null || min <= 0) PillWidth else (31f + 1.53f * min).coerceIn(PillWidth.value, 210f).dp
@@ -144,6 +173,8 @@ private class Slot(val e: Entry<Task>, val start: Int, val len: Int?, val phase:
     val end get() = start + (len ?: 0)
     val done get() = e.value.completedAt != null
     val moment get() = len == null || len <= 0
+    /** Computed from the e-diary; things to do between lessons are not a clash. */
+    val school get() = School.isBlock(e.id)
     /** Minutes this task shares with an earlier one, if any. */
     var clash: Int? = null
     var clashed = false
@@ -163,6 +194,30 @@ fun taskColor(look: TaskLookup, t: Task): Color = look.hue(t).let { if (it == Hu
 private val weekdayNames = listOf("Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd")
 private val monthsGen = listOf("stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia")
 
+/** Pages of the day pager count days from here. */
+private val firstDay: LocalDate = LocalDate.of(2020, 1, 1)
+private fun pageOf(d: LocalDate) = ChronoUnit.DAYS.between(firstDay, d).toInt()
+private fun dayOf(page: Int) = firstDay.plusDays(page.toLong())
+
+/** A stretch of the line on screen: root y from [top] to [bottom] stands for minutes [from] to [to]. */
+class Span(val top: Float, val bottom: Float, val from: Int, val to: Int)
+
+/** Lets a row tell the drag where on the line it stands. */
+private fun Modifier.onLine(state: TasksState, key: String, from: Int, to: Int): Modifier = composed {
+    DisposableEffect(key) { onDispose { state.line.remove(key) } }
+    onGloballyPositioned { val r = it.boundsInRoot(); state.line[key] = Span(r.top, r.bottom, from, to) }
+}
+
+/** The minute under height [y] on the line of [day], snapped; null above the line or without one on screen. */
+private fun TasksState.minuteAt(day: LocalDate, y: Float): Int? {
+    val spans = line.filterKeys { it.startsWith("$day|") }.values.filter { it.bottom > it.top }.sortedBy { it.top }
+    val first = spans.firstOrNull()?.takeIf { y >= it.top } ?: return null
+    val s = spans.lastOrNull { it.top <= y } ?: first
+    val at = s.from + (s.to - s.from) * ((y - s.top) / (s.bottom - s.top)).coerceIn(0f, 1f)
+    val step = if (s.to - s.from >= 60) 15 else 5
+    return ((at / step).roundToInt() * step).coerceIn(s.from, maxOf(s.to, s.from)).coerceIn(0, 24 * 60 - 5)
+}
+
 /** Minutes since midnight, ticking every 20 s so the running pill and the now dot move. */
 @Composable
 fun rememberNow(): Int {
@@ -177,17 +232,19 @@ fun rememberNow(): Int {
  * pulled down to reveal the week. The day opens with the wake-up and closes with the bedtime.
  */
 @Composable
-fun PlanScreen(state: TasksState, onOpen: (Entry<Task>) -> Unit, onAdd: (LocalDate, Int?) -> Unit, onFocus: (Entry<Task>) -> Unit) {
+fun PlanScreen(state: TasksState) {
     val ui = LocalUi.current
     val tasks by ui.repo.tasks.collectAsStateWithLifecycle()
     val done by ui.repo.doneTasks.collectAsStateWithLifecycle()
     val projects by ui.repo.projects.collectAsStateWithLifecycle()
     val stored by ui.repo.stored.collectAsStateWithLifecycle()
+    val feed by ui.app.settings.feed.collectAsStateWithLifecycle()
+    val shared by ui.repo.prefs.collectAsStateWithLifecycle()
     val today = Dates.today()
     val day = state.day
     val weekStart = day.minusDays((day.dayOfWeek.value - 1).toLong())
-    val shown = remember(tasks, done, stored, weekStart) {
-        ui.repo.expand(tasks, stored, weekStart.minusDays(7), weekStart.plusDays(13)) + done.filter { it.value.parentId == null }
+    val shown = remember(tasks, done, stored, weekStart, feed, shared.school) {
+        ui.repo.expand(tasks, stored, weekStart.minusDays(7), weekStart.plusDays(13)) + done.filter { it.value.parentId == null } + feed.blocks(shared.school)
     }
     val look = remember(shown, projects) { TaskLookup(shown, emptyList(), projects) }
     val byDay = remember(shown) { shown.filter { it.value.parentId == null }.groupBy { Dates.parse(it.value.plannedDate) } }
@@ -195,6 +252,10 @@ fun PlanScreen(state: TasksState, onOpen: (Entry<Task>) -> Unit, onAdd: (LocalDa
     val density = LocalDensity.current
     val pull = remember { Animatable(0f) }
     val openWeekAt = with(density) { 140.dp.toPx() }
+    // The day under the finger: swiping moves the pages, picking a date turns to its page.
+    val pager = rememberPagerState(initialPage = pageOf(day)) { 40_000 }
+    LaunchedEffect(day) { if (pager.targetPage != pageOf(day)) pager.animateScrollToPage(pageOf(day), animationSpec = Motion.spatial()) }
+    LaunchedEffect(pager) { snapshotFlow { pager.targetPage }.drop(1).collect { state.day = dayOf(it) } }
 
     fun setWeek(on: Boolean) {
         state.week = on
@@ -210,7 +271,7 @@ fun PlanScreen(state: TasksState, onOpen: (Entry<Task>) -> Unit, onAdd: (LocalDa
                 val reveal = if (state.week) 1f else (pull.value / full).coerceIn(0f, 1f)
                 if (reveal > 0f) WeekGrid(weekStart, today, byDay, look, Modifier.graphicsLayer { alpha = (reveal * 3f).coerceAtMost(1f) }) { e ->
                     state.day = Dates.parse(e.value.plannedDate) ?: day
-                    onOpen(e)
+                    ui.openTask(e)
                 }
                 val sheetY by animateFloatAsState(if (state.week) full else 0f, Motion.spatial(), label = "sheet")
                 Box(
@@ -248,14 +309,19 @@ fun PlanScreen(state: TasksState, onOpen: (Entry<Task>) -> Unit, onAdd: (LocalDa
                             }
                         }
                     }
-                    DayTimeline(
-                        day, today, byDay[day].orEmpty(), shown, look,
-                        Modifier.fillMaxSize().nestedScroll(pullConnection),
-                        onDay = { state.day = it }, onOpen = onOpen, onAdd = onAdd, onFocus = onFocus, lift = state,
-                    )
+                    HorizontalPager(pager, Modifier.fillMaxSize().nestedScroll(pullConnection), userScrollEnabled = state.dragging == null, key = { it }) { page ->
+                        val d = dayOf(page)
+                        DayTimeline(d, today, byDay[d].orEmpty(), shown, look, feed, state)
+                    }
+                    // A task lifted off the line can also simply lose its hour.
+                    androidx.compose.animation.AnimatedVisibility(
+                        state.dragging != null && !state.fromStack, Modifier.align(Alignment.TopCenter).zIndex(2f),
+                        enter = slideInVertically(Motion.spatial()) { -it } + fadeIn(), exit = slideOutVertically(tween(180)) { -it } + fadeOut(tween(140)),
+                    ) { HourlessTarget(state.overStack) }
                     // Grab handle; dragging it also opens the week.
                     Box(
-                        Modifier.align(Alignment.TopCenter).fillMaxWidth().height(24.dp)
+                        // The day scrolls away under a soft edge, not through the handle.
+                        Modifier.align(Alignment.TopCenter).fillMaxWidth().height(24.dp).background(Brush.verticalGradient(0.55f to Tok.sheet, 1f to Tok.sheet.copy(alpha = 0f)))
                             .pointerInput(Unit) {
                                 detectVerticalDragGestures(
                                     onDragEnd = { if (pull.value > openWeekAt) { state.week = true; scope.launch { pull.snapTo(0f) } } else scope.launch { pull.animateTo(0f, Motion.fastSpatial()) } },
@@ -270,8 +336,61 @@ fun PlanScreen(state: TasksState, onOpen: (Entry<Task>) -> Unit, onAdd: (LocalDa
                     enter = fadeIn(tween(200, 150)) + slideInVertically(Motion.spatial()) { it / 2 },
                     exit = fadeOut(tween(120)) + slideOutVertically(tween(200)) { it / 2 },
                 ) {
-                    WeekCard(byDay[today].orEmpty(), look, onOpen = onOpen) { setWeek(false) }
+                    WeekCard(byDay[today].orEmpty(), look, onOpen = ui.openTask) { setWeek(false) }
                 }
+            }
+        }
+        if (state.fromStack) state.dragging?.let { e -> LiftedTask(e, look, state) }
+    }
+}
+
+/** Where a task from the line loses its hour; opens up when the finger is over it. */
+@Composable
+private fun HourlessTarget(hot: Boolean) {
+    val grow by animateFloatAsState(if (hot) 1.06f else 1f, Motion.fastSpatial(), label = "grow")
+    val bg by animateColorAsState(if (hot) Tok.accent else Tok.accentContainer, Motion.effect(), label = "bg")
+    val ink = if (hot) Tok.onAccent else Tok.onAccentContainer
+    DisposableEffect(Unit) { onDispose { Origins.rects.remove("stack") } }
+    Row(
+        Modifier.padding(top = 26.dp, start = 16.dp, end = 16.dp).graphicsLayer { scaleX = grow; scaleY = grow }.fillMaxWidth().height(60.dp)
+            .onGloballyPositioned { Origins.rects["stack"] = it.boundsInRoot() }.clip(RoundedCornerShape(24.dp)).background(bg),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Glyph("checklist", size = 22.dp, tint = ink)
+        Text(if (hot) "Puść, zostanie bez godziny" else "Tu upuść, żeby zdjąć godzinę", style = Ty.chip, color = ink, modifier = Modifier.padding(start = 10.dp))
+    }
+}
+
+/** The task between the stack and the line: it snaps to the line and says the hour it would get. */
+@Composable
+private fun LiftedTask(e: Entry<Task>, look: TaskLookup, state: TasksState) {
+    val haptics = rememberHaptics()
+    val density = LocalDensity.current
+    val at = state.minuteAt(state.day, state.finger.y).takeIf { !state.overTrash }
+    LaunchedEffect(at) { if (at != null) { if (at % 60 == 0) haptics.strongTick() else haptics.tick() } }
+    val magnet by animateFloatAsState(if (at != null) 1f else 0f, Motion.fastSpatial(), label = "magnet")
+    val pop = remember { Animatable(0.7f) }
+    LaunchedEffect(Unit) { pop.animateTo(1f, Motion.fastSpatial()) }
+    val c = taskColor(look, e.value)
+    var screen by remember { mutableIntStateOf(0) }
+    var wide by remember { mutableIntStateOf(0) }
+    Box(Modifier.fillMaxSize().onSizeChanged { screen = it.width }) {
+        Row(
+            Modifier.onSizeChanged { wide = it.width }.offset {
+                with(density) {
+                    val free = (state.finger.x - 90.dp.toPx()).coerceAtMost(screen - wide - 12.dp.toPx())
+                    IntOffset(androidx.compose.ui.util.lerp(free, 0f, magnet).roundToInt(), (state.finger.y - 26.dp.toPx()).roundToInt())
+                }
+            }.graphicsLayer { scaleX = pop.value; scaleY = pop.value; alpha = if (state.overTrash) 0.5f else 1f },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.width(PillLeft), contentAlignment = Alignment.Center) {
+                if (at != null) Text(Dates.hhmm(at), style = Ty.hour.copy(fontWeight = FontWeight(900)), color = Tok.accent, modifier = Modifier.clip(CircleShape).background(Tok.sheet).padding(vertical = 2.dp))
+            }
+            Box(Modifier.size(PillWidth).shadow(10.dp, CircleShape).clip(CircleShape).background(c), contentAlignment = Alignment.Center) { TaskGlyph(e.value, look.glyph(e.value), 26.dp, c.onTone) }
+            Column(Modifier.padding(start = 10.dp).shadow(8.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(Tok.control).padding(horizontal = 14.dp, vertical = 8.dp).widthIn(max = 220.dp)) {
+                Text(e.value.title, style = Ty.chip, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(at?.let { "${Dates.hhmm(it)}–${Dates.hhmm(it + (e.value.durationMin?.takeIf { m -> m > 0 } ?: 30))}" } ?: "Przeciągnij na oś", style = Ty.footnote, color = Tok.text2)
             }
         }
     }
@@ -398,27 +517,27 @@ private fun DayDots(list: List<Entry<Task>>, look: TaskLookup) {
 // ------------------------------------------------------------------ timeline
 
 @Composable
-private fun DayTimeline(
-    day: LocalDate, today: LocalDate, list: List<Entry<Task>>, all: List<Entry<Task>>, look: TaskLookup, modifier: Modifier,
-    onDay: (LocalDate) -> Unit, onOpen: (Entry<Task>) -> Unit, onAdd: (LocalDate, Int?) -> Unit, onFocus: (Entry<Task>) -> Unit,
-    lift: TasksState,
-) {
+private fun DayTimeline(d: LocalDate, today: LocalDate, dayList: List<Entry<Task>>, all: List<Entry<Task>>, look: TaskLookup, feed: DayFeed?, lift: TasksState) {
     val ui = LocalUi.current
     val now = rememberNow()
     val prefs by ui.repo.prefs.collectAsStateWithLifecycle()
-    val alarm by ui.app.alarm.at.collectAsStateWithLifecycle()
+    val device by ui.app.settings.ui.collectAsStateWithLifecycle()
+    val wakes by ui.app.alarm.wakes.collectAsStateWithLifecycle()
     var trashing by remember { mutableStateOf<Entry<Task>?>(null) }
     var replanning by remember { mutableStateOf(false) }
     var bounding by remember { mutableStateOf<String?>(null) }
     var notNow by rememberSaveable { mutableStateOf<String?>(null) }
 
+    fun onAdd(startMin: Int?) = ui.add(draft(d, startMin))
     fun moveTo(e: Entry<Task>, startMin: Int) {
         val at = Dates.hhmm(startMin.coerceIn(0, 24 * 60 - 5))
-        ui.launch {
-            if (e.value.seriesId != null) ui.repo.saveEdit(e.id, e.value, e.value.copy(plannedTime = at), Scope.THIS)
-            else ui.repo.saveTask(e.id, e.value.copy(plannedTime = at))
-        }
-        ui.toast("Przeniesione na $at")
+        // A task from the stack may have no length yet; half an hour is easy to stretch later.
+        ui.edit(e, e.value.copy(plannedDate = d.toString(), plannedTime = at, durationMin = e.value.durationMin ?: if (e.value.plannedTime == null) 30 else null))
+        ui.undoable("${e.value.title}: $at") { ui.repo.saveEdit(e.id, e.value, e.value) }
+    }
+    fun dropHour(e: Entry<Task>) {
+        ui.edit(e, e.value.copy(plannedTime = null))
+        ui.undoable("Bez godziny: ${e.value.title}") { ui.repo.saveEdit(e.id, e.value, e.value) }
     }
     fun trash(e: Entry<Task>) {
         if (e.value.seriesId != null) { trashing = e; return }
@@ -432,138 +551,175 @@ private fun DayTimeline(
             trashing = null
         }
     }
-    var drag by remember { mutableFloatStateOf(0f) }
-    AnimatedContent(
-        day,
-        transitionSpec = {
-            val forward = targetState > initialState
-            (slideInHorizontally(Motion.spatial()) { if (forward) it / 4 else -it / 4 } + fadeIn(tween(200, 40))) togetherWith
-                (slideOutHorizontally(Motion.spatial()) { if (forward) -it / 4 else it / 4 } + fadeOut(tween(120)))
-        },
-        label = "day",
-        modifier = modifier.pointerInput(day) {
-            detectHorizontalDragGestures(onDragEnd = {
-                if (abs(drag) > 80f) onDay(day.plusDays(if (drag < 0) 1 else -1))
-                drag = 0f
-            }) { _, dx -> drag += dx }
-        },
-    ) { d ->
-        val dayList = if (d == day) list else all.filter { Dates.parse(it.value.plannedDate) == d && it.value.parentId == null }
-        val slots = remember(dayList, now, d) {
-            val s = dayList.filter { it.value.plannedTime != null }.sortedBy { it.value.plannedTime }.map { e ->
-                val start = Dates.minutesOf(e.value.plannedTime!!)
-                val len = e.value.durationMin?.takeIf { it > 0 }
-                val phase = when {
-                    d < today -> Phase.PAST
-                    d > today -> Phase.FUTURE
-                    start + (len ?: 0) <= now && !(len == null && start == now) -> if (start <= now) Phase.PAST else Phase.FUTURE
-                    start <= now -> Phase.RUNNING
-                    else -> Phase.FUTURE
-                }
-                Slot(e, start, len, phase, taskColor(look, e.value))
+    val slots = remember(dayList, now, d) {
+        val s = dayList.filter { it.value.plannedTime != null }.sortedBy { it.value.plannedTime }.map { e ->
+            val start = Dates.minutesOf(e.value.plannedTime!!)
+            val len = e.value.durationMin?.takeIf { it > 0 }
+            val phase = when {
+                d < today -> Phase.PAST
+                d > today -> Phase.FUTURE
+                start + (len ?: 0) <= now && !(len == null && start == now) -> if (start <= now) Phase.PAST else Phase.FUTURE
+                start <= now -> Phase.RUNNING
+                else -> Phase.FUTURE
             }
-            // Tasks that share time: the later one names the earlier, both get marked.
-            s.forEachIndexed { i, a ->
-                if (a.moment) return@forEachIndexed
-                s.subList(0, i).lastOrNull { b -> !b.moment && b.end > a.start }?.let { b -> a.clash = minOf(b.end, a.end) - a.start; b.clashed = true }
-            }
-            s
+            Slot(e, start, len, phase, taskColor(look, e.value))
         }
-        val anytime = dayList.filter { it.value.plannedTime == null }
-        val bounds = if (prefs.day.on) Day.bounds(prefs.day, d.toKotlinLocalDate(), alarm) else null
-        val nodes = buildList<Node> {
-            bounds?.let { add(Node.Wake(it.wakeMin, it.wakeFrom)) }
-            slots.forEach { add(Node.Task(it)) }
-            bounds?.let { add(Node.Bed(it.bedMin, it.bedMoved, Day.wake(prefs.day, d.plusDays(1).toKotlinLocalDate(), alarm).first)) }
-        }.sortedWith(compareBy<Node> { it.start }.thenBy { if (it is Node.Wake) 0 else if (it is Node.Bed) 2 else 1 })
-        // Repeating tasks never carry over: a missed one is simply missed.
-        val missed = if (d == today) slots.filter { !it.done && it.phase == Phase.PAST }.map { it.e } else emptyList()
-        val overdue = if (d == today) all.filter { e -> e.value.completedAt == null && e.value.parentId == null && e.value.seriesId == null && Dates.parse(e.value.plannedDate)?.isBefore(today) == true } else emptyList()
-        val waiting = missed + overdue
-        val state = rememberLazyListState()
-        LaunchedEffect(waiting.isNotEmpty()) { if (state.firstVisibleItemIndex <= 1) state.scrollToItem(0) }
-        LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(top = 30.dp, bottom = 160.dp)) {
-            if (waiting.isNotEmpty() && notNow != "$d/${waiting.size}") item(key = "replan") {
-                ReplanCard(waiting, look, Modifier.animateItem(), onOpen = { replanning = true }, onLater = { notNow = "$d/${waiting.size}" })
-            }
-            item(key = "allday") { AllDayRow(anytime, look, d == today, Modifier.animateItem(), onOpen) }
-            if (slots.isEmpty() && bounds == null) item(key = "empty") {
-                Hint(
-                    if (d < today) "bedtime" else "auto_awesome",
-                    AnnotatedString(if (d < today) "Ten dzień jest już za tobą." else if (anytime.isEmpty()) "Pusty dzień. Co chcesz w nim zrobić?" else "Nic o konkretnej godzinie."),
-                    Modifier.animateItem(),
-                ) { if (d >= today) AddChip("Dodaj zadanie", "add") { onAdd(d, null) } }
-            }
-            nodes.forEachIndexed { i, n ->
-                val prev = nodes.getOrNull(i - 1)
-                val next = nodes.getOrNull(i + 1)
-                val above = prev?.let { lineFor(it, n, d, today, now) }
-                val below = next?.let { lineFor(n, it, d, today, now) }
-                when (n) {
-                    is Node.Wake -> item(key = "wake") {
-                        BoundRow(
-                            wake = true, min = n.start, label = "Pobudka",
-                            meta = when (n.from) { Day.Source.ALARM -> "z budzika w telefonie"; Day.Source.MOVED -> "przesunięta na ten dzień"; Day.Source.PLAN -> "z planu tygodnia" },
-                            past = d < today || d == today && n.start <= now, lineBelow = below, modifier = Modifier.animateItem(),
-                        ) { bounding = "wake/$d" }
-                    }
-                    is Node.Bed -> item(key = "bed") {
-                        val sleep = n.nextWake + 24 * 60 - n.start
-                        BoundRow(
-                            wake = false, min = n.start, label = "Dobranoc",
-                            meta = if (n.moved) "przesunięta · ${Pl2.left(sleep)} snu" else "${Pl2.left(sleep)} snu do pobudki o ${Day.label(n.nextWake)}",
-                            past = d < today || d == today && n.start <= now, lineAbove = above, modifier = Modifier.animateItem(),
-                        ) { bounding = "bed/$d" }
-                    }
-                    is Node.Task -> item(key = n.s.e.id) {
-                        val s = n.s
-                        SlotRow(
-                            s, look, now.takeIf { d == today }, lineAbove = above, lineBelow = below,
-                            showStart = prev !is Node.Task || prev.end != s.start,
-                            // Wake-up and bedtime print their own time; a task ending there leaves it to them.
-                            showEnd = next is Node.Task || next == null || next.start != s.end,
-                            modifier = Modifier.animateItem(),
-                            onOpen = { onOpen(s.e) }, onFocus = { onFocus(s.e) },
-                            drag = lift, onMove = { moveTo(s.e, it) }, onTrash = { trash(s.e) },
-                        )
-                    }
-                }
-                if (next != null) {
-                    val gapLine = lineFor(n, next, d, today, now)
-                    val nowIn = d == today && now >= n.end && now < next.start
-                    item(key = "gap-$i-${n.start}") {
-                        Gap(
-                            if (nowIn) next.start - now else next.start - n.end, gapLine, if (nowIn) (now - n.end).toFloat() / (next.start - n.end) else null,
-                            future = d > today || d == today && next.start > now, freeFrom = n.end,
-                            hintable = n !is Node.Bed && next !is Node.Wake, Modifier.animateItem(),
-                        ) { onAdd(d, n.end) }
-                    }
-                }
-            }
-            if (d >= today && nodes.lastOrNull() !is Node.Bed) item(key = "end") {
-                val last = slots.lastOrNull()
-                Hint("add_circle", AnnotatedString(if (d == today) "Coś jeszcze dziś?" else "Coś jeszcze tego dnia?"), Modifier.animateItem().padding(top = 8.dp)) {
-                    AddChip("Dodaj zadanie", "add") { onAdd(d, last?.end) }
-                }
+        // Tasks that share time: the later one names the earlier, both get marked.
+        s.forEachIndexed { i, a ->
+            if (a.moment || a.school) return@forEachIndexed
+            s.subList(0, i).lastOrNull { b -> !b.moment && !b.school && b.end > a.start }?.let { b -> a.clash = minOf(b.end, a.end) - a.start; b.clashed = true }
+        }
+        s
+    }
+    val due = all.filter { e ->
+        e.value.completedAt == null && e.value.parentId == null && e.value.seriesId == null && e.value.plannedDate != d.toString() &&
+            Dates.parse(e.value.deadline)?.let { it == d || d == today && it < d } == true && Dates.parse(e.value.plannedDate)?.let { it < today } != true
+    }
+    val anytime = dayList.filter { it.value.plannedTime == null } + due
+    val bounds = if (prefs.day.on) Day.bounds(prefs.day, d.toKotlinLocalDate(), wakes) else null
+    val nodes = buildList<Node> {
+        bounds?.let { add(Node.Wake(it.wakeMin, it.wakeFrom)) }
+        slots.forEach { add(Node.Task(it)) }
+        bounds?.let { add(Node.Bed(it.bedMin, it.bedMoved, Day.wake(prefs.day, d.plusDays(1).toKotlinLocalDate(), wakes).first)) }
+    }.sortedWith(compareBy<Node> { it.start }.thenBy { if (it is Node.Wake) 0 else if (it is Node.Bed) 2 else 1 })
+    // Repeating tasks never carry over: a missed one is simply missed.
+    val missed = if (d == today) slots.filter { !it.done && !it.school && it.phase == Phase.PAST }.map { it.e } else emptyList()
+    val overdue = if (d == today) all.filter { e -> e.value.completedAt == null && e.value.parentId == null && e.value.seriesId == null && Dates.parse(e.value.plannedDate)?.isBefore(today) == true } else emptyList()
+    val waiting = missed + overdue
+    val state = rememberLazyListState()
+    LaunchedEffect(waiting.isNotEmpty()) { if (state.firstVisibleItemIndex <= 1) state.scrollToItem(0) }
+    // Near the edges a dragged task pulls the day along.
+    var bounds0 by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    val dragged = lift.dragging != null && lift.day == d
+    val edge = with(LocalDensity.current) { 110.dp.toPx() }
+    LaunchedEffect(dragged) {
+        while (dragged) {
+            withFrameNanos { }
+            val y = lift.finger.y
+            if (lift.overTrash || lift.overStack || y == 0f) continue
+            val speed = when { y > bounds0.bottom - edge * 1.4f -> (y - bounds0.bottom + edge * 1.4f) / edge; y < bounds0.top + edge * 0.6f -> (y - bounds0.top - edge * 0.6f) / edge; else -> 0f }
+            if (speed != 0f) lift.scrolled += state.scrollBy(speed.coerceIn(-1f, 1f) * 16f)
+        }
+    }
+    val spare = if (d == today) all.any { it.value.completedAt == null && it.value.plannedTime == null && it.value.parentId == null && it.value.seriesId == null && it.value.repeat == null } else false
+    val series = if (slots.any { it.school } && !device.keepManualSchool) all.firstOrNull { it.value.seriesId != null && School.isManual(it.value.copy(repeat = it.value.repeat ?: Repeat(Freq.DAILY))) && (Dates.parse(it.value.plannedDate) ?: today) >= today } else null
+    val showReplan = waiting.isNotEmpty() && notNow != "$d/${waiting.size}"
+    // Lifting a task out of the stack brings the line to the finger; a change of mind puts the day back.
+    val lifted = dragged && lift.fromStack
+    var landed by remember { mutableStateOf(false) }
+    LaunchedEffect(lifted) {
+        if (!lifted || nodes.isEmpty()) return@LaunchedEffect
+        landed = false
+        val before = state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset
+        val above = listOf(showReplan, series != null, true, d == today, slots.isEmpty() && bounds == null).count { it }
+        val here = if (d == today) nodes.indexOfLast { it.start <= now }.coerceAtLeast(0) else 0
+        try {
+            state.animateScrollToItem(above + here * 2, -(edge * 0.8f).toInt())
+            awaitCancellation()
+        } finally {
+            if (!landed) withContext(NonCancellable) { state.animateScrollToItem(before.first, before.second) }
+        }
+    }
+    LazyColumn(Modifier.fillMaxSize().onGloballyPositioned { bounds0 = it.boundsInRoot() }, state = state, contentPadding = PaddingValues(top = 30.dp, bottom = 160.dp)) {
+        if (showReplan) item(key = "replan") {
+            ReplanCard(waiting, look, Modifier.animateItem(), onOpen = { replanning = true }, onLater = { notNow = "$d/${waiting.size}" })
+        }
+        series?.let { s ->
+            item(key = "manual") {
+                ManualSchoolCard(Modifier.animateItem(), onEnd = { ui.launch { ui.repo.deleteScoped(s, Scope.FUTURE) }; ui.toast("Od teraz szkoła jest tylko z Librusa") }, onKeep = { ui.app.settings.update { it.copy(keepManualSchool = true) } })
             }
         }
-        if (replanning) ReplanSheet(today, now, missed, overdue, slots.filter { !it.done && it.e !in missed }.map { it.start to (it.len ?: 0) }, look) { replanning = false }
-        bounding?.let { key ->
-            val (kind, date) = key.split("/")
-            DayBoundSheet(kind == "wake", LocalDate.parse(date), alarm) { bounding = null }
+        item(key = "stack") { DayStack(d, anytime, look, today, lift, Modifier.animateItem(), onDrop = { e, m -> landed = true; moveTo(e, m) }, onTrash = { trash(it) }) }
+        if (d == today) item(key = "radar") { Radar(Modifier.animateItem()) }
+        if (slots.isEmpty() && bounds == null) item(key = "empty") {
+            Hint(
+                if (d < today) "bedtime" else "auto_awesome",
+                AnnotatedString(if (d < today) "Ten dzień jest już za tobą." else if (anytime.isEmpty()) "Pusty dzień. Co chcesz w nim zrobić?" else "Nic o konkretnej godzinie."),
+                Modifier.animateItem(),
+            ) { if (d >= today) AddChip("Dodaj zadanie", "add") { onAdd(null) } }
         }
+        var reach = 0
+        nodes.forEachIndexed { i, n ->
+            // Something short inside a longer block must not hide how far that block reaches.
+            reach = maxOf(reach, n.end)
+            val free = reach
+            val prev = nodes.getOrNull(i - 1)
+            val next = nodes.getOrNull(i + 1)
+            val above = prev?.let { lineFor(it, n, d, today, now) }
+            val below = next?.let { lineFor(n, it, d, today, now) }
+            when (n) {
+                is Node.Wake -> item(key = "wake") {
+                    BoundRow(
+                        wake = true, min = n.start, label = "Pobudka",
+                        meta = when (n.from) { Day.Source.ALARM -> "z budzika"; Day.Source.MOVED -> "przesunięta na ten dzień"; Day.Source.PLAN -> "z planu tygodnia" },
+                        past = d < today || d == today && n.start <= now, lineBelow = below, modifier = Modifier.animateItem().onLine(lift, "$d|wake", n.start, n.start),
+                    ) { bounding = "wake/$d" }
+                }
+                is Node.Bed -> item(key = "bed") {
+                    val sleep = n.nextWake + 24 * 60 - n.start
+                    BoundRow(
+                        wake = false, min = n.start, label = "Dobranoc",
+                        meta = if (n.moved) "przesunięta · ${Pl2.left(sleep)} snu" else "${Pl2.left(sleep)} snu do pobudki o ${Day.label(n.nextWake)}",
+                        past = d < today || d == today && n.start <= now, lineAbove = above, modifier = Modifier.animateItem().onLine(lift, "$d|bed", n.start, n.start),
+                    ) { bounding = "bed/$d" }
+                }
+                is Node.Task -> item(key = n.s.e.id) {
+                    val s = n.s
+                    val place = Modifier.animateItem().onLine(lift, "$d|${s.e.id}", s.start, s.end)
+                    val school = if (s.school) feed?.day(d.toKotlinLocalDate()) else null
+                    if (school != null) SchoolRow(
+                        school, feed?.exams.orEmpty().filter { it.date == d.toString() }, now.takeIf { d == today }, d < today, above, below,
+                        showStart = prev !is Node.Task || prev.end != s.start, showEnd = next is Node.Task || next == null || next.start != s.end, place,
+                    ) { ui.openTask(s.e) }
+                    else SlotRow(
+                        s, look, now.takeIf { d == today }, lineAbove = above, lineBelow = below,
+                        showStart = prev !is Node.Task || prev.end != s.start,
+                        // Wake-up and bedtime print their own time; a task ending there leaves it to them.
+                        showEnd = next is Node.Task || next == null || next.start != s.end,
+                        modifier = place, onOpen = { ui.openTask(s.e) }, onFocus = { ui.focus(s.e) },
+                        drag = lift, onMove = { moveTo(s.e, it) }, onTrash = { trash(s.e) }, onHourless = { dropHour(s.e) },
+                    )
+                }
+            }
+            if (next != null) {
+                val gapLine = lineFor(n, next, d, today, now)
+                val nowIn = d == today && now >= free && now < next.start
+                val whole = (next.start - free).coerceAtLeast(0)
+                item(key = "gap/" + when (n) { is Node.Wake -> "wake"; is Node.Bed -> "bed"; is Node.Task -> n.s.e.id }) {
+                    Gap(
+                        if (nowIn) next.start - now else whole, gapLine, if (nowIn) (now - free).toFloat() / whole else null,
+                        future = d > today || d == today && next.start > now, freeFrom = free,
+                        hintable = n !is Node.Bed && next !is Node.Wake, Modifier.animateItem().onLine(lift, "$d|gap/$free", if (nowIn) now else free, next.start),
+                        // With a task in the air the free time opens up, so the finger can hit a quarter.
+                        open = if (lift.fromStack && lift.dragging != null && whole >= 15) (whole * 1.15f).coerceIn(44f, 420f).dp else null,
+                        onNow = if (nowIn && spare && next.start - now >= 15) ui.whatNow else null,
+                    ) { onAdd(if (nowIn) (now + 4) / 5 * 5 else free) }
+                }
+            }
+        }
+        if (d >= today && nodes.lastOrNull() !is Node.Bed) item(key = "end") {
+            val last = slots.lastOrNull()
+            Hint("add_circle", AnnotatedString(if (d == today) "Coś jeszcze dziś?" else "Coś jeszcze tego dnia?"), Modifier.animateItem().padding(top = 8.dp)) {
+                AddChip("Dodaj zadanie", "add") { onAdd(last?.end?.takeIf { it < 24 * 60 }) }
+            }
+        }
+    }
+    if (replanning) ReplanSheet(today, now, missed, overdue, slots.filter { !it.done && it.e !in missed }.map { it.start to (it.len ?: 0) }, look) { replanning = false }
+    bounding?.let { key ->
+        val (kind, date) = key.split("/")
+        DayBoundSheet(kind == "wake", LocalDate.parse(date), wakes) { bounding = null }
     }
 }
 
 /** How the line between two neighbours looks. */
-private data class Line(val color: Color, val dashed: Boolean, val was: Line? = null, val sweep: Float = 1f)
+internal data class Line(val color: Color, val dashed: Boolean, val was: Line? = null, val sweep: Float = 1f)
 
 /**
  * A line that changes (a task done, time passing) is not swapped: the new colour runs down it
  * from the top over the old one.
  */
 @Composable
-private fun swept(line: Line?): Line? {
+internal fun swept(line: Line?): Line? {
     var shown by remember { mutableStateOf(line) }
     var was by remember { mutableStateOf<Line?>(null) }
     val sweep = remember { Animatable(1f) }
@@ -587,7 +743,7 @@ private fun lineFor(a: Node, b: Node, d: LocalDate, today: LocalDate, now: Int):
     return Line(if (behind || a is Node.Task && a.s.phase != Phase.FUTURE) color else Tok.pillIdle, dashed = !behind)
 }
 
-private fun DrawScope.spine(line: Line?, from: Float, to: Float, phase: Float = 0f) {
+internal fun DrawScope.spine(line: Line?, from: Float, to: Float, phase: Float = 0f) {
     line ?: return
     val old = line.was
     if (old != null && line.sweep < 1f) {
@@ -637,14 +793,14 @@ private fun BoundRow(wake: Boolean, min: Int, label: String, meta: String, past:
 @Composable
 private fun SlotRow(
     s: Slot, look: TaskLookup, now: Int?, lineAbove: Line?, lineBelow: Line?, showStart: Boolean, modifier: Modifier, showEnd: Boolean = true,
-    onOpen: () -> Unit, onFocus: () -> Unit, drag: TasksState, onMove: (Int) -> Unit, onTrash: () -> Unit,
+    onOpen: () -> Unit, onFocus: () -> Unit, drag: TasksState, onMove: (Int) -> Unit, onTrash: () -> Unit, onHourless: () -> Unit,
 ) {
     val ui = LocalUi.current
     val haptics = rememberHaptics()
     @Suppress("NAME_SHADOWING") val lineAbove = swept(lineAbove)
     @Suppress("NAME_SHADOWING") val lineBelow = swept(lineBelow)
     val t = s.e.value
-    val h = if (s.moment) 44.dp else pillHeight(s.len)
+    val h by animateDpAsState(if (s.moment) 44.dp else pillHeight(s.len), Motion.spatial(), label = "h")
     val density = LocalDensity.current
     // Long-press lifts the task; vertical travel moves it in 5-minute steps, the + becomes a trash.
     var dragX by remember { mutableFloatStateOf(0f) }
@@ -653,44 +809,63 @@ private fun SlotRow(
     var grabbed by remember { mutableStateOf(Offset.Zero) }
     val lifted = drag.dragging?.id == s.e.id
     val stepPx = with(density) { 7.5.dp.toPx() }
-    val delta = if (lifted) (dragY / stepPx).roundToInt() * 5 else 0
+    val delta = if (lifted) ((dragY + drag.scrolled) / stepPx).roundToInt() * 5 else 0
     LaunchedEffect(delta) { if (lifted && delta != 0) haptics.tick() }
     DisposableEffect(s.e.id) { onDispose { Origins.rects.remove(s.e.id) } }
-    LaunchedEffect(drag.overTrash) { if (lifted && drag.overTrash) haptics.press() }
+    LaunchedEffect(drag.overTrash, drag.overStack) { if (lifted && (drag.overTrash || drag.overStack)) haptics.press() }
+    val pin = LocalPinnableContainer.current
+    val scope = rememberCoroutineScope()
     val lift by animateFloatAsState(if (lifted) 1f else 0f, Motion.fastSpatial(), label = "lift")
     val start = s.start + delta
     val end = s.end + delta
     // The gesture outlives recompositions; read the latest callbacks, not the first ones.
     val move by rememberUpdatedState(onMove)
     val drop by rememberUpdatedState(onTrash)
+    val hourless by rememberUpdatedState(onHourless)
     val from by rememberUpdatedState(s.start)
     val clash = s.clash != null || s.clashed
     Box(
         modifier.fillMaxWidth().heightIn(min = h + 8.dp)
-            .zIndex(if (lifted) 1f else 0f)
+            .zIndex(if (lifted || dragY != 0f) 1f else 0f)
             .onGloballyPositioned { if (!lifted) rowTop = it.positionInRoot() }
             .graphicsLayer {
-                translationY = if (lifted) dragY else 0f
-                translationX = if (lifted) dragX * 0.25f else 0f
+                translationY = dragY + if (lifted) drag.scrolled else 0f
+                translationX = dragX * 0.25f
                 scaleX = 1f + 0.04f * lift; scaleY = 1f + 0.04f * lift
                 shadowElevation = 12.dp.toPx() * lift
-                alpha = if (lifted && drag.overTrash) 0.5f else 1f
+                alpha = if (lifted && (drag.overTrash || drag.overStack)) 0.5f else 1f
             }
             .pointerInput(s.e.id) {
+                var held: androidx.compose.ui.layout.PinnableContainer.PinnedHandle? = null
+                /** Lands where it was dropped: the offset melts away while the list moves the row to its new place. */
+                fun release(changed: Boolean) {
+                    val at = from
+                    dragY += drag.scrolled
+                    drag.dragging = null; drag.overTrash = false; drag.overStack = false; drag.scrolled = 0f; drag.finger = Offset.Zero
+                    held?.release(); held = null
+                    scope.launch {
+                        if (changed) withTimeoutOrNull(300) { snapshotFlow { from }.first { it != at } }
+                        launch { animate(dragX, 0f, animationSpec = Motion.spatial()) { v, _ -> dragX = v } }
+                        animate(dragY, 0f, animationSpec = Motion.spatial()) { v, _ -> dragY = v }
+                    }
+                }
                 detectDragGesturesAfterLongPress(
-                    onDragStart = { p -> grabbed = p; dragX = 0f; dragY = 0f; drag.dragging = s.e; haptics.press() },
+                    onDragStart = { p -> grabbed = p; dragX = 0f; dragY = 0f; drag.scrolled = 0f; drag.fromStack = false; drag.dragging = s.e; held = pin?.pin(); haptics.press() },
                     onDrag = { change, amount ->
                         change.consume()
                         dragX += amount.x; dragY += amount.y
                         val finger = rowTop + grabbed + Offset(dragX, dragY)
+                        drag.finger = finger
                         drag.overTrash = Origins.rects["+"]?.inflate(28f)?.contains(finger) == true
+                        drag.overStack = Origins.rects["stack"]?.contains(finger) == true
                     },
                     onDragEnd = {
-                        val steps = (dragY / stepPx).roundToInt() * 5
-                        if (drag.overTrash) drop() else if (steps != 0) move(from + steps)
-                        drag.dragging = null; drag.overTrash = false; dragX = 0f; dragY = 0f
+                        val steps = ((dragY + drag.scrolled) / stepPx).roundToInt() * 5
+                        val moved = !drag.overTrash && !drag.overStack && steps != 0
+                        if (drag.overTrash) drop() else if (drag.overStack) hourless() else if (moved) move(from + steps)
+                        release(moved)
                     },
-                    onDragCancel = { drag.dragging = null; drag.overTrash = false; dragX = 0f; dragY = 0f },
+                    onDragCancel = { release(false) },
                 )
             }
             .drawBehind {
@@ -732,13 +907,10 @@ private fun SlotRow(
                     AnimatedContent(meta, transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(100)) }, label = "meta") {
                         Text(it, style = Ty.meta, color = if (s.phase == Phase.RUNNING) Tok.accent else Tok.text3, maxLines = 1)
                     }
+                    if (t.priority < 4 && !s.done) Glyph("flag", Modifier.padding(start = 6.dp), size = 15.dp, tint = priorityColor(t.priority), contentDescription = "Priorytet ${t.priority}")
                     if (t.seriesId != null) Glyph("repeat", Modifier.padding(start = 6.dp), size = 15.dp, tint = Tok.text3)
                 }
-                Text(
-                    t.title, style = Ty.taskTitle, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    color = if (s.done) Tok.text3 else Tok.text,
-                    textDecoration = if (s.done) TextDecoration.LineThrough else null,
-                )
+                StrikeText(t.title, s.done, Ty.taskTitle)
                 val checks = t.checklist
                 if (checks.isNotEmpty() || t.notes.isNotBlank() || s.phase == Phase.RUNNING || s.clash != null) {
                     FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -750,8 +922,7 @@ private fun SlotRow(
                 }
             }
             CheckRing(s.color, s.done) { now2 ->
-                ui.launch { ui.repo.setDone(s.e, now2) }
-                if (now2) { haptics.complete(); ui.undoable("Zrobione: ${t.title}") { ui.repo.setDone(s.e.copy(value = s.e.value.copy(completedAt = 1)), false) } } else haptics.tick()
+                if (now2) { haptics.complete(); ui.finish(s.e) } else { haptics.tick(); ui.launch { ui.repo.setDone(s.e, false) } }
             }
         }
     }
@@ -780,44 +951,15 @@ private fun Pill(s: Slot, look: TaskLookup, now: Int?, modifier: Modifier, h: Dp
     }
 }
 
-/**
- * Hollow ring in the task colour. Done, it blooms into a filled cookie with a check,
- * turning a little as it grows, with a few sparks.
- */
 @Composable
-fun CheckRing(color: Color, done: Boolean, size: Dp = 26.dp, onToggle: (Boolean) -> Unit) {
-    var burst by remember { mutableIntStateOf(0) }
-    val p by animateFloatAsState(if (done) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 500f), label = "ring")
-    val morph = remember { Morph(MaterialShapes.Circle, MaterialShapes.Cookie9Sided) }
-    Box(
-        Modifier.size(48.dp).clip(CircleShape).clickable { if (!done) burst++; onToggle(!done) },
-        contentAlignment = Alignment.Center,
-    ) {
-        Burst(burst, color, Modifier.size(size * 2.2f))
-        Canvas(Modifier.size(size)) {
-            val stroke = 2.5.dp.toPx()
-            val q = p.coerceIn(0f, 1f)
-            if (q < 1f) drawCircle(color, radius = this.size.minDimension / 2 - stroke / 2, style = Stroke(stroke), alpha = 1f - q * 0.6f)
-            if (p > 0.02f) {
-                val path = morph.toPath(q)
-                val m = Matrix(); m.translate(this.size.width / 2, this.size.height / 2); m.rotateZ(45f * q); m.scale(this.size.width * p * 1.12f, this.size.height * p * 1.12f); m.translate(-0.5f, -0.5f)
-                path.transform(m)
-                drawPath(path, color)
-            }
-        }
-        if (p > 0.3f) Glyph("check", Modifier.graphicsLayer { scaleX = p; scaleY = p; alpha = ((p - 0.3f) / 0.5f).coerceIn(0f, 1f) }, size = size * 0.7f, tint = color.onTone, weight = 700)
-    }
-}
-
-@Composable
-private fun MiniChip(glyph: String, text: String, tone: Color = Tok.control, ink: Color = Tok.text2, onClick: () -> Unit) {
+internal fun MiniChip(glyph: String, text: String, tone: Color = Tok.control, ink: Color = Tok.text2, onClick: () -> Unit) {
     Row(
-        Modifier.height(28.dp).clip(CircleShape).background(tone).clickable(onClick = onClick).padding(horizontal = 10.dp),
+        Modifier.heightIn(min = 28.dp).clip(RoundedCornerShape(14.dp)).background(tone).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Glyph(glyph, size = 16.dp, tint = ink)
         Spacer(Modifier.width(5.dp))
-        Text(text, style = Ty.chip.copy(fontSize = 13.sp), color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 200.dp))
+        Text(text, style = Ty.chip.copy(fontSize = 13.sp), color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 232.dp))
     }
 }
 
@@ -826,18 +968,18 @@ private fun MiniChip(glyph: String, text: String, tone: Color = Tok.control, ink
  * gap you are in now is solid down to a pulsing dot that marks this minute.
  */
 @Composable
-private fun Gap(minutes: Int, line: Line, nowAt: Float?, future: Boolean, freeFrom: Int, hintable: Boolean, modifier: Modifier, onAdd: () -> Unit) {
+private fun Gap(minutes: Int, line: Line, nowAt: Float?, future: Boolean, freeFrom: Int, hintable: Boolean, modifier: Modifier, open: Dp? = null, onNow: (() -> Unit)? = null, onAdd: () -> Unit) {
     @Suppress("NAME_SHADOWING") val line = swept(line)!!
     val flow = if (line.dashed) rememberInfiniteTransition(label = "flow").animateFloat(0f, -24f, infiniteRepeatable(tween(1800, easing = LinearEasing)), label = "phase") else null
     val pulse = if (nowAt != null) rememberInfiniteTransition(label = "pulse").animateFloat(0f, 1f, infiniteRepeatable(tween(1600), RepeatMode.Restart), label = "halo") else null
     val accent = Tok.accent
     val tall = minutes >= 30 && hintable
-    val h = if (tall) 76.dp else (minutes * 0.7f).coerceIn(10f, 22f).dp
+    val h by animateDpAsState(open ?: if (tall && onNow != null) 96.dp else if (tall) 76.dp else (minutes * 0.7f).coerceIn(10f, 22f).dp, Motion.spatial(), label = "gap")
     // Hour labels of the rows above and below reach 14 dp into a gap.
     val lo = if (tall) 0.3f else 0.5f
     val hi = if (tall) 0.7f else 0.5f
     Box(
-        modifier.fillMaxWidth().height(h).drawBehind {
+        modifier.fillMaxWidth().height(h.coerceAtLeast(0.dp)).drawBehind {
             if (nowAt != null) {
                 val y = size.height * nowAt.coerceIn(lo, hi)
                 spine(line.copy(dashed = false, color = accent), 0f, y)
@@ -858,7 +1000,10 @@ private fun Gap(minutes: Int, line: Line, nowAt: Float?, future: Boolean, freeFr
                 if (future) { withStyle(SpanStyle(color = Tok.accent, fontWeight = FontWeight(700))) { append(Pl2.left(minutes)) }; append(" wolnego") }
                 else append(listOf("Przerwa za tobą.", "Chwila oddechu za tobą.", "Odpoczynek zaliczony.")[(freeFrom / 15) % 3])
             }
-            Row(Modifier.align(Alignment.CenterStart).padding(start = TextLeft, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (onNow != null) Column(Modifier.align(Alignment.CenterStart).padding(start = TextLeft, end = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(text, style = Ty.meta, color = Tok.text3)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { AddChip("Co teraz?", "wand_stars", onNow); AddChip("Dodaj", "add", onAdd) }
+            } else Row(Modifier.align(Alignment.CenterStart).padding(start = TextLeft, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(text, style = Ty.meta, color = Tok.text3, modifier = Modifier.weight(1f, fill = false))
                 if (future && minutes >= 45) { Spacer(Modifier.width(10.dp)); AddChip("Dodaj", "add", onAdd) }
             }
@@ -891,64 +1036,124 @@ private fun AddChip(label: String, glyph: String, onClick: () -> Unit) {
     }
 }
 
+private const val STACK_ROWS = 3
+
 /**
- * Tasks without a time and Tend's radar (rhythms past their usual interval, wishes you can now
- * afford), as chips with their full names that wrap onto more lines.
+ * "Bez godziny": what this day should bring without saying when, most pressing first, and what is
+ * due that day. A long press lifts a task onto the line; the arrow puts it into the first gap.
  */
 @Composable
-private fun AllDayRow(anytime: List<Entry<Task>>, look: TaskLookup, isToday: Boolean, modifier: Modifier, onOpen: (Entry<Task>) -> Unit) {
+private fun DayStack(d: LocalDate, list: List<Entry<Task>>, look: TaskLookup, today: LocalDate, drag: TasksState, modifier: Modifier, onDrop: (Entry<Task>, Int) -> Unit, onTrash: (Entry<Task>) -> Unit) {
+    val ui = LocalUi.current
+    val haptics = rememberHaptics()
+    val scope = rememberCoroutineScope()
+    var all by rememberSaveable(d) { mutableStateOf(false) }
+    val order = remember(today) { TaskOrder.by(today.toKotlinLocalDate()) }
+    val (finished, open) = list.sortedWith { a, b -> order.compare(a.value, b.value) }.partition { it.value.completedAt != null }
+    val rest = open.size - STACK_ROWS + finished.size
+    val shown = if (all) open + finished else open.take(STACK_ROWS)
+    AnimatedVisibility(list.isNotEmpty(), modifier, enter = expandVertically(Motion.spatial()) + fadeIn(), exit = shrinkVertically(Motion.spatial()) + fadeOut()) {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 20.dp)) {
+            Row(Modifier.padding(start = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Bez godziny", style = Ty.section, color = Tok.accent)
+                if (open.isNotEmpty()) Rolling(open.size, Ty.section, Tok.text3, Modifier.padding(start = 8.dp))
+            }
+            Column(Modifier.animateContentSize(Motion.spatial()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                shown.forEachIndexed { i, e -> key(e.id) { StackRow(e, look, segmentShape(i, shown.size), d >= today, drag, onDrop, onTrash) } }
+                if (open.isEmpty() && !all) Text("Wszystko zrobione.", style = Ty.meta, color = Tok.text3, modifier = Modifier.padding(start = 10.dp, bottom = 4.dp))
+            }
+            if (rest > 0 && (open.size > STACK_ROWS || finished.isNotEmpty())) {
+                val label = when {
+                    all -> "Zwiń"
+                    open.size > STACK_ROWS -> "Jeszcze ${open.size - STACK_ROWS}" + if (finished.isNotEmpty()) " i ${finished.size} zrobione" else ""
+                    else -> "${finished.size} ${tend.core.Pl.plural(finished.size.toLong(), "zrobione", "zrobione", "zrobionych")}"
+                }
+                Text(label, style = Ty.chip, color = Tok.text2, modifier = Modifier.padding(top = 6.dp).clip(CircleShape).clickable { haptics.tick(); all = !all }.padding(horizontal = 12.dp, vertical = 8.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun StackRow(e: Entry<Task>, look: TaskLookup, shape: androidx.compose.ui.graphics.Shape, fits: Boolean, drag: TasksState, onDrop: (Entry<Task>, Int) -> Unit, onTrash: (Entry<Task>) -> Unit) {
+    val ui = LocalUi.current
+    val haptics = rememberHaptics()
+    val completion = rememberCompletion(e)
+    val t = e.value
+    val c = taskColor(look, t)
+    val pin = LocalPinnableContainer.current
+    val drop by rememberUpdatedState(onDrop)
+    val trash by rememberUpdatedState(onTrash)
+    val task by rememberUpdatedState(e)
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    val away by animateFloatAsState(if (drag.fromStack && drag.dragging?.id == e.id) 0.3f else 1f, Motion.effect(), label = "away")
+    TaskBody(
+        e, look, shape, completion,
+        Modifier.graphicsLayer { alpha = away }.onGloballyPositioned { origin = it.positionInRoot() }.pointerInput(e.id) {
+            var held: androidx.compose.ui.layout.PinnableContainer.PinnedHandle? = null
+            fun end() { held?.release(); held = null; drag.dragging = null; drag.fromStack = false; drag.overTrash = false; drag.finger = Offset.Zero }
+            detectDragGesturesAfterLongPress(
+                onDragStart = { p -> if (!completion.done) { held = pin?.pin(); drag.finger = origin + p; drag.fromStack = true; drag.dragging = task; haptics.long() } },
+                onDrag = { change, amount ->
+                    change.consume()
+                    if (drag.dragging == null) return@detectDragGesturesAfterLongPress
+                    drag.finger += amount
+                    drag.overTrash = Origins.rects["+"]?.inflate(28f)?.contains(drag.finger) == true
+                },
+                onDragEnd = {
+                    val at = drag.minuteAt(drag.day, drag.finger.y)
+                    if (drag.dragging != null) { if (drag.overTrash) trash(task) else if (at != null) { haptics.lowTick(); drop(task, at) } }
+                    end()
+                },
+                onDragCancel = { end() },
+            )
+        }.clickable { ui.openTask(e) },
+        showDate = false,
+    ) {
+        if (fits && !completion.done) Box(
+            Modifier.size(40.dp).clip(CircleShape).clickable { haptics.click(); ui.fitIn(e) }, contentAlignment = Alignment.Center,
+        ) { Glyph("vertical_align_bottom", size = 21.dp, tint = Tok.text2, contentDescription = "Wstaw w wolną lukę") }
+        Box(
+            Modifier.padding(start = 4.dp).size(40.dp).onGloballyPositioned { Origins.rects[e.id] = it.boundsInRoot() }.clip(CircleShape).background(Tones.container(c)),
+            contentAlignment = Alignment.Center,
+        ) { TaskGlyph(t, look.glyph(t), 22.dp, Tones.onContainer(c)) }
+    }
+}
+
+/** Tend's radar: rhythms past their usual interval and wishes you can now afford, as outlined chips. */
+@Composable
+private fun Radar(modifier: Modifier) {
     val ui = LocalUi.current
     val prefs by ui.app.settings.ui.collectAsStateWithLifecycle()
     val rhythms by ui.repo.rhythms.collectAsStateWithLifecycle()
     val events by ui.repo.events.collectAsStateWithLifecycle()
     val wishes by ui.repo.wishes.collectAsStateWithLifecycle()
     val balance by ui.app.sync.balance.collectAsStateWithLifecycle()
-    val haptics = rememberHaptics()
-    data class Bubble(val key: String, val glyph: String?, val task: Task?, val color: Color, val label: String, val done: Boolean, val radar: Boolean, val action: () -> Unit, val toggle: ((Boolean) -> Unit)? = null)
-    val bubbles = buildList {
-        anytime.sortedBy { it.value.completedAt != null }.forEach { e ->
-            add(Bubble(e.id, look.glyph(e.value), e.value, taskColor(look, e.value), e.value.title, e.value.completedAt != null, false, { onOpen(e) }) { v -> ui.launch { ui.repo.setDone(e, v) } })
-        }
-        if (isToday && prefs.rhythmsOnToday) {
+    data class Blip(val key: String, val glyph: String, val color: Color, val label: String, val action: () -> Unit)
+    val blips = buildList {
+        if (prefs.rhythmsOnToday) {
             val byRhythm = events.groupBy { it.value.rhythmId }
             rhythms.filter { !it.value.archived }.forEach { r ->
                 val s = Rhythms.summarize(byRhythm[r.id].orEmpty().map { it.value.at })
                 val last = s.last ?: return@forEach
                 val since = Rhythms.daysSince(last, System.currentTimeMillis(), ZoneId.systemDefault().toKotlinTimeZone())
                 val limit = r.value.reminderDays ?: s.typicalDays?.last ?: return@forEach
-                if (since > limit) add(Bubble("r-" + r.id, "autorenew", null, Hue.of(r.value.hue).let { if (it == Hue.neutral) Tok.accent else it.color }, r.value.name, false, true, { ui.open(Route.Rhythm(r.id)) }))
+                if (since > limit) add(Blip("r-" + r.id, "autorenew", Hue.of(r.value.hue).let { if (it == Hue.neutral) Tok.accent else it.color }, r.value.name) { ui.open(Route.Rhythm(r.id)) })
             }
         }
-        if (isToday && prefs.wishesOnToday) {
-            val b = balance?.balanceMinor
-            wishes.filter { coverage(it.value.priceMinor, b)?.affordable == true && (balance?.currency == null || balance?.currency == it.value.currency) }.forEach { w ->
-                add(Bubble("w-" + w.id, "shopping_bag", null, Hue.of(w.value.hue).let { if (it == Hue.neutral) Tok.palette("leaf") else it.color }, w.value.title, false, true, { ui.selectTab(Tab.MORE); ui.open(Route.Wishes) }))
-            }
+        if (prefs.wishesOnToday) wishes.filter { coverage(it.value.priceMinor, balance?.balanceMinor)?.affordable == true && (balance?.currency == null || balance?.currency == it.value.currency) }.forEach { w ->
+            add(Blip("w-" + w.id, "shopping_bag", Hue.of(w.value.hue).let { if (it == Hue.neutral) Tok.palette("leaf") else it.color }, w.value.title) { ui.selectTab(Tab.MORE); ui.open(Route.Wishes) })
         }
     }
-    AnimatedVisibility(bubbles.isNotEmpty(), modifier, enter = expandVertically(Motion.spatial()) + fadeIn(), exit = shrinkVertically(Motion.spatial()) + fadeOut()) {
-        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 22.dp)) {
-            Text("Bez godziny", style = Ty.section, color = Tok.accent, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                bubbles.forEach { b ->
-                    Row(
-                        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp))
-                            .background(if (b.done) Tok.card else Tok.control)
-                            .then(if (b.radar) Modifier.border(1.5.dp, b.color.copy(alpha = 0.7f), CircleShape) else Modifier)
-                            .pressable(onLongClick = b.toggle?.let { t -> { haptics.complete(); t(!b.done) } }, onClick = b.action)
-                            .padding(start = 4.dp, end = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.size(36.dp).clip(CircleShape).background(if (b.done) b.color.copy(alpha = 0.5f) else b.color), contentAlignment = Alignment.Center) {
-                            if (b.task != null) TaskGlyph(b.task, b.glyph, 20.dp, b.color.onTone) else Glyph(b.glyph ?: "circle", size = 20.dp, tint = b.color.onTone)
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            b.label, style = Ty.chip, color = if (b.done) Tok.text3 else Tok.text, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(vertical = 10.dp),
-                            textDecoration = if (b.done) TextDecoration.LineThrough else null,
-                        )
-                    }
+    AnimatedVisibility(blips.isNotEmpty(), modifier, enter = expandVertically(Motion.spatial()) + fadeIn(), exit = shrinkVertically(Motion.spatial()) + fadeOut()) {
+        FlowRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 22.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            blips.forEach { b ->
+                Row(
+                    Modifier.heightIn(min = 44.dp).clip(CircleShape).border(1.5.dp, b.color.copy(alpha = 0.7f), CircleShape).pressable(onClick = b.action).padding(start = 4.dp, end = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(36.dp).clip(CircleShape).background(b.color), contentAlignment = Alignment.Center) { Glyph(b.glyph, size = 20.dp, tint = b.color.onTone) }
+                    Text(b.label, style = Ty.chip, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp, top = 10.dp, bottom = 10.dp))
                 }
             }
         }
@@ -1088,19 +1293,19 @@ private fun ReplanSheet(today: LocalDate, now: Int, missed: List<Entry<Task>>, o
 
 /** Moves this day's wake-up or bedtime; the weekly plan lives in Ustawienia. */
 @Composable
-private fun DayBoundSheet(wake: Boolean, date: LocalDate, alarm: kotlinx.datetime.LocalDateTime?, onDone: () -> Unit) {
+private fun DayBoundSheet(wake: Boolean, date: LocalDate, wakes: Map<kotlinx.datetime.LocalDate, kotlinx.datetime.LocalTime>, onDone: () -> Unit) {
     val ui = LocalUi.current
     val prefs by ui.repo.prefs.collectAsStateWithLifecycle()
     val b = prefs.day
     val kd = date.toKotlinLocalDate()
-    val bounds = Day.bounds(b, kd, alarm)
+    val bounds = Day.bounds(b, kd, wakes)
     var pick by remember { mutableIntStateOf((if (wake) bounds.wakeMin else bounds.bedMin) % (24 * 60)) }
     val moved = if (wake) date.toString() in b.wakeOn else bounds.bedMoved
     FloatingSheet(onDone, scroll = false) {
         SheetTitle(if (wake) "Pobudka · ${Dates.short(date)}" else "Dobranoc · ${Dates.short(date)}") { }
         Text(
             if (wake) when (bounds.wakeFrom) {
-                Day.Source.ALARM -> "Godzina z budzika w telefonie (Daybreak). Zmiana tutaj dotyczy tylko tego dnia."
+                Day.Source.ALARM -> "Godzina prawdziwego budzika (telefon albo plan Daybreaka). Zmiana tutaj dotyczy tylko tego dnia."
                 Day.Source.MOVED -> "Przesunięta na ten dzień."
                 Day.Source.PLAN -> "Z planu tygodnia. Zmiana tutaj dotyczy tylko tego dnia."
             } else "Domyślnie ${Pl2.left(b.sleepMin)} snu przed następną pobudką. Zmiana tutaj dotyczy tylko tego dnia.",

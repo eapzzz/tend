@@ -27,6 +27,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import tend.core.BalanceSnapshot
+import tend.core.DayFeed
 import tend.core.PullResponse
 import tend.core.PushRequest
 import tend.core.SyncRecord
@@ -41,7 +42,7 @@ class SyncClient(private val repo: Repo, private val settings: Settings) {
     suspend fun sync(): Result<Unit> = lock.withLock {
         val server = settings.server.value ?: return Result.failure(IllegalStateException("Brak serwera w ustawieniach"))
         settings.status.value = settings.status.value.copy(running = true)
-        val result = withContext(Dispatchers.IO) { runCatching { push(server); pull(server); fetchBalance(server) } }
+        val result = withContext(Dispatchers.IO) { runCatching { push(server); pull(server); fetchBalance(server); fetchDay(server) } }
         val now = System.currentTimeMillis()
         if (result.isSuccess) settings.markSynced(now)
         settings.status.value = settings.status.value.copy(
@@ -85,6 +86,13 @@ class SyncClient(private val repo: Repo, private val settings: Settings) {
         balance.value = runCatching { TendJson.decodeFromString(BalanceSnapshot.serializer(), call(server, "/api/balance")) }
             .getOrElse { balance.value?.copy(status = "stale") ?: BalanceSnapshot("error") }
         balance.value?.takeIf { it.status == "ok" }?.let { settings.lastBalance = it }
+    }
+
+    /** School and wake-ups. A server without this endpoint, or an error, leaves the last copy in place. */
+    private fun fetchDay(server: ServerConfig) {
+        val feed = runCatching { TendJson.decodeFromString(DayFeed.serializer(), call(server, "/api/day")) }.getOrNull() ?: return
+        if (feed.status == "unconfigured") settings.saveFeed(null)
+        else if (feed.fetchedAt != null) settings.saveFeed(feed)
     }
 
     private fun call(server: ServerConfig, path: String, json: String? = null): String {

@@ -22,7 +22,7 @@ android {
         // F-Droid offers an update only when versionCode grows, so every build takes its build time.
         val built = ZonedDateTime.now(ZoneId.of("Europe/Warsaw"))
         versionCode = (built.toEpochSecond() - 1_767_222_000).toInt() // seconds since 2026-01-01 00:00 Warsaw
-        versionName = "0.6 (" + built.format(DateTimeFormatter.ofPattern("d.MM HH:mm")) + ")"
+        versionName = "0.7 (" + built.format(DateTimeFormatter.ofPattern("d.MM HH:mm")) + ")"
     }
 
     // The release key stays outside the repo; its path and passwords live in the gitignored local.properties.
@@ -70,6 +70,8 @@ dependencies {
     implementation(libs.work.runtime)
     implementation(libs.material.color)
     implementation(libs.okhttp)
+    implementation(libs.glance.appwidget)
+    implementation(libs.glance.material3)
     implementation(libs.coil.compose)
     implementation(libs.coil.okhttp)
 }

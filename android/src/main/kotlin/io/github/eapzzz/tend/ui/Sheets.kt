@@ -53,11 +53,12 @@ val LocalSheetClose = androidx.compose.runtime.staticCompositionLocalOf<() -> Un
 
 /**
  * A Material bottom sheet: drag handle, extra-large top corners, predictive back.
- * Used for pickers (month, time, colour and icon, repeat).
+ * Used for pickers (month, time, colour and icon, repeat). With [edge] rows of chips scroll out to
+ * the sheet's edge, so the content pads itself.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FloatingSheet(onDismiss: () -> Unit, scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+fun FloatingSheet(onDismiss: () -> Unit, scroll: Boolean = true, edge: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val close: () -> Unit = { scope.launch { state.hide() }.invokeOnCompletion { onDismiss() } }
@@ -71,7 +72,7 @@ fun FloatingSheet(onDismiss: () -> Unit, scroll: Boolean = true, content: @Compo
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 680.dp).imePadding()
                     .then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                    .padding(start = 20.dp, end = 20.dp, bottom = 20.dp).navigationBarsPadding(),
+                    .padding(horizontal = if (edge) 0.dp else 20.dp).padding(bottom = 20.dp).navigationBarsPadding(),
                 content = content,
             )
         }

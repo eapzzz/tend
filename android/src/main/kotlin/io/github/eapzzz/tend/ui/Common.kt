@@ -1,6 +1,7 @@
 package io.github.eapzzz.tend.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,27 +11,33 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.github.eapzzz.tend.Tend
+import io.github.eapzzz.tend.data.Entry
+import io.github.eapzzz.tend.data.blocks
 import java.time.LocalDate
 import kotlinx.coroutines.launch
+import kotlinx.datetime.toKotlinLocalDate
+import tend.core.Day
+import tend.core.Game
+import tend.core.Project
+import tend.core.Rhythm
+import tend.core.Task
 
 /** Screens that open on top of the tabs. */
 sealed interface Route {
@@ -44,11 +51,18 @@ sealed interface Route {
     data object Settings : Route
 }
 
-/** What every screen needs: data, a scope that outlives the screen, navigation and undo. */
-class Ui(val app: Tend, val snackbar: SnackbarHostState) {
+/** What every screen needs: data, a scope that outlives the screen, navigation, task actions and undo. */
+class Ui(val app: Tend, private val snackbar: SnackbarHostState?) {
     val repo get() = app.repo
     val stack = mutableStateListOf<Route>()
+
+    // Set by the shell: things that open over whatever is on screen.
     var selectTab: (Tab) -> Unit = {}
+    /** Quick add, starting from a draft (a day, a project, a suggested title). */
+    var add: (Task) -> Unit = {}
+    var openTask: (Entry<Task>) -> Unit = {}
+    var focus: (Entry<Task>) -> Unit = {}
+    var whatNow: () -> Unit = {}
 
     fun open(r: Route) { stack.add(r) }
     fun back() { stack.removeLastOrNull() }
@@ -57,7 +71,30 @@ class Ui(val app: Tend, val snackbar: SnackbarHostState) {
         app.scope.launch { block() }
     }
 
+    /** Marks a task done and offers to take it back. */
+    fun finish(e: Entry<Task>) {
+        launch { repo.setDone(e, true) }
+        undoable("Zrobione: ${e.value.title}") { repo.setDone(e.copy(value = e.value.copy(completedAt = 1)), false) }
+    }
+
+    /** Saves a changed task; an occurrence of a series changes only itself. */
+    fun edit(e: Entry<Task>, after: Task) = launch { repo.saveEdit(e.id, e.value, after) }
+
+    /** Wake-up and bedtime of [day] in minutes. */
+    fun dayEdges(day: LocalDate): Pair<Int, Int> {
+        val b = repo.prefs.value.day
+        if (!b.on) return 6 * 60 to 24 * 60
+        return Day.bounds(b, day.toKotlinLocalDate(), app.alarm.wakes.value).let { it.wakeMin to it.bedMin }
+    }
+
+    /** What stands on the line of [day] and is not done, school included. */
+    fun timed(day: LocalDate): List<Entry<Task>> =
+        (repo.expand(repo.tasks.value, repo.stored.value, day, day) + app.settings.feed.value.blocks(repo.prefs.value.school))
+            .filter { it.value.plannedDate == day.toString() && it.value.plannedTime != null && it.value.completedAt == null && it.value.parentId == null }
+            .sortedBy { it.value.plannedTime }
+
     fun toast(message: String) {
+        val snackbar = snackbar ?: return
         app.scope.launch {
             snackbar.currentSnackbarData?.dismiss()
             snackbar.showSnackbar(message, duration = SnackbarDuration.Short)
@@ -65,6 +102,7 @@ class Ui(val app: Tend, val snackbar: SnackbarHostState) {
     }
 
     fun undoable(message: String, undo: suspend () -> Unit) {
+        val snackbar = snackbar ?: return
         app.scope.launch {
             snackbar.currentSnackbarData?.dismiss()
             val r = snackbar.showSnackbar(message, actionLabel = "Cofnij", duration = SnackbarDuration.Short)
@@ -139,7 +177,6 @@ object Dates {
     fun dayShort(d: LocalDate) = "${days[d.dayOfWeek.value - 1]} ${d.dayOfMonth}"
 
     fun weekday(d: LocalDate) = daysLong[d.dayOfWeek.value - 1]
-    fun weekdayShort(d: LocalDate) = days[d.dayOfWeek.value - 1]
 
     /** "8 grudnia". */
     fun dayMonth(d: LocalDate) = "${d.dayOfMonth} ${monthsGen[d.monthValue - 1]}"

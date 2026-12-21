@@ -41,6 +41,8 @@ UI = [
     "playlist_add_check", "electric_bolt", "hotel", "coffee", "nightlight", "event_repeat",
     "wallpaper", "radio_button_checked", "add_circle", "dark_mode", "brightness_6", "notifications_active",
     "check_circle", "snooze", "timelapse", "fast_forward", "do_not_disturb_on", "tune", "info",
+    "add_task", "casino", "shuffle", "priority_high", "vertical_align_bottom", "checklist", "meeting_room",
+    "task_alt", "keyboard_return", "stylus_note", "wand_stars", "lightbulb_2",
 ]
 
 

@@ -1,5 +1,14 @@
 package io.github.eapzzz.tend.ui
 
+import android.app.StatusBarManager
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.graphics.drawable.Icon
+import io.github.eapzzz.tend.R
+import io.github.eapzzz.tend.widget.AddTile
+import io.github.eapzzz.tend.widget.AddWidgetReceiver
+import io.github.eapzzz.tend.widget.TodayWidgetReceiver
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -55,7 +64,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.eapzzz.tend.R
 import tend.core.Palette
 import io.github.eapzzz.tend.data.Prefs
 import io.github.eapzzz.tend.data.ServerConfig
@@ -78,6 +86,7 @@ fun SettingsScreen() {
     var license by remember { mutableStateOf<Pair<String, Int>?>(null) }
     var dayEdit by remember { mutableStateOf<String?>(null) }
     val alarm by app.alarm.at.collectAsStateWithLifecycle()
+    val feed by app.settings.feed.collectAsStateWithLifecycle()
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?" }
     fun set(change: (Prefs) -> Prefs) = app.settings.update(change)
     fun syncNow() = ui.launch {
@@ -133,7 +142,7 @@ fun SettingsScreen() {
                             GroupDivider()
                             GroupSwitch(
                                 "Pobudka z budzika", day.fromAlarm,
-                                sub = "Bierze godzinę następnego budzika w telefonie, np. z Daybreak. " + (alarm?.let { "Najbliższy: ${Dates.short(java.time.LocalDate.of(it.year, it.month.ordinal + 1, it.day))} ${"%02d:%02d".format(it.hour, it.minute)}." } ?: "Teraz żaden nie jest ustawiony."),
+                                sub = "Bierze godzinę z Daybreak albo z budzika w telefonie i pamięta ją przez cały dzień. " + (alarm?.let { "Najbliższy: ${Dates.short(java.time.LocalDate.of(it.year, it.month.ordinal + 1, it.day))} ${"%02d:%02d".format(it.hour, it.minute)}." } ?: "Teraz żaden nie jest ustawiony."),
                                 glyph = "alarm", iconHue = Hue.of("marigold"),
                             ) { v -> setDay(day.copy(fromAlarm = v)) }
                             GroupDivider()
@@ -144,6 +153,17 @@ fun SettingsScreen() {
                     }
                 }
 
+                SectionTitle("Szkoła", Modifier.padding(horizontal = 6.dp))
+                Group {
+                    GroupSwitch(
+                        "Lekcje na osi dnia", shared.school,
+                        sub = when {
+                            feed == null || feed?.status == "unconfigured" -> "Blok od pierwszej do ostatniej lekcji z Librusa. Serwer nie zna jeszcze Home Assistanta."
+                            else -> "Blok od pierwszej do ostatniej lekcji, z zastępstwami i odwołanymi. W dni wolne go nie ma."
+                        },
+                        glyph = "school", iconHue = Hue.of("deepblue"),
+                    ) { v -> ui.launch { ui.repo.savePrefs(shared.copy(school = v)) } }
+                }
                 SectionTitle("Wygląd", Modifier.padding(horizontal = 6.dp))
                 Group {
                     GroupSwitch("Kolory z tapety", prefs.wallpaperColors, sub = "Material You: barwy aplikacji z twojej tapety", glyph = "wallpaper", iconHue = Hue.of(shared.accent)) { v -> set { it.copy(wallpaperColors = v) } }
@@ -163,10 +183,24 @@ fun SettingsScreen() {
                     GroupSwitch("Przypomnienia o zadaniach", prefs.alerts, sub = "Na początku i na końcu zadania, chyba że zadanie ma własne", icon = Icons.Rounded.Notifications, iconHue = Hue.of("coral")) { v -> set { it.copy(alerts = v) } }
                     GroupDivider()
                     GroupSwitch("Live Update", prefs.liveUpdates, sub = "Odliczanie trwającego zadania i zapowiedź kwadrans przed. Bez chwil i zadań krótszych niż 10 min", icon = Icons.Rounded.Timer, iconHue = Hue.of("sky")) { v -> set { it.copy(liveUpdates = v) } }
+                    GroupDivider()
+                    GroupSwitch("Poranna notka", shared.morningNote, sub = "Kwadrans po pobudce: lekcje, zastępstwa i pierwsza ważna rzecz", glyph = "wb_twilight", iconHue = Hue.of("marigold")) { v -> ui.launch { ui.repo.savePrefs(shared.copy(morningNote = v)) } }
+                    GroupDivider()
+                    GroupSwitch("Wieczorna notka", shared.eveningNote, sub = "Godzinę przed snem: sprawdziany i lekcje na jutro oraz co zostało", glyph = "bedtime", iconHue = Hue.of("night")) { v -> ui.launch { ui.repo.savePrefs(shared.copy(eveningNote = v)) } }
+                }
+                SectionTitle("Poza aplikacją", Modifier.padding(horizontal = 6.dp))
+                Group {
+                    GroupRow("Widżet Dziś", glyph = "view_agenda", iconHue = Hue.of("sky"), sub = "Co teraz, co dalej i zadania do odhaczenia", onClick = { pin(context, TodayWidgetReceiver::class.java) })
+                    GroupDivider()
+                    GroupRow("Widżet Dodaj", glyph = "add_circle", iconHue = Hue.of("sky"), sub = "Plus na ekranie głównym; rozciągnięty staje się polem", onClick = { pin(context, AddWidgetReceiver::class.java) })
+                    if (android.os.Build.VERSION.SDK_INT >= 33) {
+                        GroupDivider()
+                        GroupRow("Kafelek Dodaj zadanie", glyph = "grid_view", iconHue = Hue.of("sky"), sub = "W szybkich ustawieniach, dostępny z każdej aplikacji", onClick = { offerTile(context) })
+                    }
                 }
                 SectionTitle("Zadania", Modifier.padding(horizontal = 6.dp))
                 Group {
-                    GroupSwitch("Nowe zadania na oglądany dzień", prefs.captureToShownDay, sub = "Wyłączone: wszystko trafia do Inboxa", icon = Icons.Rounded.Inbox, iconHue = Hue.of("sky")) { v -> set { it.copy(captureToShownDay = v) } }
+                    GroupSwitch("Nowe zadania na oglądany dzień", prefs.captureToShownDay, sub = "Dotyczy plusa w Planie. Wyłączone: trafiają do Inboxu", icon = Icons.Rounded.Inbox, iconHue = Hue.of("sky")) { v -> set { it.copy(captureToShownDay = v) } }
                     GroupDivider()
                     GroupSwitch("Zrobione widoczne w planie dnia", prefs.showDoneInPlan, icon = Icons.Rounded.TaskAlt, iconHue = Hue.of("mint")) { v -> set { it.copy(showDoneInPlan = v) } }
                     GroupDivider()
@@ -338,4 +372,16 @@ private fun LicenseSheet(name: String, res: Int, onDismiss: () -> Unit) {
             Text(text, style = MaterialTheme.typography.bodySmall, color = Ink.muted)
         }
     }
+}
+
+/** Asks the launcher to place a widget; it shows its own dialog. */
+private fun pin(context: Context, receiver: Class<*>) {
+    AppWidgetManager.getInstance(context).requestPinAppWidget(ComponentName(context, receiver), null, null)
+}
+
+@androidx.annotation.RequiresApi(33)
+private fun offerTile(context: Context) {
+    context.getSystemService(StatusBarManager::class.java).requestAddTileService(
+        ComponentName(context, AddTile::class.java), context.getString(R.string.add_task), Icon.createWithResource(context, R.drawable.ic_add_task), context.mainExecutor,
+    ) { }
 }

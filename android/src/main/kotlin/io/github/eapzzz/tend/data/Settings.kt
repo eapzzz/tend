@@ -11,8 +11,14 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import tend.core.BalanceSnapshot
+import tend.core.DayFeed
 import tend.core.TendJson
 
 data class ServerConfig(val url: String, val clientId: String, val clientSecret: String)
@@ -20,8 +26,12 @@ data class ServerConfig(val url: String, val clientId: String, val clientSecret:
 /** User preferences; stored as one JSON blob so adding a field needs no migration. */
 @Serializable
 data class Prefs(
-    /** New tasks captured while looking at a day land on that day; otherwise in Inbox. */
+    /** Quick add starts with the day you are looking at; otherwise without a day. */
     val captureToShownDay: Boolean = true,
+    /** Says once that rows can be swiped; off after the first time. */
+    val swipeHint: Boolean = true,
+    /** The owner chose to keep a hand-made school series next to the computed block. */
+    val keepManualSchool: Boolean = false,
     val haptics: Boolean = true,
     val reducedMotion: Boolean = false,
     /** The small burst and "day done" card. */
@@ -63,7 +73,26 @@ class Settings(context: Context) {
         get() = prefs.getString("balance", null)?.let { runCatching { TendJson.decodeFromString(BalanceSnapshot.serializer(), it) }.getOrNull() }
         set(v) = prefs.edit().apply { if (v == null) remove("balance") else putString("balance", TendJson.encodeToString(BalanceSnapshot.serializer(), v)) }.apply()
 
+    private fun <T> stored(key: String, s: KSerializer<T>): T? = prefs.getString(key, null)?.let { runCatching { TendJson.decodeFromString(s, it) }.getOrNull() }
+
+    /** School and wake-ups as the server last reported them; the plan draws from this copy offline too. */
+    private val _feed = MutableStateFlow(stored("feed", DayFeed.serializer()))
+    val feed: StateFlow<DayFeed?> = _feed
+
+    fun saveFeed(f: DayFeed?) {
+        prefs.edit().apply { if (f == null) remove("feed") else putString("feed", TendJson.encodeToString(DayFeed.serializer(), f)) }.apply()
+        _feed.value = f
+    }
+
+    /** Wake-ups this phone has seen, per day (see [tend.core.Wakes]). */
+    var seenWakes: Map<LocalDate, LocalTime> = stored("wakes", wakeMap).orEmpty().entries.associate { LocalDate.parse(it.key) to LocalTime.parse(it.value) }
+        set(v) {
+            field = v
+            prefs.edit().putString("wakes", TendJson.encodeToString(wakeMap, v.entries.associate { it.key.toString() to it.value.toString().take(5) })).apply()
+        }
+
     fun forgetServer() {
+        saveFeed(null)
         prefs.edit().remove("balance").remove("url").remove("clientId").remove("secret").putLong("cursor", 0).remove("lastSync").apply()
         _server.value = null
         status.value = SyncStatus()
@@ -118,6 +147,7 @@ class Settings(context: Context) {
     }
 
     private companion object {
+        val wakeMap = MapSerializer(String.serializer(), String.serializer())
         const val ALIAS = "tend-secrets"
         const val AES = "AES/GCM/NoPadding"
     }

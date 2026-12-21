@@ -29,6 +29,24 @@ data class ParsedTask(
 )
 
 /**
+ * The typed words over what the buttons chose in [base]; words win. An hour typed without a day
+ * keeps the day already chosen (the parser alone would assume today).
+ */
+fun ParsedTask.over(base: Task, today: LocalDate): Task {
+    val time = plannedTime ?: base.plannedTime
+    val typedDay = plannedDate?.takeIf { tokens.any { t -> t.kind == TokenKind.DATE } }
+    return base.copy(
+        title = title,
+        plannedDate = typedDay ?: base.plannedDate ?: if (time != null) today.toString() else null,
+        plannedTime = time,
+        durationMin = durationMin ?: base.durationMin,
+        deadline = deadline ?: base.deadline,
+        priority = if (priority < 4) priority else base.priority,
+        tags = (base.tags + tags).distinct(),
+    )
+}
+
+/**
  * Polish quick-add syntax: "odebrać paczkę jutro 17:00 #dom @poczta p2 do piątku".
  * Only explicit patterns are recognised; anything unclear stays in the title, so plain
  * capture always works and nothing is silently given a wrong date.

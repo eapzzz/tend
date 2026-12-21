@@ -5,6 +5,13 @@
         <item name="android:windowSplashScreenBackground">@color/background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
     </style>
+    <!-- Quick add floats over whatever is on screen and brings its own motion. -->
+    <style name="Theme.Tend.Capture">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowSplashScreenBackground">@android:color/transparent</item>
+    </style>
     <color name="background">#000000</color>
     <color name="accent">#5E96CB</color>
 </resources>

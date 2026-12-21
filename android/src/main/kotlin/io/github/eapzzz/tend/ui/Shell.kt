@@ -43,7 +43,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -55,6 +55,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,12 +63,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -77,21 +85,30 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.eapzzz.tend.MainActivity
 import io.github.eapzzz.tend.Tend
 import io.github.eapzzz.tend.data.Entry
+import java.time.LocalDate
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import tend.core.Game
+import tend.core.Project
+import tend.core.Rhythm
+import tend.core.School
 import tend.core.Task
 
 /** The dock's four places; Ustawienia lives in Więcej. */
 enum class Tab(val label: String, val glyph: String) {
-    INBOX("Inbox", "inbox"),
+    TASKS("Zadania", "task_alt"),
     PLAN("Plan", "view_agenda"),
     RHYTHMS("Rytmy", "autorenew"),
     MORE("Więcej", "grid_view");
@@ -99,23 +116,82 @@ enum class Tab(val label: String, val glyph: String) {
     companion object {
         /** Start tab as stored, including names from older versions. */
         fun fromStored(name: String?): Tab = when (name) {
-            "TASKS" -> PLAN
+            "INBOX" -> TASKS
             "WISH", "GAMES", "SETTINGS" -> MORE
             else -> entries.firstOrNull { it.name == name } ?: PLAN
         }
     }
 }
 
+/** What the tabs are showing and what is being dragged; hoisted so the + knows where it adds. */
+class TasksState {
+    var hub by mutableStateOf(HubView.TODAY)
+    var day by mutableStateOf(Dates.today())
+    /** Plan shows the week grid instead of the day sheet. */
+    var week by mutableStateOf(false)
+
+    /** The task in the air; the + turns into a trash meanwhile. */
+    var dragging by mutableStateOf<Entry<Task>?>(null)
+    /** It was lifted from "Bez godziny" and looks for an hour, not the other way round. */
+    var fromStack by mutableStateOf(false)
+    var overTrash by mutableStateOf(false)
+    var overStack by mutableStateOf(false)
+    /** The finger in root coordinates, and how far the list scrolled under it. */
+    var finger by mutableStateOf(Offset.Zero)
+    var scrolled by mutableFloatStateOf(0f)
+    /** Rows of the visible lines by "date|row", for reading an hour off a height. */
+    val line = HashMap<String, Span>()
+}
+
+/** Screen rectangles (root coordinates) of pills, cards and the + button, for drag and open animations. */
+object Origins {
+    val rects = HashMap<String, Rect>()
+}
+
+/**
+ * Material's container transform: the content starts in [origin]'s rectangle and grows into its
+ * own; without an origin it rises from below. [veil] covers it at first, so it reads as the
+ * tapped thing itself growing.
+ */
+internal fun Modifier.growFrom(origin: () -> Rect?, progress: () -> Float, veil: Color, endCorner: Dp = 32.dp): Modifier = composed {
+    var box by remember { mutableStateOf(Rect.Zero) }
+    fun start(size: Size) = origin()?.translate(-box.left, -box.top) ?: Rect(0f, size.height, size.width, size.height * 2)
+    onGloballyPositioned { box = it.boundsInRoot() }
+        .graphicsLayer {
+            val p = progress()
+            val from = start(size)
+            val r = lerp(from, size.toRect(), p)
+            val top = androidx.compose.ui.util.lerp(minOf(from.width, from.height) / 2, endCorner.toPx(), p)
+            val bottom = androidx.compose.ui.util.lerp(minOf(from.width, from.height) / 2, 0f, p)
+            clip = true
+            shape = object : Shape {
+                override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = Outline.Rounded(
+                    RoundRect(r, CornerRadius(top), CornerRadius(top), CornerRadius(bottom), CornerRadius(bottom)),
+                )
+            }
+        }
+        .drawWithContent {
+            // The content travels and scales with its container instead of being uncovered.
+            val r = lerp(start(size), size.toRect(), progress())
+            withTransform({ translate(r.left, r.top); scale(r.width / size.width, r.width / size.width, Offset.Zero) }) { this@drawWithContent.drawContent() }
+            val a = (1f - progress() * 2.4f).coerceIn(0f, 1f)
+            if (a > 0f) drawRect(veil, alpha = a)
+        }
+}
+
 /** Więcej's screens keep the dock, like tabs; detail screens use the whole height. */
 private fun keepsDock(r: Route?) = r == null || r is Route.Project || r == Route.Wishes || r == Route.Games || r == Route.Stats || r == Route.Projects
 
 @Composable
-fun Shell(app: Tend) {
+fun Shell(app: Tend, asked: MutableStateFlow<String?>) {
     var tab by rememberSaveable { mutableStateOf(Tab.fromStored(app.settings.ui.value.startTab)) }
     val tasksState = remember { TasksState() }
     var editing by remember { mutableStateOf<EditTarget?>(null) }
     var focusing by remember { mutableStateOf<Entry<Task>?>(null) }
     var searching by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf<Task?>(null) }
+    var choosing by remember { mutableStateOf(false) }
+    var school by remember { mutableStateOf<LocalDate?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val ui = remember { Ui(app, snackbar) }
     ui.selectTab = { tab = it; ui.stack.clear() }
@@ -132,9 +208,34 @@ fun Shell(app: Tend) {
     fun closeEditor() {
         shellScope.launch { opening.animateTo(0f, spring(dampingRatio = 1f, stiffness = 520f)); editing = null }
     }
+    // Quick add grows out of the + the same way, over the current screen.
+    val popping = remember { Animatable(0f) }
+    fun closeAdd() {
+        shellScope.launch { popping.animateTo(0f, spring(dampingRatio = 1f, stiffness = 700f)); adding = null }
+    }
+    ui.add = { d ->
+        adding = d
+        shellScope.launch { popping.snapTo(0f); popping.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 480f)) }
+    }
+    ui.openTask = { e -> if (School.isBlock(e.id)) school = Dates.parse(e.value.plannedDate) else openEditor(EditTarget.Existing(e)) }
+    ui.focus = { focusing = it }
+    ui.whatNow = { choosing = true }
     val recede = opening.value
+    val show by asked.collectAsStateWithLifecycle()
+    LaunchedEffect(show) {
+        val what = show ?: return@LaunchedEffect
+        asked.value = null
+        // Whatever was open belongs to another errand.
+        editing = null; adding = null; focusing = null; searching = false; choosing = false; school = null
+        when (what) {
+            MainActivity.PLAN -> { ui.selectTab(Tab.PLAN); tasksState.day = Dates.today(); tasksState.week = false }
+            MainActivity.TASKS -> { ui.selectTab(Tab.TASKS); tasksState.hub = HubView.TODAY }
+            MainActivity.WHAT_NOW -> choosing = true
+            else -> app.repo.planNow(Dates.today().minusDays(1), Dates.today().plusDays(1)).first.firstOrNull { it.id == what }?.let(ui.openTask)
+        }
+    }
 
-    BackHandler(top != null && editing == null && focusing == null && !searching) { ui.back() }
+    BackHandler(top != null && editing == null && focusing == null && !searching && adding == null && !choosing) { ui.back() }
     // Alerts and the Live Update need this from Android 13 on; Android itself stops asking after two refusals.
     val askNotifications = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) { askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
@@ -158,13 +259,8 @@ fun Shell(app: Tend) {
                     label = "tab",
                 ) { t ->
                     when (t) {
-                        Tab.INBOX -> InboxScreen(onOpen = { openEditor(EditTarget.Existing(it)) }, onSearch = { searching = true })
-                        Tab.PLAN -> PlanScreen(
-                            tasksState,
-                            onOpen = { openEditor(EditTarget.Existing(it)) },
-                            onAdd = { d, m -> openEditor(EditTarget.New(d, m)) },
-                            onFocus = { focusing = it },
-                        )
+                        Tab.TASKS -> TasksHub(tasksState, onSearch = { searching = true })
+                        Tab.PLAN -> PlanScreen(tasksState)
                         Tab.RHYTHMS -> RhythmsScreen()
                         Tab.MORE -> MoreScreen(onSearch = { searching = true })
                     }
@@ -185,7 +281,7 @@ fun Shell(app: Tend) {
                             Route.Stats -> StatsScreen()
                             Route.Wishes -> WishScreen()
                             Route.Games -> GamesScreen()
-                            Route.Projects -> TasksScreen(tasksState, TaskView.PROJECTS)
+                            Route.Projects -> ProjectsScreen()
                             Route.Settings -> SettingsScreen()
                             is Route.Project -> ProjectScreen(r.id)
                             is Route.Rhythm -> RhythmScreen(r.id)
@@ -208,51 +304,48 @@ fun Shell(app: Tend) {
                         }
                         Spacer(Modifier.weight(1f))
                         CaptureButton(tasksState.dragging != null, tasksState.overTrash) {
-                            openEditor(when {
-                                tab == Tab.INBOX -> EditTarget.New(null, null, inbox = true)
-                                tab == Tab.PLAN -> EditTarget.New(tasksState.day, null)
-                                else -> EditTarget.New(Dates.today(), null)
+                            ui.add(when {
+                                top is Route.Project -> draft(projectId = top.id)
+                                top == null && tab == Tab.TASKS -> tasksState.hub.draft()
+                                top == null && tab == Tab.PLAN && app.settings.ui.value.captureToShownDay -> draft(day = tasksState.day)
+                                else -> draft()
                             })
                         }
                     }
                 }
             }
 
-            if (recede > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f * recede)))
+            // Keeps the status bar readable over scrolled content; everything that opens above covers it.
+            // A project's header has its own colour up there.
+            if (top !is Route.Project) Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Brush.verticalGradient(listOf(Tok.bgTop, Tok.bgTop.copy(alpha = 0.7f)))))
+
+            val shade = maxOf(recede, popping.value).coerceIn(0f, 1f)
+            if (shade > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f * shade)))
 
             editing?.let { t ->
-                var box by remember { mutableStateOf(Rect.Zero) }
-                val (originKey, veilColor) = when (t) {
+                val (originKey, veil) = when (t) {
                     is EditTarget.Existing -> t.entry.id to (t.entry.value.color?.let { Tok.palette(it) } ?: Tok.accent)
                     is EditTarget.New -> "+" to Tok.accent
                 }
-                Box(
-                    Modifier.fillMaxSize().statusBarsPadding().padding(top = 6.dp)
-                        .onGloballyPositioned { box = it.boundsInRoot() }
-                        .graphicsLayer {
-                            val p = opening.value
-                            val full = Rect(0f, 0f, size.width, size.height)
-                            val from = Origins.rects[originKey]?.translate(-box.left, -box.top)
-                                ?: Rect(0f, size.height, size.width, size.height * 2) // nothing to grow from: rise from below
-                            val r = lerp(from, full, p)
-                            val endCorner = 32.dp.toPx()
-                            val startCorner = minOf(from.width, from.height) / 2
-                            val top = androidx.compose.ui.util.lerp(startCorner, endCorner, p)
-                            val bottom = androidx.compose.ui.util.lerp(startCorner, 0f, p)
-                            clip = true
-                            shape = object : Shape {
-                                override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = Outline.Rounded(
-                                    RoundRect(r, CornerRadius(top), CornerRadius(top), CornerRadius(bottom), CornerRadius(bottom)),
-                                )
-                            }
-                        },
-                ) {
+                Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 6.dp).growFrom({ Origins.rects[originKey] }, { opening.value }, veil)) {
                     key(t) { Editor(t) { closeEditor() } }
-                    // The pill's colour covers the editor at first, so it reads as the pill itself growing.
-                    val veil = (1f - opening.value * 2.4f).coerceIn(0f, 1f)
-                    if (veil > 0f) Box(Modifier.fillMaxSize().background(veilColor.copy(alpha = veil)))
                 }
             }
+
+            adding?.let { d ->
+                key(d) {
+                    QuickAddPanel(
+                        d, Modifier.growFrom({ Origins.rects["+"] }, { popping.value }, Tok.accent),
+                        onMore = { closeAdd(); openEditor(EditTarget.New(it)) }, onClose = { closeAdd() },
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                choosing,
+                enter = fadeIn(tween(180)) + slideInVertically(Motion.spatial()) { it / 6 } + scaleIn(Motion.spatial(), initialScale = 0.94f),
+                exit = fadeOut(tween(160)) + slideOutVertically(tween(200)) { it / 6 },
+            ) { WhatNowScreen { choosing = false } }
 
             AnimatedVisibility(
                 focusing != null,
@@ -266,14 +359,12 @@ fun Shell(app: Tend) {
             AnimatedVisibility(searching, enter = fadeIn(tween(160)) + slideInVertically(Motion.spatial()) { it / 10 }, exit = fadeOut(tween(140)) + slideOutVertically(tween(160)) { it / 10 }) {
                 SearchScreen(
                     onClose = { searching = false },
-                    onTask = { searching = false; openEditor(EditTarget.Existing(it)) },
+                    onTask = { searching = false; ui.openTask(it) },
                     onRoute = { searching = false; ui.open(it) },
                 )
             }
 
-            // Keeps the status bar readable over scrolled content.
-            // Focus paints its own colour behind the status bar.
-            if (focusing == null) Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Brush.verticalGradient(listOf(Tok.bgTop, Tok.bgTop.copy(alpha = 0.7f)))))
+            school?.let { d -> SchoolSheet(d) { school = null } }
 
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp)) { data ->
                 Row(

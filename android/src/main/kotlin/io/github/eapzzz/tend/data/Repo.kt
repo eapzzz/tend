@@ -14,17 +14,18 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import tend.core.DayFeed
 import tend.core.Game
 import tend.core.GameStatus
 import tend.core.Kind
 import tend.core.AppPrefs
 import tend.core.Change
 import tend.core.Recurrence
+import tend.core.School
 import tend.core.Scope
 import tend.core.Stored
 import kotlinx.datetime.toKotlinLocalDate
 import tend.core.PREFS_ID
-import tend.core.ParsedTask
 import tend.core.Project
 import tend.core.Rhythm
 import tend.core.RhythmEvent
@@ -35,6 +36,10 @@ import tend.core.Wish
 import tend.core.linkedEventId
 
 data class Entry<T>(val id: String, val updatedAt: Long, val value: T)
+
+/** School days as read-only blocks for the line; they never touch the database. */
+fun DayFeed?.blocks(on: Boolean): List<Entry<Task>> =
+    if (!on) emptyList() else this?.school.orEmpty().mapNotNull { d -> School.block(d)?.let { (id, t) -> Entry(id, 0, t) } }
 
 /** Local-first data access. Every write lands in Room immediately and is marked dirty for sync. */
 class Repo(private val dao: RecordDao, scope: CoroutineScope, private val onChange: () -> Unit) {
@@ -133,25 +138,7 @@ class Repo(private val dao: RecordDao, scope: CoroutineScope, private val onChan
 
     // Tasks
 
-    suspend fun capture(parsed: ParsedTask, defaultDate: LocalDate?, projectOverride: String? = null): String {
-        val projectId = parsed.project?.let { ensureProject(it) } ?: projectOverride
-        val id = newId()
-        put(
-            Kind.TASK, id, Task.serializer(),
-            Task(
-                title = parsed.title,
-                projectId = projectId,
-                priority = parsed.priority,
-                plannedDate = parsed.plannedDate ?: defaultDate?.toString(),
-                plannedTime = parsed.plannedTime,
-                deadline = parsed.deadline,
-                createdAt = now(),
-                tags = parsed.tags,
-                durationMin = parsed.durationMin?.takeIf { parsed.plannedTime != null },
-            ),
-        )
-        return id
-    }
+    suspend fun add(task: Task): String = newId().also { saveTask(it, task.copy(createdAt = now())) }
 
     suspend fun saveTask(id: String, task: Task) = put(Kind.TASK, id, Task.serializer(), task)
 

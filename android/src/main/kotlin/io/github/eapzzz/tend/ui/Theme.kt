@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
+import android.content.Context
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -56,11 +57,14 @@ object Ink {
     val muted get() = Tok.text2
     val faint get() = Tok.text3
     val marigold get() = Tok.accent
-    val onMarigold get() = Tok.onAccent
     val danger get() = Tok.danger
 }
 
 /** A dark Material scheme grown from one colour (Material 3 Expressive's 2025 colour spec). */
+/** The app's colours, also for widgets, which draw without [TendTheme]. */
+fun tendScheme(context: Context, wallpaper: Boolean, accentKey: String): ColorScheme =
+    if (wallpaper) dynamicDarkColorScheme(context) else schemeFrom(Color(Palette.argb[Palette.key(accentKey) ?: Palette.DEFAULT]!!))
+
 private fun schemeFrom(seed: Color): ColorScheme {
     val s = SchemeTonalSpot(Hct.fromInt(android.graphics.Color.argb(255, (seed.red * 255).toInt(), (seed.green * 255).toInt(), (seed.blue * 255).toInt())), true, 0.0, ColorSpec.SpecVersion.SPEC_2025)
     val m = MaterialDynamicColors()
@@ -97,8 +101,7 @@ private val TendShapes = Shapes(
 @Composable
 fun TendTheme(wallpaper: Boolean, accentKey: String, content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val seed = Color(Palette.argb[Palette.key(accentKey) ?: Palette.DEFAULT]!!)
-    val scheme = remember(wallpaper, seed) { if (wallpaper) dynamicDarkColorScheme(context) else schemeFrom(seed) }
+    val scheme = remember(wallpaper, accentKey) { tendScheme(context, wallpaper, accentKey) }
     // Set during composition so everything below reads the new colours in this very frame.
     Tok.follow(scheme)
     SideEffect { Tok.follow(scheme) }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only what Android itself shows: names in the widget picker, Quick Settings and the share menu. -->
+<resources>
+    <string name="widget_today">Dziś</string>
+    <string name="widget_today_about">Co teraz, co dalej i zadania, które odhaczysz bez otwierania aplikacji</string>
+    <string name="widget_add">Dodaj</string>
+    <string name="widget_add_about">Jedno stuknięcie i wpisujesz myśl</string>
+    <string name="add_task">Dodaj zadanie</string>
+</resources>

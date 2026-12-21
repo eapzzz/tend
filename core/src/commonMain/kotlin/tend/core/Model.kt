@@ -46,7 +46,7 @@ data class Task(
     val rhythmId: String? = null,
     /** Optional symbol; without one the row shows its project's. */
     val emoji: String? = null,
-    /** Length on the day timeline; only meaningful with plannedTime. Null or 0 is a moment: a point in time, drawn as a small circle. */
+    /** Length. With a plannedTime null or 0 is a moment, drawn as a small circle; without one it is an estimate. */
     val durationMin: Int? = null,
     /** Palette key (see [Palette]); null uses the project's colour, else the app colour. */
     val color: String? = null,
@@ -105,13 +105,15 @@ data class AppPrefs(
     val firstDayOfWeek: Int = 1,
     val energyOn: Boolean = false,
     val energyLimit: Int = 10,
-    /** "HH:mm" of the daily Replan prompt; null = off. */
-    val replanAt: String? = null,
-    /** "HH:mm" of the morning planning reminder; null = off. */
-    val morningPlanningAt: String? = null,
+    /** A note at the wake-up: school hours, how many tasks, the most important one. */
+    val morningNote: Boolean = false,
+    /** A note an hour before bedtime: what is left and tomorrow's tests. */
+    val eveningNote: Boolean = false,
     val gapHints: Boolean = true,
     /** Wake-up and bedtime that open and close each day of the plan. */
     val day: DayBounds = DayBounds(),
+    /** Draw the school day from the e-diary as a block on the line (see [School]). */
+    val school: Boolean = true,
 )
 
 @Serializable
