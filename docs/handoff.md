@@ -11,7 +11,7 @@ is under way. Stage 1 (0.3) gave `core` (Kotlin Multiplatform), the extended mod
 recurrence and the icon catalogue. The owner rejected 0.3's screens as recoloured
 0.2 layouts, so 0.4 rebuilt the UI from measurements of the reference recording
 (kept local, never committed): `ui/Plan.kt` (day sheet, week grid, month sheet),
-`ui/Editor.kt` (editor, three creation steps and its sheets), `ui/Inbox.kt`,
+`ui/Editor.kt` (editor, three creation steps and its sheets), `ui/Inbox.kt` (gone since 0.7),
 `ui/Focus.kt`, `ui/Sheets.kt`, `ui/Type.kt`, and the tab bar in `ui/Shell.kt`.
 Repo expands repeating tasks into occurrences. Checked on an emulator only.
 0.5 (2026-12-19) added: task alerts and a Live Update for the running task
@@ -39,6 +39,20 @@ Więcej. Checked on an Android 16 emulator only. Unverified: the Live Update chi
 alarm timing on the owner's phone, reading Daybreak's alarm there, the look under the
 owner's own wallpaper colours. The owner's old daily "Pobudka"/"Koniec dnia" series
 still exist in their data until they delete them.
+
+0.7 (2026-12-21) made tasks the second half of the app ([design](superpowers/specs/2026-12-21-capture-and-tasks-design.md),
+C32–C37). `ui/QuickAdd.kt` is the one way to add, also over other apps through
+`CaptureActivity`; `ui/TasksHub.kt` holds Zadania, `ui/TaskLine.kt` the shared task row,
+`ui/Choices.kt` the day/priority/length pickers, `ui/WhatNow.kt` "Co teraz?" and
+`ui/School.kt` the school block and sheet. `ui/Plan.kt` got the day pager and the
+"Bez godziny" stack with drag in both directions. `core` has the order (`TaskOrder`,
+`NextUp`), `School`, `Wakes` and `DayNotes`; the server reads Home Assistant in
+`HomeAssistant.kt` for `GET /api/day`. `widget/` has the Glance widgets, the tile and
+the launcher shortcuts. The 0.2 card screens for tasks are gone; Games, Stats and Settings
+still use the shared `Kit.kt`. Checked on an Android 16 emulator with synthetic data.
+Unverified: live Librus and Daybreak data, widgets and tile on the owner's launcher,
+the Live Update chip, alarm timing, and how the wake-up memory behaves with the real
+Daybreak alarm. Not started: the web companion rebuild (S4), the assistant (S5).
 
 ## Facts to preserve
 

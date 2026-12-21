@@ -70,7 +70,8 @@ transfer, future affordability forecast, or grocery-list module.
 | X05 | Material design and motion. | A Material 3 Expressive system (C29), dark non-black default, a floating dock, responsive motion, and haptics are reviewed as core product behavior. |
 | X11 | Calm by default. | A new user can save a task with only a title; no streaks, badges, or punitive overdue styling; advanced controls appear only once used or requested. |
 | X06 | Customization. | Provide a coherent default plus selected appearance, density, navigation/start-view, filtering, gesture, and reminder preferences. Exact controls are designed progressively, not all exposed on first launch. |
-| X07 | Android entry points. | Support a home-screen task/capture widget and a Quick Settings capture action. These are distinct Android surfaces and must be validated separately. |
+| X07 | Android entry points. | Support home-screen widgets for today and for capture, a Quick Settings capture action, launcher shortcuts and the share menu. These are distinct Android surfaces and must be validated separately. |
+| X12 | School and wake-up feed. | With Home Assistant configured on the server, the school day and wake-ups appear without any entry by the owner and follow substitutions and free days. Without it, or while it is down, everything else works and the last known timetable stays with its age shown. |
 | X08 | Recoverability. | Define data export, service backup/restore, and Android signing-key custody before relying on the app as the owner's primary organizer. |
 | X09 | Accessibility. | Usable touch targets, screen-reader semantics, larger text, contrast, reduced-motion behavior, and keyboard focus are part of UI acceptance. |
 | X10 | Measured speed. | Capture feedback and local persistence meet documented targets on the actual target phone; no unmeasured performance claims. |

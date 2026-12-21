@@ -100,13 +100,24 @@ be locally scheduled until received.
 Completion and snooze actions must operate on a stable occurrence, tolerate repeated
 delivery, and update the same local data used by the app and widgets.
 
+## School and wake-up (Home Assistant)
+
+`GET /api/day` returns `DayFeed` (`core` `School.kt`): school days with lessons and
+their changes, announced tests, wake-ups by date, a status and the fetch time. The
+server reads two calendars and one sensor from Home Assistant with a long-lived token
+of a non-administrator user, caches for five minutes and keeps the last good answer as
+`stale`. The phone caches the feed and draws the school block from it; nothing is
+stored as a task or synced. Setup: [self-hosting](../operations/self-hosting.md).
+
 ## Android entry points
 
 - **Quick Settings tile:** a compact frequent action, initially task capture.
   Respect lock-state and current activity/dialog launch restrictions. This is the
   top pull-down panel mentioned by the owner.
-- **Home-screen widget:** glanceable task information and/or capture, with explicit
-  action targets and predictable local updates. Consider rhythm widgets later.
+- **Home-screen widgets** (Glance): "Dziś" shows the current or next thing and the rest
+  of the day with working checks; "Dodaj" opens quick add. They redraw when their
+  content changes, at every start and end on the line, and at midnight. Consider rhythm
+  widgets later.
 - **Launcher shortcut and share target:** quick capture from the launcher or shared
   text/links. Preserve the source link without making remote fetching mandatory.
 
