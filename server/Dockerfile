@@ -14,5 +14,6 @@ COPY --from=build /src/server/build/install/server /app
 USER tend
 ENV TEND_DB_PATH=/data/tend.db PORT=8080
 EXPOSE 8080
-HEALTHCHECK --interval=1m --timeout=5s CMD ["sh", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /healthz HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q ok <&3"]
+# bash, because /dev/tcp is its feature and sh is dash here.
+HEALTHCHECK --interval=1m --timeout=5s CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /healthz HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q ok <&3"]
 ENTRYPOINT ["/app/bin/server"]
