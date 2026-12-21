@@ -34,6 +34,8 @@ Environment variables (live values in the host's `.env`, never in Git):
 | `TEND_ACCESS_TEAM_DOMAIN` / `TEND_ACCESS_AUD` | Cloudflare Access JWT verification. |
 | `TEND_DEV_NO_AUTH` | `true` only for local development. |
 | `TEND_SURE_URL` / `TEND_SURE_API_KEY` / `TEND_SURE_ACCOUNT_ID` | Sure balance (optional). |
+| `TEND_HA_URL` / `TEND_HA_TOKEN` | Home Assistant address and a long-lived token for `GET /api/day` (optional). Tend only reads, but Home Assistant tokens have no read-only scope: create the token for a separate non-admin user. |
+| `TEND_HA_TIMETABLE` / `TEND_HA_AGENDA` / `TEND_HA_WAKE` | Entity names of the lesson calendar, the test calendar and the wake-up plan sensor; leave one empty to skip it. |
 | `TEND_STEAM_API_KEY` / `TEND_STEAM_ID` | Steam enrichment (optional, planned for M5). |
 | `TEND_FCM_CREDENTIALS` | Path to a Firebase service-account file (optional, planned for M4). |
 

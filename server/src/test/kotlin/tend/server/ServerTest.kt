@@ -8,6 +8,10 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
 import java.io.File
 import java.nio.file.Files
@@ -16,7 +20,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import tend.core.DayFeed
+import tend.core.Exam
 import tend.core.Kind
+import tend.core.Lesson
+import tend.core.LessonChange
 import tend.core.ParsedTask
 import tend.core.PullResponse
 import tend.core.PushRequest
@@ -116,5 +124,71 @@ class ApiTest {
         assertFailsWith<IllegalArgumentException> {
             testApplication { application { tend(cfg().copy(devNoAuth = false)) }; client.get("/healthz") }
         }
+    }
+}
+
+/** Home Assistant played by a test server; every name and subject here is made up. */
+class HomeAssistantTest {
+    private fun lesson(day: String, start: String, end: String, subject: String, description: String = "A. Nauczyciel") =
+        """{"summary":"$subject","description":"$description","location":"12","start":{"dateTime":"${day}T$start:00+01:00"},"end":{"dateTime":"${day}T$end:00+01:00"}}"""
+
+    private val timetable = "[" + listOf(
+        lesson("2026-12-21", "08:20", "09:05", "matematyka (zastępstwo)", "B. Nauczyciel\\nZastępstwo za: Fizyka, C. Nauczyciel"),
+        lesson("2026-12-21", "07:30", "08:15", "plastyka (odwołane)"),
+        lesson("2026-12-21", "09:15", "10:00", "Język obcy", "A. Nauczyciel\\nKartkówka: słówka"),
+    ).joinToString(",") + "]"
+    private val agenda = """[
+        {"summary":"[kartkówka] Język obcy: słówka z rozdz","description":"09:15 · słówka z rozdziału: dom","start":{"date":"2026-12-21"}},
+        {"summary":"[kartkówka] Język obcy: słówka z rozdz","description":"10:10 · słówka z rozdziału: dom","start":{"date":"2026-12-21"}},
+        {"summary":"[wycieczka] Muzeum","start":{"date":"2026-12-22"}}]"""
+    private val wake = """{"state":"ready","attributes":{"plans":[{"date":"2026-12-22","start":"2026-12-22T05:55:00+01:00"}]}}"""
+
+    private val config = Config(haUrl = "", haToken = "t", haTimetable = "calendar.lessons", haAgenda = "calendar.tests", haWake = "sensor.wake")
+    private val today = LocalDate.of(2026, 12, 21)
+
+    @Test fun readsLessonsTestsAndWakeUps() = testApplication {
+        routing {
+            get("/api/calendars/calendar.lessons") {
+                assertEquals("Bearer t", call.request.headers["Authorization"])
+                assertEquals("2026-12-14T00:00:00Z", call.request.queryParameters["start"])
+                call.respondText(timetable)
+            }
+            get("/api/calendars/calendar.tests") { call.respondText(agenda) }
+            get("/api/states/sensor.wake") { call.respondText(wake) }
+        }
+        val feed = HomeAssistant(client, config).day(1_000_000, today)
+        assertEquals("ok", feed.status)
+        assertEquals(
+            listOf(
+                Lesson("07:30", "08:15", "Plastyka", "12", LessonChange.CANCELLED),
+                Lesson("08:20", "09:05", "Matematyka", "12", LessonChange.SUBSTITUTION),
+                Lesson("09:15", "10:00", "Język obcy", "12", test = "Kartkówka: słówka"),
+            ),
+            feed.school.single().lessons,
+        )
+        assertEquals(listOf(Exam("2026-12-21", "kartkówka", "Język obcy", "słówka z rozdziału: dom", "09:15")), feed.exams)
+        assertEquals(mapOf("2026-12-22" to "05:55"), feed.wakes)
+    }
+
+    @Test fun keepsTheLastGoodAnswerAsStaleAndDoesNotHammer() = testApplication {
+        var up = true
+        var asked = 0
+        routing {
+            get("/api/calendars/calendar.lessons") { asked++; if (up) call.respondText(timetable) else call.respond(HttpStatusCode.BadGateway) }
+        }
+        val home = HomeAssistant(client, config.copy(haAgenda = "", haWake = ""))
+        val good = home.day(1_000_000, today)
+        up = false
+        assertEquals(good, home.day(1_000_000 + 60_000, today), "within five minutes nothing is asked again")
+        assertEquals(1, asked)
+        val stale = home.day(1_000_000 + 6 * 60_000, today)
+        assertEquals("stale", stale.status)
+        assertEquals(good.school, stale.school)
+        assertEquals(1_000_000, stale.fetchedAt)
+    }
+
+    @Test fun offByDefaultAndHonestAboutErrors() = testApplication {
+        assertEquals(DayFeed("unconfigured"), HomeAssistant(client, Config()).day())
+        assertEquals("error", HomeAssistant(client, config).day(1_000_000, today).status)
     }
 }

@@ -46,6 +46,12 @@ data class Config(
     val sureUrl: String? = null,
     val sureApiKey: String = "",
     val sureAccountId: String = "",
+    val haUrl: String? = null,
+    val haToken: String = "",
+    /** Entity names: the lesson and test calendars, and Daybreak's status sensor. Each is optional. */
+    val haTimetable: String = "",
+    val haAgenda: String = "",
+    val haWake: String = "",
 ) {
     companion object {
         fun fromEnv(env: Map<String, String> = System.getenv()) = Config(
@@ -57,6 +63,11 @@ data class Config(
             sureUrl = env["TEND_SURE_URL"]?.ifBlank { null },
             sureApiKey = env["TEND_SURE_API_KEY"].orEmpty(),
             sureAccountId = env["TEND_SURE_ACCOUNT_ID"].orEmpty(),
+            haUrl = env["TEND_HA_URL"]?.ifBlank { null },
+            haToken = env["TEND_HA_TOKEN"].orEmpty(),
+            haTimetable = env["TEND_HA_TIMETABLE"].orEmpty(),
+            haAgenda = env["TEND_HA_AGENDA"].orEmpty(),
+            haWake = env["TEND_HA_WAKE"].orEmpty(),
         )
     }
 }
@@ -76,6 +87,7 @@ fun Application.tend(config: Config, db: Db = Db(config.dbPath)) {
 
     val http = HttpClient(CIO)
     val sure = Sure(http, config)
+    val home = HomeAssistant(http, config)
 
     install(ContentNegotiation) { json(TendJson) }
     install(StatusPages) {
@@ -119,6 +131,7 @@ fun Application.tend(config: Config, db: Db = Db(config.dbPath)) {
                     call.respond(QuickAdd.parse(call.receive<ParseRequest>().text, today))
                 }
                 get("/balance") { call.respond(sure.balance()) }
+                get("/day") { call.respond(home.day()) }
                 get("/export") {
                     call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"tend-export-${LocalDate.now()}.json\"")
                     call.respond(db.all())
