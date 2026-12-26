@@ -95,6 +95,9 @@ class SyncClient(private val repo: Repo, private val settings: Settings) {
         else if (feed.fetchedAt != null) settings.saveFeed(feed)
     }
 
+    /** One question to the owner's server for a mini-app; blocks, so call it off the main thread. */
+    fun ask(path: String, json: String? = null): String = call(settings.server.value ?: throw IOException("Brak serwera w ustawieniach"), path, json)
+
     private fun call(server: ServerConfig, path: String, json: String? = null): String {
         val req = Request.Builder().url(server.url + path).apply {
             if (server.clientId.isNotBlank()) {

@@ -22,7 +22,7 @@ android {
         // F-Droid offers an update only when versionCode grows, so every build takes its build time.
         val built = ZonedDateTime.now(ZoneId.of("Europe/Warsaw"))
         versionCode = (built.toEpochSecond() - 1_767_222_000).toInt() // seconds since 2026-01-01 00:00 Warsaw
-        versionName = "0.7 (" + built.format(DateTimeFormatter.ofPattern("d.MM HH:mm")) + ")"
+        versionName = "0.8 (" + built.format(DateTimeFormatter.ofPattern("d.MM HH:mm")) + ")"
     }
 
     // The release key stays outside the repo; its path and passwords live in the gitignored local.properties.
@@ -37,8 +37,10 @@ android {
     }
     buildTypes {
         // Installs next to the real app, so it can hold synthetic data without touching the owner's.
-        debug { applicationIdSuffix = ".dev" }
+        // x86_64 is the emulator; the map engine is native code, so each ABI adds about 11 MB.
+        debug { applicationIdSuffix = ".dev"; ndk { abiFilters += listOf("arm64-v8a", "x86_64") } }
         release {
+            ndk { abiFilters += "arm64-v8a" }
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -74,4 +76,5 @@ dependencies {
     implementation(libs.glance.material3)
     implementation(libs.coil.compose)
     implementation(libs.coil.okhttp)
+    implementation(libs.maplibre)
 }

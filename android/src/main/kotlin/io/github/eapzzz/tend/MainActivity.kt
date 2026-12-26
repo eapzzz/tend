@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
         const val TASKS = "tasks"
         const val WHAT_NOW = "now"
 
-        /** Opens the app at [show]: one of the names above or a task's ID. */
+        /** Opens the app at [show]: one of the names above, a link such as "mini/cash" or a task's ID. */
         fun intent(context: Context, show: String): Intent = Intent(context, MainActivity::class.java)
             .setAction(Intent.ACTION_VIEW).putExtra(SHOW, show)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)

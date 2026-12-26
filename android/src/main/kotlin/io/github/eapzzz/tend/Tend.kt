@@ -1,6 +1,7 @@
 package io.github.eapzzz.tend
 
 import android.app.Application
+import io.github.eapzzz.tend.cash.Cash
 import io.github.eapzzz.tend.data.NextAlarm
 import io.github.eapzzz.tend.data.Repo
 import io.github.eapzzz.tend.data.Settings
@@ -26,6 +27,8 @@ class Tend : Application() {
     lateinit var repo: Repo
     lateinit var sync: SyncClient
     lateinit var alarm: NextAlarm
+    /** The Wpłatomaty mini-app; nothing of it exists until someone opens it. */
+    val cash by lazy { Cash(this) }
 
     override fun onCreate() {
         super.onCreate()

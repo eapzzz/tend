@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.eapzzz.tend.data.Entry
+import io.github.eapzzz.tend.ui.mini.MiniApps
 import java.text.Normalizer
 import tend.core.Task
 
@@ -72,6 +73,7 @@ fun SearchScreen(onClose: () -> Unit, onTask: (Entry<Task>) -> Unit, onRoute: (R
     val q = fold(query.trim())
     val hits = remember(q, tasks, done, rhythms, wishes, projects) {
         if (q.isEmpty()) emptyList() else buildList<Hit> {
+            MiniApps.all.filter { m -> fold(m.title).contains(q) || q.length > 2 && m.words.any { it.startsWith(q) } }.forEach { add(Hit.Other(it.glyph, null, it.title, "Miniaplikacja", Route.Mini(it.id))) }
             (tasks + done).filter { it.value.parentId == null && (fold(it.value.title).contains(q) || fold(it.value.notes).contains(q)) }
                 .sortedWith(compareBy<Entry<Task>> { it.value.completedAt != null }.thenByDescending { it.value.plannedDate ?: "9" })
                 .take(40).forEach { add(Hit.TaskHit(it)) }

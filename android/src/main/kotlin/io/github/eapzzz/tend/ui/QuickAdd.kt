@@ -202,6 +202,8 @@ fun QuickAddPanel(start: Task, grow: Modifier, onMore: (Task) -> Unit, onClose: 
         base = draft().copy(plannedDate = from.plannedDate, projectId = from.projectId, priority = start.priority)
         Unsent.text = ""
         write("")
+        // A task made from a place is one errand, not the start of a list.
+        if (start.link != null) { ui.toast("Dodane: ${flown.first}"); onClose() }
     }
 
     BackHandler { if (tray != null) tray = null else close() }

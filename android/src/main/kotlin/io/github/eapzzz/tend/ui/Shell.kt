@@ -85,6 +85,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -97,6 +98,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.eapzzz.tend.MainActivity
 import io.github.eapzzz.tend.Tend
 import io.github.eapzzz.tend.data.Entry
+import io.github.eapzzz.tend.ui.mini.MiniApps
+import io.github.eapzzz.tend.ui.mini.MiniHost
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -195,7 +198,10 @@ fun Shell(app: Tend, asked: MutableStateFlow<String?>) {
     val snackbar = remember { SnackbarHostState() }
     val ui = remember { Ui(app, snackbar) }
     ui.selectTab = { tab = it; ui.stack.clear() }
-    val top = ui.stack.lastOrNull()
+    // A mini-app lies over everything else; what it was opened from waits below untouched.
+    val mini = ui.stack.lastOrNull() as? Route.Mini
+    val top = ui.stack.lastOrNull { it !is Route.Mini }
+    var covered by remember { mutableStateOf(false) }
     val calm = app.settings.ui.collectAsStateWithLifecycle().value.reducedMotion // LocalUi is not provided yet here
     reducedMotionFlag = calm
     // The editor grows out of the tapped pill (or the +) and shrinks back into it: Material's container transform.
@@ -231,11 +237,11 @@ fun Shell(app: Tend, asked: MutableStateFlow<String?>) {
             MainActivity.PLAN -> { ui.selectTab(Tab.PLAN); tasksState.day = Dates.today(); tasksState.week = false }
             MainActivity.TASKS -> { ui.selectTab(Tab.TASKS); tasksState.hub = HubView.TODAY }
             MainActivity.WHAT_NOW -> choosing = true
-            else -> app.repo.planNow(Dates.today().minusDays(1), Dates.today().plusDays(1)).first.firstOrNull { it.id == what }?.let(ui.openTask)
+            else -> if (!ui.openLink(what)) app.repo.planNow(Dates.today().minusDays(1), Dates.today().plusDays(1)).first.firstOrNull { it.id == what }?.let(ui.openTask)
         }
     }
 
-    BackHandler(top != null && editing == null && focusing == null && !searching && adding == null && !choosing) { ui.back() }
+    BackHandler(ui.stack.isNotEmpty() && editing == null && focusing == null && !searching && adding == null && !choosing) { ui.back() }
     // Alerts and the Live Update need this from Android 13 on; Android itself stops asking after two refusals.
     val askNotifications = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) { askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
@@ -247,7 +253,8 @@ fun Shell(app: Tend, asked: MutableStateFlow<String?>) {
                     // The screen behind the editor sinks back a touch.
                     val s = 1f - 0.04f * recede
                     scaleX = s; scaleY = s
-                },
+                    alpha = if (covered) 0f else 1f
+                }.then(if (covered) Modifier.clearAndSetSemantics {} else Modifier),
             ) {
                 // Fade through between tabs, as Material navigates between peers.
                 AnimatedContent(
@@ -286,6 +293,7 @@ fun Shell(app: Tend, asked: MutableStateFlow<String?>) {
                             is Route.Project -> ProjectScreen(r.id)
                             is Route.Rhythm -> RhythmScreen(r.id)
                             is Route.Game -> GameScreen(r.id)
+                            is Route.Mini -> Unit
                         }
                     }
                 }
@@ -318,6 +326,12 @@ fun Shell(app: Tend, asked: MutableStateFlow<String?>) {
             // Keeps the status bar readable over scrolled content; everything that opens above covers it.
             // A project's header has its own colour up there.
             if (top !is Route.Project) Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Brush.verticalGradient(listOf(Tok.bgTop, Tok.bgTop.copy(alpha = 0.7f)))))
+
+            mini?.let { m ->
+                val app = MiniApps.of(m.id) ?: return@let
+                key(m.id) { MiniHost(app, m.path, { Origins.rects["mini:${m.id}"] }, onCover = { covered = it }) { covered = false; ui.stack.remove(ui.stack.lastOrNull { it is Route.Mini && it.id == m.id }) } }
+            }
+            LaunchedEffect(mini == null) { if (mini == null) covered = false }
 
             val shade = maxOf(recede, popping.value).coerceIn(0f, 1f)
             if (shade > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f * shade)))
@@ -366,7 +380,7 @@ fun Shell(app: Tend, asked: MutableStateFlow<String?>) {
 
             school?.let { d -> SchoolSheet(d) { school = null } }
 
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp)) { data ->
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (mini != null) 10.dp else 96.dp)) { data ->
                 Row(
                     Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.inverseSurface)
                         .padding(start = 18.dp, end = 6.dp).height(52.dp),

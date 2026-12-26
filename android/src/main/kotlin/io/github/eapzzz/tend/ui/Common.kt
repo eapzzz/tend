@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import io.github.eapzzz.tend.Tend
 import io.github.eapzzz.tend.data.Entry
 import io.github.eapzzz.tend.data.blocks
+import io.github.eapzzz.tend.ui.mini.MiniApps
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 import kotlinx.datetime.toKotlinLocalDate
@@ -49,6 +50,8 @@ sealed interface Route {
     data class Rhythm(val id: String) : Route
     data class Game(val id: String) : Route
     data object Settings : Route
+    /** A tool with a screen of its own, see [MiniApps]; [path] is a place inside it. */
+    data class Mini(val id: String, val path: String? = null) : Route
 }
 
 /** What every screen needs: data, a scope that outlives the screen, navigation, task actions and undo. */
@@ -66,6 +69,15 @@ class Ui(val app: Tend, private val snackbar: SnackbarHostState?) {
 
     fun open(r: Route) { stack.add(r) }
     fun back() { stack.removeLastOrNull() }
+
+    /** Follows a link such as "mini/cash/<machine>"; false when nothing here knows it. */
+    fun openLink(link: String): Boolean {
+        val (kind, id, path) = link.split("/", limit = 3).let { Triple(it[0], it.getOrNull(1), it.getOrNull(2)) }
+        if (kind != "mini" || id == null || MiniApps.of(id) == null) return false
+        if ((stack.lastOrNull() as? Route.Mini)?.id == id) stack.removeAt(stack.lastIndex)
+        open(Route.Mini(id, path))
+        return true
+    }
 
     fun launch(block: suspend () -> Unit) {
         app.scope.launch { block() }

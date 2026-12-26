@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.eapzzz.tend.data.Entry
+import io.github.eapzzz.tend.ui.mini.MiniApps
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
@@ -219,7 +220,7 @@ fun Editor(target: EditTarget, onClose: () -> Unit) {
         // ------------------------------------------------ body
         DetailsStep(
             task, look, look.children[id].orEmpty(), today, prefs.energyOn, isNew, scroll, Modifier.weight(1f),
-            onTask = { task = it }, onSheet = { sheet = it },
+            onTask = { task = it }, onSheet = { sheet = it }, onLink = { close(); ui.openLink(it) },
             onDelete = { if (before?.seriesId != null) askScope = "delete" else { ui.launch { ui.repo.deleteTask(Entry(id, 0, before!!)) }; ui.undoable("Usunięte: ${before!!.title}") { ui.repo.restoreTask(Entry(id, 0, before)) }; onClose() } },
         )
         if (isNew) Box(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -426,7 +427,7 @@ internal fun TimeWheel(startMin: Int, len: Int, onChange: (Int) -> Unit) {
 @Composable
 private fun DetailsStep(
     task: Task, look: TaskLookup, children: List<Entry<Task>>, today: LocalDate, energyOn: Boolean, isNew: Boolean, scroll: androidx.compose.foundation.ScrollState, modifier: Modifier,
-    onTask: (Task) -> Unit, onSheet: (String) -> Unit, onDelete: () -> Unit,
+    onTask: (Task) -> Unit, onSheet: (String) -> Unit, onLink: (String) -> Unit, onDelete: () -> Unit,
 ) {
     val ui = LocalUi.current
     val haptics = rememberHaptics()
@@ -459,6 +460,11 @@ private fun DetailsStep(
             if (energyOn) Chip("bolt", energyLabel(task.energy)) { onSheet("energy") }
         }
         Spacer(Modifier.height(14.dp))
+        val app = task.link?.split("/")?.getOrNull(1)?.let { MiniApps.of(it) }
+        if (app != null && !isNew) {
+            CardGroup { CardRow(app.glyph, "Pokaż w: ${app.title}", glyphTint = app.hue, onClick = { onLink(task.link!!) }) }
+            Spacer(Modifier.height(14.dp))
+        }
         // Steps made in 0.2 are tasks of their own; they stay here until they are done.
         if (children.isNotEmpty()) {
             CardGroup { children.sortedBy { it.value.createdAt }.forEach { c ->

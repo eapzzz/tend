@@ -1,0 +1,243 @@
+package io.github.eapzzz.tend.cash
+
+import android.content.Context
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import io.github.eapzzz.tend.Tend
+import java.io.IOException
+import java.io.File
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import tend.core.TendJson
+import tend.core.cash.CashBank
+import tend.core.cash.CashFeed
+import tend.core.cash.CashPlace
+import tend.core.cash.CashPoint
+import tend.core.cash.CashRules
+import tend.core.cash.CashSource
+import tend.core.cash.WalkTile
+
+/** One account the owner pays into. */
+@Serializable
+data class Own(val bank: String = "mbank", val account: String = "mozliwosci")
+
+@Serializable
+data class CashChoice(
+    val mine: List<Own> = listOf(Own()),
+    val active: Int = 0,
+    /** Also machines the bank's documents say nothing about. */
+    val unsure: Boolean = false,
+) {
+    val now get() = mine.getOrNull(active) ?: mine.firstOrNull() ?: Own()
+}
+
+/** The last answer, only for the line on the tile in Więcej. */
+@Serializable
+data class CashGlance(val minutes: Int, val exact: Boolean, val free: Boolean, val at: Long)
+
+data class CashStatus(val running: Boolean = false, val error: String? = null, val at: Long? = null)
+
+/** Everything the Wpłatomaty mini-app keeps: machines, rules, the owner's marks, footpaths. Created on first use. */
+class Cash(private val app: Tend) {
+    private val prefs = app.getSharedPreferences("cash", Context.MODE_PRIVATE)
+    private val dao by lazy { CashDatabase.open(app).dao() }
+    private val syncing = Mutex()
+    private val marking = Mutex()
+
+    private val _points = MutableStateFlow<List<CashPoint>?>(null)
+    /** Null until the first read of the database. */
+    val points: StateFlow<List<CashPoint>?> = _points
+    private val _rules = MutableStateFlow(CashRules())
+    val rules: StateFlow<CashRules> = _rules
+    private val _sources = MutableStateFlow<List<CashSource>>(emptyList())
+    val sources: StateFlow<List<CashSource>> = _sources
+    private val _choice = MutableStateFlow(read<CashChoice>("choice") ?: CashChoice())
+    val choice: StateFlow<CashChoice> = _choice
+    val status = MutableStateFlow(CashStatus(at = prefs.getLong("synced", 0).takeIf { it > 0 }))
+    val marks: Flow<Map<String, Mark>> by lazy { dao.marks().map { list -> list.associateBy { it.id } } }
+
+    private inline fun <reified T> read(key: String): T? = prefs.getString(key, null)?.let { runCatching { TendJson.decodeFromString<T>(it) }.getOrNull() }
+    private inline fun <reified T> write(key: String, value: T) = prefs.edit().putString(key, TendJson.encodeToString(value)).apply()
+
+    /** What the phone already has, then what is new. Safe to call each time the screen opens. */
+    fun open() {
+        prefs.edit().putLong("opened", System.currentTimeMillis()).apply()
+        app.scope.launch {
+            load()
+            if (System.currentTimeMillis() - (status.value.at ?: 0) > 6 * HOUR || points.value.isNullOrEmpty()) sync()
+        }
+        if (app.settings.server.value != null) WorkManager.getInstance(app).enqueueUniquePeriodicWork(
+            WORK, ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<CashWorker>(24, TimeUnit.HOURS)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build()).build(),
+        )
+    }
+
+    private suspend fun load() {
+        if (_points.value != null) return
+        withContext(Dispatchers.IO) {
+            read<CashRules>("rules")?.let { _rules.value = it }
+            read<List<CashSource>>("sources")?.let { _sources.value = it }
+            _points.value = dao.points().map { it.point() }
+        }
+    }
+
+    /** Opened in the last two weeks; otherwise the daily job is not worth a megabyte. */
+    fun inUse() = System.currentTimeMillis() - prefs.getLong("opened", 0) < 14 * 24 * HOUR
+
+    /** Asks for changes since the last time. [ask] first makes the server look at the sources again. */
+    suspend fun sync(ask: Boolean = false): Boolean = syncing.withLock {
+        if (app.settings.server.value == null) return@withLock false
+        load()
+        status.value = status.value.copy(running = true, error = null)
+        val result = runCatching {
+            if (ask) request("/api/cash/refresh", "{}")
+            var since = prefs.getLong("seq", 0)
+            var full = false
+            val rows = ArrayList<PointRow>(); val gone = ArrayList<String>()
+            var last: CashFeed
+            do {
+                last = page(since)
+                full = full || last.full
+                last.points.mapTo(rows) { it.row() }; gone += last.gone
+                since = last.seq
+            } while (last.hasMore)
+            // A server that lost a source must not take machines this phone still knows.
+            val shrunk = full && rows.size < points.value.orEmpty().size * 0.7 && last.sources.any { it.status == "none" }
+            if (!shrunk) {
+                withContext(Dispatchers.IO) { dao.apply(full, rows, gone) }
+                prefs.edit().putLong("seq", since).apply()
+                if (full || rows.isNotEmpty() || gone.isNotEmpty()) _points.value = withContext(Dispatchers.IO) { dao.points().map { it.point() } }
+            }
+            _rules.value = last.rules; write("rules", last.rules)
+            _sources.value = last.sources; write("sources", last.sources)
+        }
+        val now = System.currentTimeMillis()
+        if (result.isSuccess) prefs.edit().putLong("synced", now).apply()
+        status.value = CashStatus(at = if (result.isSuccess) now else status.value.at, error = result.exceptionOrNull()?.let { if (it is CancellationException) null else reason(it) })
+        result.isSuccess
+    }
+
+    /** The very first question makes the server collect the lists, which takes it some ten seconds. */
+    private suspend fun page(since: Long): CashFeed {
+        repeat(12) {
+            val feed = TendJson.decodeFromString(CashFeed.serializer(), request("/api/cash?since=$since"))
+            if (feed.status != "loading") return feed
+            delay(5_000)
+        }
+        throw IllegalStateException("Serwer dopiero zbiera listę wpłatomatów. Spróbuj za parę minut.")
+    }
+
+    private fun reason(e: Throwable) = when {
+        "404" in e.message.orEmpty() -> "Twój serwer Tend nie zna jeszcze wpłatomatów. Trzeba go zaktualizować."
+        // SyncClient throws plain ones with a text for the owner; the network throws its own kinds, in English.
+        e is IOException && e.javaClass != IOException::class.java -> "Brak połączenia z serwerem"
+        e is IOException || e is IllegalStateException -> e.message ?: "Nie udało się odświeżyć listy"
+        else -> "Nie udało się odświeżyć listy"
+    }
+
+    private suspend fun request(path: String, json: String? = null): String = runInterruptible(Dispatchers.IO) { app.sync.ask(path, json) }
+
+    fun choose(change: (CashChoice) -> CashChoice) { _choice.value = change(_choice.value); write("choice", _choice.value) }
+
+    // --- the owner's marks
+
+    fun mark(id: String, change: (Mark) -> Mark) {
+        // One at a time: a note saves on every letter.
+        app.scope.launch {
+            marking.withLock {
+                val next = change(dao.mark(id) ?: Mark(id))
+                if (next.empty) dao.forget(id) else dao.save(next)
+            }
+        }
+    }
+
+    fun favourite(point: CashPoint, on: Boolean) = mark(point.id) { it.copy(favourite = on, known = if (on) TendJson.encodeToString(point) else null) }
+
+    /** Opened its details: goes to the recent ones, and a favourite's changes count as noticed. */
+    fun seen(point: CashPoint) = mark(point.id) { it.copy(seenAt = System.currentTimeMillis(), known = if (it.favourite) TendJson.encodeToString(point) else null) }
+
+    // --- footpaths and places
+
+    private val paths = File(app.cacheDir, "cash-paths")
+    private val tiles = object : LinkedHashMap<Pair<Int, Int>, WalkTile>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<Int, Int>, WalkTile>?) = size > 9
+    }
+
+    /** Footpaths of one map tile from memory, the phone's storage or the server; null when none has them. */
+    suspend fun tile(x: Int, y: Int): WalkTile? {
+        synchronized(tiles) { tiles[x to y] }?.let { return it }
+        val file = File(paths, "$x-$y.gz")
+        val saved = withContext(Dispatchers.IO) { if (file.exists()) runCatching { GZIPInputStream(file.inputStream()).use { it.readBytes().decodeToString() } }.getOrNull() else null }
+        val fresh = saved != null && System.currentTimeMillis() - file.lastModified() < 60 * 24 * HOUR
+        val text = if (fresh) saved else try {
+            request("/api/cash/paths/$x/$y").also { t ->
+                withContext(Dispatchers.IO) { paths.mkdirs(); GZIPOutputStream(file.outputStream()).use { it.write(t.encodeToByteArray()) } }
+            }
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { saved }
+        return withContext(Dispatchers.Default) { text?.let { runCatching { TendJson.decodeFromString(WalkTile.serializer(), it) }.onFailure { file.delete() }.getOrNull() } }
+            ?.also { synchronized(tiles) { tiles[x to y] = it } }
+    }
+
+    /** Streets and places. The area is rounded here already, so the exact position never leaves the phone. */
+    suspend fun places(q: String, lat: Double?, lon: Double?): List<CashPlace> {
+        fun tenth(v: Double) = Math.round(v * 10) / 10.0
+        val near = if (lat != null && lon != null) "&lat=${tenth(lat)}&lon=${tenth(lon)}" else ""
+        return TendJson.decodeFromString(ListSerializer(CashPlace.serializer()), request("/api/cash/places?q=${URLEncoder.encode(q, "UTF-8")}$near"))
+    }
+
+    // --- small things for the next time
+
+    var glance: CashGlance?
+        get() = read("glance")
+        set(v) { if (v != null) write("glance", v) }
+
+    /** Where the map starts before the phone knows where it is: a rounded area, always overwritten. */
+    var area: Pair<Double, Double>
+        get() = prefs.getString("area", null)?.split(",")?.mapNotNull { it.toDoubleOrNull() }?.takeIf { it.size == 2 }?.let { it[0] to it[1] } ?: (52.23 to 21.01)
+        set(v) {
+            fun r(d: Double) = Math.round(d * 100) / 100.0
+            prefs.edit().putString("area", "${r(v.first)},${r(v.second)}").apply()
+        }
+
+    companion object {
+        private const val HOUR = 3_600_000L
+        const val WORK = "cash-daily"
+
+        /** For the tile: reads one small preference, never the database. */
+        fun glance(context: Context): CashGlance? = context.getSharedPreferences("cash", Context.MODE_PRIVATE).getString("glance", null)
+            ?.let { runCatching { TendJson.decodeFromString<CashGlance>(it) }.getOrNull() }
+    }
+}
+
+/** The chosen bank, when the rules know it. */
+fun CashRules.bank(own: Own): CashBank? = banks.firstOrNull { it.id == own.bank } ?: banks.firstOrNull()
+
+class CashWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val cash = (applicationContext as Tend).cash
+        if (!cash.inUse()) { WorkManager.getInstance(applicationContext).cancelUniqueWork(Cash.WORK); return Result.success() }
+        return if (cash.sync()) Result.success() else Result.retry()
+    }
+}

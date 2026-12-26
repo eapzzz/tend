@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -38,10 +39,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.graphics.shapes.RoundedPolygon
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.eapzzz.tend.ui.mini.MiniApps
 import java.time.ZoneId
 import tend.core.GameStatus
 import tend.core.coverage
@@ -76,32 +80,19 @@ fun MoreScreen(onSearch: () -> Unit = {}) {
             Text("Szukaj w Tend", style = Ty.row, color = Tok.text2)
         }
         Spacer(Modifier.height(18.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Tile(
-                "Zakupy", "shopping_bag", MaterialShapes.Cookie9Sided.toShape(), Hue.of("coral").color, 0,
-                when { wishes.isEmpty() -> "Lista życzeń"; affordable > 0 -> "Stać cię na $affordable z ${wishes.size}"; else -> "${wishes.size} na liście" },
-                Modifier.weight(1f),
-            ) { ui.open(Route.Wishes) }
-            Tile(
-                "Gry", "sports_esports", MaterialShapes.Clover4Leaf.toShape(), Hue.of("deepblue").color, 1,
-                playing.firstOrNull()?.let { "Grasz: ${it.value.title}" } ?: if (games.isEmpty()) "Co grasz i co czeka" else "${games.count { it.value.status == GameStatus.QUEUED }} czeka",
-                Modifier.weight(1f),
-            ) { ui.open(Route.Games) }
+        val tiles = listOf(
+            Tile("Zakupy", "shopping_bag", MaterialShapes.Cookie9Sided, Hue.of("coral").color, when { wishes.isEmpty() -> "Lista życzeń"; affordable > 0 -> "Stać cię na $affordable z ${wishes.size}"; else -> "${wishes.size} na liście" }, Route.Wishes),
+            Tile("Gry", "sports_esports", MaterialShapes.Clover4Leaf, Hue.of("deepblue").color, playing.firstOrNull()?.let { "Grasz: ${it.value.title}" } ?: if (games.isEmpty()) "Co grasz i co czeka" else "${games.count { it.value.status == GameStatus.QUEUED }} czeka", Route.Games),
+            Tile("Wgląd", "insights", MaterialShapes.Sunny, Hue.of("leaf").color, if (doneThisWeek == 0) "Jak ci idzie" else "$doneThisWeek zrobione w tym tygodniu", Route.Stats),
+            Tile("Projekty", "folder", MaterialShapes.Pentagon, Hue.of("marigold").color, if (activeProjects == 0) "Długie plany" else tend.core.Pl.plural(activeProjects.toLong(), "projekt", "projekty", "projektów").let { "$activeProjects $it" }, Route.Projects),
+        ) + MiniApps.all.map { Tile(it.title, it.glyph, it.shape, it.hue, it.line(ui.app), Route.Mini(it.id), key = "mini:${it.id}") }
+        tiles.chunked(2).forEachIndexed { row, pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // A lone last tile takes the whole row and lies down, so it never leaves a hole.
+                pair.forEachIndexed { i, t -> TileCard(t, row * 2 + i, wide = pair.size == 1, Modifier.weight(1f)) { ui.open(t.route) } }
+            }
+            Spacer(Modifier.height(12.dp))
         }
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Tile(
-                "Wgląd", "insights", MaterialShapes.Sunny.toShape(), Hue.of("leaf").color, 2,
-                if (doneThisWeek == 0) "Jak ci idzie" else "$doneThisWeek zrobione w tym tygodniu",
-                Modifier.weight(1f),
-            ) { ui.open(Route.Stats) }
-            Tile(
-                "Projekty", "folder", MaterialShapes.Pentagon.toShape(), Hue.of("marigold").color, 3,
-                if (activeProjects == 0) "Długie plany" else tend.core.Pl.plural(activeProjects.toLong(), "projekt", "projekty", "projektów").let { "$activeProjects $it" },
-                Modifier.weight(1f),
-            ) { ui.open(Route.Projects) }
-        }
-        Spacer(Modifier.height(12.dp))
         Group {
             GroupRow("Ustawienia", glyph = "settings", sub = "Dzień, synchronizacja, wygląd, powiadomienia") { ui.open(Route.Settings) }
         }
@@ -109,9 +100,12 @@ fun MoreScreen(onSearch: () -> Unit = {}) {
     }
 }
 
+/** [key] marks tiles whose screen grows out of them, see [Origins]. */
+private class Tile(val title: String, val glyph: String, val shape: RoundedPolygon, val hue: Color, val line: String, val route: Route, val key: String? = null)
+
 /** A big tonal card: a shaped icon that turns a little when pressed, the name, one live line. */
 @Composable
-private fun Tile(title: String, glyph: String, shape: Shape, hue: Color, index: Int, line: String, modifier: Modifier, onClick: () -> Unit) {
+private fun TileCard(t: Tile, index: Int, wide: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val haptics = rememberHaptics()
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -120,19 +114,23 @@ private fun Tile(title: String, glyph: String, shape: Shape, hue: Color, index: 
     // Cards rise in one after another the first time the screen shows.
     val rise = remember { Animatable(if (reducedMotionFlag) 1f else 0f) }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(40L * index); rise.animateTo(1f, Motion.spatial()) }
-    Column(
-        modifier.aspectRatio(0.95f)
-            .graphicsLayer { scaleX = squash; scaleY = squash; alpha = rise.value; translationY = (1f - rise.value) * 40.dp.toPx() }
-            .clip(RoundedCornerShape(28.dp)).background(Tones.container(hue))
-            .clickable(source, ripple(color = Tones.onContainer(hue))) { haptics.tick(); onClick() }
-            .padding(18.dp),
-    ) {
+    if (t.key != null) DisposableEffect(t.key) { onDispose { Origins.rects.remove(t.key) } }
+    val card = modifier.then(if (wide) Modifier else Modifier.aspectRatio(0.95f))
+        .then(if (t.key != null) Modifier.onGloballyPositioned { Origins.rects[t.key] = it.boundsInRoot() } else Modifier)
+        .graphicsLayer { scaleX = squash; scaleY = squash; alpha = rise.value; translationY = (1f - rise.value) * 40.dp.toPx() }
+        .clip(RoundedCornerShape(28.dp)).background(Tones.container(t.hue))
+        .clickable(source, ripple(color = Tones.onContainer(t.hue))) { haptics.tick(); onClick() }
+        .padding(18.dp)
+    val icon = @Composable {
         Box(Modifier.size(60.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = turn }.clip(shape).background(hue))
-            Glyph(glyph, size = 30.dp, tint = hue.onTone)
+            Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = turn }.clip(t.shape.toShape()).background(t.hue))
+            Glyph(t.glyph, size = 30.dp, tint = t.hue.onTone)
         }
-        Spacer(Modifier.weight(1f))
-        Text(title, style = Ty.navTitle, color = Tones.onContainer(hue))
-        Text(line, style = Ty.footnote, color = Tones.onContainer(hue).copy(alpha = 0.75f), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
+    val words = @Composable {
+        Text(t.title, style = Ty.navTitle, color = Tones.onContainer(t.hue), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(t.line, style = Ty.footnote, color = Tones.onContainer(t.hue).copy(alpha = 0.75f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+    if (wide) Row(card, verticalAlignment = Alignment.CenterVertically) { icon(); Spacer(Modifier.width(16.dp)); Column(Modifier.weight(1f)) { words() } }
+    else Column(card) { icon(); Spacer(Modifier.weight(1f)); words() }
 }
