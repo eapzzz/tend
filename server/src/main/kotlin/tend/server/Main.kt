@@ -8,12 +8,15 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import kotlin.concurrent.thread
 import org.slf4j.LoggerFactory
+import tend.server.cash.Cash
 
 fun main() {
     val config = Config.fromEnv()
     val db = Db(config.dbPath)
     startNightlyBackup(db, File(File(config.dbPath).absoluteFile.parentFile, "backups"))
-    embeddedServer(Netty, port = System.getenv("PORT")?.toIntOrNull() ?: 8080) { tend(config, db) }.start(wait = true)
+    val cash = Cash.open(config.dbPath)
+    cash.startDaily()
+    embeddedServer(Netty, port = System.getenv("PORT")?.toIntOrNull() ?: 8080) { tend(config, db, cash) }.start(wait = true)
 }
 
 /** Daily SQLite copy at 04:00 local time into <data>/backups, keeping two weeks. */

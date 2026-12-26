@@ -1,0 +1,296 @@
+{
+  "version": 1,
+  "checked": "2026-12-26",
+  "networks": {
+    "mbank": {
+      "name": "mBank"
+    },
+    "planetcash": {
+      "name": "Planet Cash"
+    },
+    "planeting": {
+      "name": "Planet Cash z logo ING"
+    },
+    "cashline": {
+      "name": "Cashline"
+    },
+    "euronet": {
+      "name": "Euronet"
+    },
+    "euronet-mbank": {
+      "name": "mBank (Euronet)"
+    },
+    "bnpp": {
+      "name": "BNP Paribas"
+    },
+    "creditagricole": {
+      "name": "Credit Agricole"
+    },
+    "erste": {
+      "name": "Erste Bank Polska"
+    },
+    "ing": {
+      "name": "ING"
+    },
+    "ncr": {
+      "name": "NCR"
+    },
+    "velo": {
+      "name": "VeloBank"
+    },
+    "cooperative": {
+      "name": "Bank spółdzielczy"
+    },
+    "euronet-alior": {
+      "name": "Alior Bank"
+    },
+    "euronet-millennium": {
+      "name": "Bank Millennium"
+    },
+    "euronet-stefczyk": {
+      "name": "Kasa Stefczyka"
+    },
+    "euronet-unicredit": {
+      "name": "UniCredit"
+    },
+    "other": {
+      "name": "Inny operator"
+    }
+  },
+  "banks": [
+    {
+      "id": "mbank",
+      "name": "mBank",
+      "tariff": "https://pdf.mbank.pl/mbankpl/of/tpio/taryfa-osobyfiz-22-10-2026.pdf",
+      "validFrom": "2026-10-22",
+      "accounts": [
+        {
+          "id": "mozliwosci",
+          "name": "eKonto możliwości"
+        },
+        {
+          "id": "uslugi",
+          "name": "eKonto do usług"
+        },
+        {
+          "id": "junior",
+          "name": "eKonto Junior"
+        },
+        {
+          "id": "intensive",
+          "name": "mKonto Intensive"
+        },
+        {
+          "id": "podstawowy",
+          "name": "Podstawowy rachunek płatniczy"
+        },
+        {
+          "id": "mlodsze",
+          "name": "eKonto izzy, eKonto m do 24 lat, mKonto Aquarius"
+        },
+        {
+          "id": "starsze",
+          "name": "Starsze eKonto i mKonto Multi"
+        }
+      ],
+      "accepts": {
+        "mbank": {
+          "fees": {
+            "*": {}
+          },
+          "note": "Wpłatomat w placówce lub kiosku mBanku."
+        },
+        "euronet-mbank": {
+          "fees": {
+            "*": {}
+          },
+          "note": "Stoi w placówce mBanku, więc wpłata jest darmowa, choć obsługuje go Euronet."
+        },
+        "planetcash": {
+          "fees": {
+            "*": {}
+          }
+        },
+        "planeting": {
+          "fees": {
+            "*": {}
+          },
+          "note": "Maszyna sieci Planet Cash oznaczona logo ING."
+        },
+        "cashline": {
+          "fees": {
+            "*": {}
+          }
+        },
+        "euronet": {
+          "fees": {
+            "mozliwosci": {
+              "percent": 0.2,
+              "min": 200
+            },
+            "uslugi": {
+              "percent": 0.5,
+              "min": 500
+            },
+            "junior": {},
+            "intensive": {},
+            "podstawowy": {
+              "percent": 0.2,
+              "min": 200,
+              "freePerMonth": 5
+            },
+            "starsze": {
+              "percent": 0.5,
+              "min": 500
+            },
+            "mlodsze": {
+              "percent": 0.2,
+              "min": 200
+            }
+          },
+          "note": "Kartą mBanku. Wpłaty BLIKIEM mBank nie potwierdza."
+        },
+        "bnpp": {
+          "sure": false,
+          "note": "Jest na liście mBanku, ale bank nie podaje, czy i za ile przyjmie wpłatę na Twoje konto."
+        },
+        "creditagricole": {
+          "sure": false,
+          "note": "Jest na liście mBanku, ale bank nie podaje, czy i za ile przyjmie wpłatę na Twoje konto."
+        },
+        "erste": {
+          "sure": false,
+          "note": "Jest na liście mBanku, ale bank nie podaje, czy i za ile przyjmie wpłatę na Twoje konto."
+        },
+        "ing": {
+          "sure": false,
+          "note": "Jest na liście mBanku, ale bank nie podaje, czy i za ile przyjmie wpłatę na Twoje konto."
+        },
+        "ncr": {
+          "sure": false,
+          "note": "Jest na liście mBanku, ale bank nie podaje, czy i za ile przyjmie wpłatę na Twoje konto."
+        },
+        "velo": {
+          "sure": false,
+          "note": "Jest na liście mBanku, ale bank nie podaje, czy i za ile przyjmie wpłatę na Twoje konto."
+        },
+        "cooperative": {
+          "sure": false,
+          "note": "Jest na liście mBanku, ale bank nie podaje, czy i za ile przyjmie wpłatę na Twoje konto."
+        }
+      }
+    },
+    {
+      "id": "ing",
+      "name": "ING",
+      "accepts": {
+        "ing": {},
+        "planeting": {},
+        "planetcash": {}
+      },
+      "note": "Tend nie zna prowizji tego banku. Sprawdź ją w jego taryfie."
+    },
+    {
+      "id": "bnpp",
+      "name": "BNP Paribas",
+      "accepts": {
+        "bnpp": {},
+        "planetcash": {},
+        "euronet": {}
+      },
+      "note": "Tend nie zna prowizji tego banku. Sprawdź ją w jego taryfie."
+    },
+    {
+      "id": "alior",
+      "name": "Alior Bank",
+      "accepts": {
+        "euronet-alior": {},
+        "planetcash": {},
+        "euronet": {}
+      },
+      "note": "Tend nie zna prowizji tego banku. Sprawdź ją w jego taryfie."
+    },
+    {
+      "id": "millennium",
+      "name": "Bank Millennium",
+      "accepts": {
+        "euronet-millennium": {},
+        "planetcash": {},
+        "euronet": {}
+      },
+      "note": "Tend nie zna prowizji tego banku. Sprawdź ją w jego taryfie."
+    },
+    {
+      "id": "velobank",
+      "name": "VeloBank",
+      "accepts": {
+        "velo": {},
+        "planetcash": {},
+        "euronet": {}
+      },
+      "note": "Tend nie zna prowizji tego banku. Sprawdź ją w jego taryfie."
+    },
+    {
+      "id": "creditagricole",
+      "name": "Credit Agricole",
+      "accepts": {
+        "creditagricole": {},
+        "planetcash": {}
+      },
+      "note": "Tend nie zna prowizji tego banku. Sprawdź ją w jego taryfie."
+    },
+    {
+      "id": "erste",
+      "name": "Erste Bank Polska",
+      "accepts": {
+        "erste": {}
+      },
+      "note": "Tend nie zna prowizji tego banku. Sprawdź ją w jego taryfie."
+    },
+    {
+      "id": "pekao",
+      "name": "Bank Pekao",
+      "accepts": {
+        "euronet": {}
+      },
+      "note": "Własnych wpłatomatów Pekao nie ma w tych danych. Tend nie zna prowizji tego banku. Sprawdź ją w jego taryfie."
+    },
+    {
+      "id": "nest",
+      "name": "Nest Bank",
+      "accepts": {
+        "planetcash": {},
+        "euronet": {}
+      },
+      "note": "Tend nie zna prowizji tego banku. Sprawdź ją w jego taryfie."
+    },
+    {
+      "id": "pocztowy",
+      "name": "Bank Pocztowy",
+      "accepts": {
+        "planetcash": {},
+        "euronet": {}
+      },
+      "note": "Tend nie zna prowizji tego banku. Sprawdź ją w jego taryfie."
+    },
+    {
+      "id": "stefczyk",
+      "name": "Kasa Stefczyka",
+      "accepts": {
+        "euronet-stefczyk": {},
+        "planetcash": {},
+        "euronet": {}
+      },
+      "note": "Tend nie zna prowizji tego banku. Sprawdź ją w jego taryfie."
+    },
+    {
+      "id": "zen",
+      "name": "ZEN.COM",
+      "accepts": {
+        "planetcash": {},
+        "euronet": {}
+      },
+      "note": "Tend nie zna prowizji tego banku. Sprawdź ją w jego taryfie."
+    }
+  ]
+}

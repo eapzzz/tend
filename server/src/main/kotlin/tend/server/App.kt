@@ -36,6 +36,7 @@ import tend.core.PushRequest
 import tend.core.PushResponse
 import tend.core.QuickAdd
 import tend.core.TendJson
+import tend.server.cash.Cash
 
 data class Config(
     val dbPath: String = "/data/tend.db",
@@ -77,7 +78,7 @@ data class ParseRequest(val text: String)
 
 private val log = LoggerFactory.getLogger("tend")
 
-fun Application.tend(config: Config, db: Db = Db(config.dbPath)) {
+fun Application.tend(config: Config, db: Db = Db(config.dbPath), cash: Cash = Cash.open(config.dbPath)) {
     val accessConfigured = config.accessTeamDomain != null && config.accessAud != null
     // Fail closed: never serve personal data publicly because a variable was forgotten.
     require(config.devNoAuth || accessConfigured) {
@@ -132,6 +133,7 @@ fun Application.tend(config: Config, db: Db = Db(config.dbPath)) {
                 }
                 get("/balance") { call.respond(sure.balance()) }
                 get("/day") { call.respond(home.day()) }
+                cash.routes(this)
                 get("/export") {
                     call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"tend-export-${LocalDate.now()}.json\"")
                     call.respond(db.all())

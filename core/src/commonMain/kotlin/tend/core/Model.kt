@@ -65,6 +65,8 @@ data class Task(
     val seriesId: String? = null,
     /** The series date this occurrence stands for, even if it was moved. */
     val occurrenceDate: String? = null,
+    /** A place inside Tend this task leads to, e.g. "mini/cash/itcard:RNET0001". */
+    val link: String? = null,
 )
 
 @Serializable
