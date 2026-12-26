@@ -71,8 +71,9 @@ Its stages take over the open milestone work as listed; M3, M5 and M7 stay as th
 | S3 Live: alerts, Live Update, Focus, widgets, Quick Settings tile | M4 reminders and entry points | Implemented in 0.7 (2026-12-21). 0.5 and 0.6 brought alerts, the Live Update and Focus; 0.7 adds the Dziś and Dodaj widgets, the tile, launcher shortcuts, the share target, optional morning and evening notes and school lessons in the Live Update. Checked on an emulator only: the promoted status-bar chip, alarm timing and the widgets on the owner's launcher are unverified. |
 | M3X Material 3 Expressive redesign (C29–C31) | look of S1–S3 | Implemented, published as 0.6 on 2026-12-20: wallpaper colours, Google Sans Flex, Zenith-style dock, expressive shapes and springs on every screen; day bounds from wake-up and bedtime with the phone alarm; moments and 5-minute tasks; clash marking; the duplicate-occurrence fix; Replan as a card and sheet. Checked on an emulator only; awaiting the owner's verdict. |
 | T Tasks and capture (C32–C37) | rest of M1 and M4 | Implemented in 0.7 (2026-12-21): quick add everywhere, Zadania with its four views, tasks without an hour, "Co teraz?", school from Librus, the wake-up fix. [Design](docs/superpowers/specs/2026-12-21-capture-and-tasks-design.md). Checked on an emulator with synthetic data; live Home Assistant data needs the server configured. |
-| S4 Web app with full sync | M6 | Not started |
-| S5 AI assistant, specified by the owner | new | Not started |
+| MA Mini-apps and Wpłatomaty (C38–C42) | new | Implemented in 0.8 (2026-12-26): the mini-app frame, the server's list of cash deposit machines, the map, recommendation, details, search, along the way, favourites and the link to tasks. [Design](docs/superpowers/specs/2026-12-26-mini-apps-and-cash-machines-design.md), [guide](docs/engineering/mini-apps.md). Checked on an Android 16 emulator against a local server with the live lists; not yet on the owner's Pixel, on a real street or behind Cloudflare Access. |
+| S4 Web app with full sync | M6 | Postponed by the owner on 2026-12-26, not started |
+| S5 AI assistant, specified by the owner | new | Postponed by the owner on 2026-12-26, not started |
 
 Each stage ends with an F-Droid build the owner uses. Its exit line in the design
 document (§5) is the evidence needed before it is marked done.

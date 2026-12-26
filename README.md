@@ -16,6 +16,7 @@ Sure account balance, and keeps a curated game queue with Steam progress.
 | Rhythms | One tap logs "done"; see time since last and the typical interval. Reminders optional. |
 | Wishlist | Each item's price compared with one Sure account balance. |
 | Games | Your queue with status, Steam playtime and achievements. |
+| Mini-apps | Full-screen tools with their own tile. First: Wpłatomaty, the nearest machine that takes a cash deposit to your bank, with the walk, fee and hours. |
 
 Design: native Material 3 Expressive in dark, colours from the wallpaper, a
 floating dock, and motion that never blocks the next action. Calm by default.

@@ -17,6 +17,7 @@ check. Device behavior still needs the evidence below.
 | Reminders | Real Pixel: app closed, reboot, offline known task, edits/completion, notification actions, permissions denied/revoked, Doze and force-stop limits. |
 | Android entry points | Actual installed APK: tile, launcher/share capture, widget update and actions, lock state, and current platform restrictions. |
 | UI / UX | Working interaction review, small-screen layout, keyboard/IME, navigation state, large text, TalkBack, contrast, reduced motion, and desktop keyboard use. |
+| Mini-apps | Real Pixel: GPS and compass outdoors, a walk compared with the computed one, one real deposit, frame times at 120 Hz, offline, denied and coarse location, large text, and Tend's start without the mini-app's cost. |
 | Operations | Authenticated external access, backup, restore to a clean instance, session revocation, export, and APK update preserving app data. |
 
 ## Initial performance targets

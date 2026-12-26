@@ -109,6 +109,65 @@ of a non-administrator user, caches for five minutes and keeps the last good ans
 `stale`. The phone caches the feed and draws the school block from it; nothing is
 stored as a task or synced. Setup: [self-hosting](../operations/self-hosting.md).
 
+## Cash deposit machines
+
+Serves the mini-app Wpłatomaty (C39–C44). Checked against the live pages on 2026-12-26;
+one load gave 9 693 machines, 5 953 of them confirmed for mBank.
+
+| Source | Gives | Limits |
+| --- | --- | --- |
+| [mBank machine map](https://www.mbank.pl/placowki-bankomaty/?tab=wplatomaty) | every machine mBank lists: network, device number, position | the bank prints its own "as of" date; hours are often only "when the building is open" |
+| [Euronet locator](https://euronet.pl/wyszukiwarka/) | deposit flag, hours for each weekday | no live status |
+| [Cashline locator](https://www.cashline.pl/znajdz-wplatomat/) | hours, place inside, a working or not flag | the only status any source publishes |
+| OpenStreetMap through Overpass | hours of shops and malls (weekly), footpaths (on demand) | ODbL; credit is shown on the map and in settings |
+| [State register of addresses](https://www.geoportal.gov.pl) (GUGiK) | where an address really is, to check the positions above | knows about six in seven of the addresses as the lists write them |
+| [Photon](https://photon.komoot.io) | streets and places by name | gets the typed text and the area rounded to about 10 km |
+| [OpenFreeMap](https://openfreemap.org) | vector map tiles, straight to the phone | sees which areas are viewed, like any map |
+
+The operators' pages are public but carry no open licence. Each is loaded at most once a
+day for private use, the lists are never committed or passed on, and a source whose terms
+forbid it is left out: Planet Cash's own locator is not used, so its machines are only as
+fresh as mBank's list. No access control is worked around. Tests use invented machines.
+
+**Loading** (`server` `Cash.refresh`): fetch, parse, check, keep as that source's last good
+set, merge, compare, number the changes.
+
+- Runs daily, only while the phone has asked within two weeks. "Odśwież teraz" may repeat
+  it after half an hour.
+- A result is refused when it is under a fixed floor or under 70 % of the last good count,
+  unless the two previous days agreed on the smaller number. The last good set stays and
+  the source shows as stale. A changed page fails to parse and counts the same way.
+- One machine is one operator device number (`itcard:RNET2242`). Several at one address stay
+  several; the phone shows them as one place. The operator's hours win over the bank's.
+- A machine that disappears is removed only when it is still missing from a good load at
+  least 12 hours after it was first missed.
+- Positions are checked. Some machines are drawn kilometres away from their own address,
+  among them two free mBank ones. The server asks the state register of addresses
+  about each address once, eight at a time (some ten minutes for the first load). The list is
+  right when a shop of the same name stands at the drawn place in OpenStreetMap, or when the
+  register has the same number of a street called alike there (one town can have two of them).
+  Otherwise a machine over 2 km off is put at its address, and one 600 m to 2 km off stays, is
+  marked as doubtful and loses to a surer one: at that distance either of the two can be wrong.
+  On 2026-12-26: 9693 machines, 8225 with an address the register knows, 97 % of those within
+  250 m of it, 35 moved, 43 doubtful. OpenStreetMap has all 35 addresses where they were moved to.
+- Shops without hours are matched to OpenStreetMap by name within 250 m and marked so.
+
+**Sync:** `GET /api/cash?since=<n>` answers with machines changed after change `n`, ids that
+are gone, sources with dates, and the rules. The phone asks at most every six hours when the
+mini-app opens and once a day in the background, for two weeks after its last use. It keeps
+its list when the server is unreachable or lost a source.
+
+**Rules** live apart from the machines in `cash-rules.json`: which network each bank
+accepts, how sure that is, and the fee for each account. A newer file at
+`/data/cash-rules.json` wins without a new image. The server compares the newest tariff on
+mBank's page with the one the rules came from and marks them as outdated; it never guesses
+a fee. A fee nobody publishes is shown as unknown.
+
+**Walking times** are computed on the phone. `GET /api/cash/paths/{x}/{y}` returns the
+footpaths of one square of about 4 km, cut from OpenStreetMap, cached for 45 days on the
+server and 60 on the phone. The position is read only while the screen is open and never
+leaves the phone; the server learns the squares.
+
 ## Android entry points
 
 - **Quick Settings tile:** a compact frequent action, initially task capture.

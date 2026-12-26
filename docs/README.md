@@ -13,6 +13,7 @@ Baseline **2026-11-04**, revised **2026-12-08**. Delivery status is in the roadm
 | [Architecture](engineering/architecture.md) | Recommended platform structure and service boundaries. |
 | [Data and sync](engineering/data-and-sync.md) | Domain semantics, offline behavior, conflicts, and idempotency. |
 | [Integrations](engineering/integrations.md) | Sure, Steam, HLTB, notifications, and Android surfaces. |
+| [Mini-apps](engineering/mini-apps.md) | How tools live inside Tend and how to add one. |
 | [Quality](engineering/quality.md) | Acceptance matrix, performance targets, and evidence standards. |
 | [Self-hosting](operations/self-hosting.md) | Deployment prerequisites, secrets, backup, and restore planning. |
 | [Research sources](research/sources.md) | Upstream references and what was or was not verified. |

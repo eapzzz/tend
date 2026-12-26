@@ -13,6 +13,8 @@ flowchart LR
     CF --> Proxy[Reverse proxy] --> Server[Tend server: Ktor + SQLite + web files]
     Server -->|internal Docker network| Sure[Sure]
     Server --> Steam[Steam Web API]
+    Server -->|daily| Lists[Public lists of cash machines, OpenStreetMap]
+    Android -->|map tiles| OFM[OpenFreeMap]
     Server -. data-only ping .-> FCM[Firebase Cloud Messaging] -.-> Android
 ```
 
@@ -34,11 +36,14 @@ deploy/    sanitized Compose template; live config stays on the host
 `core` has no Android or server dependencies and is unit-tested on the JVM. Both the
 app and the server depend on it, so parsing and calculations behave identically.
 
+Tools that are not part of the planner are [mini-apps](mini-apps.md): one entry in a list
+and a screen of their own, with their own database file and server routes.
+
 ## Stack
 
 | Layer | Choice |
 | --- | --- |
-| Android | Kotlin, Jetpack Compose, Material 3 (Expressive APIs where stable enough), Room, WorkManager, AlarmManager, Glance |
+| Android | Kotlin, Jetpack Compose, Material 3 (Expressive APIs where stable enough), Room, WorkManager, AlarmManager, Glance; MapLibre Native for the map of a mini-app |
 | Server | Kotlin, Ktor, SQLite (WAL) via JDBC, kotlinx.serialization |
 | Web | TypeScript SPA, keyboard-first; calls the same JSON API |
 | Deploy | One Docker image, one Compose service, attached to the host's reverse-proxy network |
@@ -67,5 +72,5 @@ Cloudflare Access sits in front of the public hostname:
 FCM needs a Firebase project and `google-services.json`, which stay private. The app
 builds and works without them; pings simply are not received.
 
-See [data and sync](data-and-sync.md), [integrations](integrations.md), and
+See [data and sync](data-and-sync.md), [integrations](integrations.md), [mini-apps](mini-apps.md) and
 [self-hosting](../operations/self-hosting.md).

@@ -45,6 +45,11 @@ implementation. Entries are paraphrased; examples elsewhere are synthetic.
 | C35 | School comes from Librus through Home Assistant, read only (2026-12-21): one computed block from the first to the last lesson held, with substitutions, cancellations and tests; nothing on free days. Never stored as a task. | Supersedes the Home Assistant half of C22. Address, token and entity names live only in the server's `.env`. |
 | C36 | The wake-up of a day is remembered and fixed once it has passed; days ahead come from Daybreak's plan. Only alarms between 03:00 and 13:00 count. | Fixes C30, which knew only the phone's next alarm and fell back to the weekly plan after it rang. |
 | C37 | Optional morning and evening notes, off by default, silent when there is nothing to say. | Replaces the unused planning-reminder preferences. |
+| C38 | Tend hosts [mini-apps](../engineering/mini-apps.md): tools with their own full screen, a tile in Więcej and one common way back (2026-12-26). S4 and S5 wait. | The owner wants one app for everything. The set is compiled in; no plugins. |
+| C39 | The first mini-app is Wpłatomaty: where to pay cash into mBank, on a map of all Poland, answered in seconds (2026-12-26). | [Design](../superpowers/specs/2026-12-26-mini-apps-and-cash-machines-design.md), delegated by the owner. Other banks can be chosen; no bank login. |
+| C40 | Only machines confirmed for the chosen bank are shown; unconfirmed ones sit behind a switch and an unpublished fee is called unknown. | No invented data, no old lists presented as fresh. |
+| C41 | The location is read only while the mini-app is open, never stored, and never sent to anybody, the owner's server included. | Shapes D12. |
+| C42 | A mini-app never adds tasks, reminders or notifications by itself. | "Wpłać gotówkę" goes through quick add with a link back to the machine. |
 
 ## Selected engineering defaults
 
@@ -62,6 +67,10 @@ Revisable with evidence; record the reason when changing one.
 | D08 | Graphite surfaces with a restrained sage accent; optional dynamic color. | Matches the dark preference. |
 | D09 | Polish-first UI; English code and technical docs. | Owner's language, readable public project. |
 | D10 | MIT license. | Simple public licensing. |
+| D11 | Maps: MapLibre Native (OpenGL build) with OpenFreeMap vector tiles and a style made from Tend's colours. | Native, no key, no billing, no WebView. Costs about 12 MB of APK, arm64 only in release. |
+| D12 | Walking times: the server cuts OpenStreetMap footpaths into 4 km squares, the phone routes on them. | A public router would learn the owner's position and forbids real use; an own router means gigabytes in the homelab. One run gives times to every machine and works offline. |
+| D13 | Machine lists: the server reads the public pages of mBank, Euronet and Cashline once a day, keeps the last good set of each and sends the phone numbered changes. | See [integrations](../engineering/integrations.md#cash-deposit-machines). No paid API. |
+| D14 | The recommendation counts everything in minutes of walking: 1 zł of fee is 2 minutes; a doubtful holiday or night 20, a Sunday without trade 8, unknown hours 4. | Explainable in one sentence on the card. The weights live in `core` `Pick.kt`. |
 
 ## Superseded
 

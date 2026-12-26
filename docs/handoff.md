@@ -54,6 +54,15 @@ Unverified: live Librus and Daybreak data, widgets and tile on the owner's launc
 the Live Update chip, alarm timing, and how the wake-up memory behaves with the real
 Daybreak alarm. Not started: the web companion rebuild (S4), the assistant (S5).
 
+0.8 (2026-12-26) added mini-apps: read the [guide](engineering/mini-apps.md) first. `ui/mini/` is the frame, `ui/cash/` and `cash/` the
+first tool Wpłatomaty, `core` `tend.core.cash` its logic, `server` `tend.server.cash` its data.
+The phone needs the server update: without `/api/cash` it says so. `Task.link` is new and
+older clients ignore it. Release builds need `--no-configuration-cache` (`publish.sh` has it):
+the cache keeps the time-based `versionCode` of an earlier build. Checked on an
+emulator with the live lists, in the shrunk release build too. Unverified: the Pixel (120 Hz,
+compass, real GPS), whether the machines are really there and accept a deposit on the spot,
+and how long the public pages keep their shape.
+
 ## Facts to preserve
 
 - Tend replaces Todoist for one person; tasks are recreated manually.
