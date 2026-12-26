@@ -20,6 +20,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: 2 # with one commit the whole repository, fonts' licences included, counts as new
       - name: Check local documentation links
         run: python3 scripts/check_docs.py
       - name: Check patch whitespace
