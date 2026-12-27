@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -27,6 +28,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.google.gson.JsonArray
 import io.github.eapzzz.tend.cash.Fix
 import io.github.eapzzz.tend.ui.Motion
 import io.github.eapzzz.tend.ui.Tok
@@ -51,6 +53,7 @@ import org.maplibre.android.maps.Style
 import org.maplibre.android.offline.OfflineManager
 import org.maplibre.android.style.expressions.Expression.accumulated
 import org.maplibre.android.style.expressions.Expression.any
+import org.maplibre.android.style.expressions.Expression.raw
 import org.maplibre.android.style.expressions.Expression.concat
 import org.maplibre.android.style.expressions.Expression.exponential
 import org.maplibre.android.style.expressions.Expression.get
@@ -95,10 +98,14 @@ import org.maplibre.geojson.Polygon
 import tend.core.cash.CashBank
 import tend.core.cash.CashPlace
 import tend.core.cash.Offer
+import tend.core.cash.Op
 import tend.core.cash.Open
 import tend.core.cash.Spot
 import tend.core.cash.WeekHours
+import tend.core.cash.crowds
+import tend.core.cash.does
 import tend.core.cash.fee
+import tend.core.cash.sign
 
 /** The screen's handle on the camera. Every move the app makes goes through here; anything else was the owner. */
 @Stable
@@ -179,6 +186,20 @@ private val nothing = FeatureCollection.fromFeatures(emptyList<Feature>())
 private fun MapControl.fill(source: String, data: FeatureCollection) { map?.style?.getSourceAs<GeoJsonSource>(source)?.setGeoJson(data) }
 private fun one(lat: Double, lon: Double) = FeatureCollection.fromFeature(Feature.fromGeometry(at(lat, lon)))
 
+/** Markers of machines on the same spot step aside, dp at full size: a few stand in a row, where the time over one hides no other, more in a ring. */
+private const val ASIDE = 34f
+private fun fan(spots: List<Spot>): Map<String, Pair<Float, Float>> = crowds(spots).flatMap { crowd ->
+    val n = crowd.size; val r = ASIDE * n / (2 * PI)
+    crowd.mapIndexed { i, s -> s.id to if (n < 4) (i - (n - 1) / 2f) * ASIDE to 0f else (r * sin(2 * PI * i / n)).toFloat() to (-r * cos(2 * PI * i / n)).toFloat() }
+}.toMap()
+
+private fun Feature.shift(name: String, by: Pair<Float, Float>?, up: Float = 0f) = addProperty(name, JsonArray().apply { add(by?.first ?: 0f); add((by?.second ?: 0f) - up) })
+private fun shift(name: String) = iconOffset(raw("""["array","number",2,["get","$name"]]"""))
+
+/** Markers are smaller from afar. */
+private val sizes = listOf(9f to 0.55f, 14f to 0.85f, 16f to 1f)
+private fun size(zoom: Double): Float = sizes.zipWithNext().firstOrNull { (_, b) -> zoom < b.first }?.let { (a, b) -> a.second + (b.second - a.second) * ((zoom.toFloat() - a.first) / (b.first - a.first)).coerceAtLeast(0f) } ?: 1f
+
 /** The map itself: streets, machines, the owner and the chosen walk. Creating it starts the map engine. */
 @Composable
 fun CashMap(
@@ -187,6 +208,7 @@ fun CashMap(
     spots: List<Spot>?,
     bank: CashBank?,
     account: String,
+    amount: Long?,
     answer: Answer,
     picked: Offer?,
     /** To the machine and, along the way, on to the destination. */
@@ -248,7 +270,11 @@ fun CashMap(
                 val near = hits.minByOrNull { f ->
                     val g = f.geometry() as? Point ?: return@minByOrNull Float.MAX_VALUE
                     val s = map.projection.toScreenLocation(LatLng(g.latitude(), g.longitude()))
-                    (s.x - c.x) * (s.x - c.x) + (s.y - c.y) * (s.y - c.y)
+                    // Where the marker is drawn, not where the machine stands.
+                    val aside = if (f.hasProperty("shift")) f.getProperty("shift").asJsonArray else null
+                    val step = density.density * size(map.cameraPosition.zoom)
+                    val dx = s.x + (aside?.get(0)?.asFloat ?: 0f) * step - c.x; val dy = s.y + (aside?.get(1)?.asFloat ?: 0f) * step - c.y
+                    dx * dx + dy * dy
                 }
                 when {
                     near == null -> empty()
@@ -275,29 +301,32 @@ fun CashMap(
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(1_500); control.drawn = true }
 
     // The few that carry a time stand apart from the clusters.
-    val tops = remember(answer) { (answer.offers.filter { it.usable }.sortedBy { it.cost }.take(4) + listOfNotNull(answer.nearest)).distinctBy { it.spot.id } }
+    val tops = remember(answer) { (answer.offers.filter { it.usable }.filter { it.op == Op.DEPOSIT }.sortedBy { it.cost }.take(4) + listOfNotNull(answer.nearest, answer.atm?.let { a -> answer.offers.firstOrNull { it.spot.id == a.spot.id } })).distinctBy { it.spot.id } }
     val apart = remember(tops, picked?.spot?.id) { (tops.map { it.spot.id } + listOfNotNull(picked?.spot?.id)).toSet() }
-    LaunchedEffect(spots, apart, account) {
+    val fan by produceState(emptyMap<String, Pair<Float, Float>>(), spots) { value = withContext(Dispatchers.Default) { fan(spots.orEmpty()) } }
+    LaunchedEffect(spots, apart, account, amount, fan) {
         val list = spots ?: return@LaunchedEffect
         val data = withContext(Dispatchers.Default) {
             val now = nowMinutes()
             // Thousands of machines share a few dozen timetables.
             val open = HashMap<String, Boolean>()
             FeatureCollection.fromFeatures(list.filter { it.id !in apart }.map { s ->
-                val look = s.points.minOf { p -> Look.of(bank?.fee(p, account)) }
+                val look = s.points.filter { it.does(s.op) }.ifEmpty { s.points }.minOf { p -> Look.of(bank?.fee(p, account, s.op)?.at(amount)) }
                 val dim = s.points.all { p -> p.out || p.hours?.let { h -> open.getOrPut(h) { WeekHours.parse(h)?.at(now)?.open == Open.NO } } == true }
                 Feature.fromGeometry(at(s.lat, s.lon)).apply {
-                    addStringProperty("id", s.id); addStringProperty("icon", (if (dim) "dim:" else "dot:") + look.name); addNumberProperty("free", if (look == Look.FREE) 1 else 0); addNumberProperty("paid", if (look == Look.PAID) 1 else 0)
+                    addStringProperty("id", s.id); addStringProperty("icon", MapArt.dotName(look, s.points.first().sign, s.op, dim)); shift("shift", fan[s.id])
+                    addNumberProperty("free", if (look == Look.FREE) 1 else 0); addNumberProperty("paid", if (look == Look.PAID) 1 else 0)
                 }
             })
         }
         control.fill("spots", data)
     }
-    LaunchedEffect(tops, picked?.spot?.id, answer.extra) {
+    LaunchedEffect(tops, picked?.spot?.id, answer.extra, fan) {
         control.fill("tops", FeatureCollection.fromFeatures(tops.filter { it.spot.id != picked?.spot?.id }.mapIndexed { i, o ->
             val look = Look.of(o.fee)
             Feature.fromGeometry(at(o.point.lat, o.point.lon)).apply {
-                addStringProperty("id", o.point.id); addStringProperty("icon", (if (o.usable) "dot:" else "dim:") + look.name)
+                addStringProperty("id", o.point.id); addStringProperty("icon", MapArt.dotName(look, o.point.sign, o.op, !o.usable))
+                shift("shift", fan[o.spot.id]); shift("lift", fan[o.spot.id], up = 18f)
                 addStringProperty("pill", "pill:${look.name}:" + (answer.extra[o.spot.id]?.let { "+$it min" } ?: ((if (o.way.exact) "" else "ok. ") + "${o.minutes} min")))
                 addNumberProperty("rank", i)
             }
@@ -308,7 +337,7 @@ fun CashMap(
     LaunchedEffect(picked?.let { Triple(it.point.id, it.point.lat to it.point.lon, Look.of(it.fee)) }) {
         val o = picked
         if (o == null) { swell.animateTo(0f, tween(140)); control.fill("pick", nothing); return@LaunchedEffect }
-        control.fill("pick", FeatureCollection.fromFeature(Feature.fromGeometry(at(o.point.lat, o.point.lon)).apply { addStringProperty("icon", "pin:${Look.of(o.fee).name}") }))
+        control.fill("pick", FeatureCollection.fromFeature(Feature.fromGeometry(at(o.point.lat, o.point.lon)).apply { addStringProperty("icon", MapArt.pinName(Look.of(o.fee), o.point.sign)) }))
         swell.snapTo(if (calm) 1f else 0.35f); swell.animateTo(1f, Motion.fastSpatial())
     }
     LaunchedEffect(Unit) { androidx.compose.runtime.snapshotFlow { swell.value }.collect { control.map?.style?.getLayer("pick")?.setProperties(iconSize(it)) } }
@@ -350,7 +379,7 @@ private fun layers(s: Style) {
         .withClusterProperty("free", sum(accumulated(), get("free")), get("free"))
         .withClusterProperty("paid", sum(accumulated(), get("paid")), get("paid"))))
     val blue = Tones.fill(androidx.compose.ui.graphics.Color(0xFF3D8BFF)).toArgb()
-    val small = interpolate(exponential(1f), zoom(), stop(9, 0.55f), stop(14, 0.85f), stop(16, 1f))
+    val small = interpolate(exponential(1f), zoom(), *sizes.map { stop(it.first, it.second) }.toTypedArray())
     s.addLayer(FillLayer("near", "near").withProperties(fillColor(blue), fillOpacity(0.14f)))
     // The walk: a dark bed under a bright line, so it reads over any street.
     s.addLayer(LineLayer("onwards", "onwards").withProperties(lineWidth(4f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND), lineOpacity(0.5f)))
@@ -359,14 +388,14 @@ private fun layers(s: Style) {
     s.addLayer(SymbolLayer("clusters", "spots").withFilter(has("point_count")).withProperties(
         iconImage(concat(literal("c:"), switchCase(toBool(get("free")), literal(Look.FREE.name), toBool(get("paid")), literal(Look.PAID.name), literal(Look.UNKNOWN.name)), literal(":"), text(get("point_count_abbreviated")))),
         iconAllowOverlap(true), iconIgnorePlacement(true)))
-    s.addLayer(SymbolLayer("dots", "spots").withFilter(not(has("point_count"))).withProperties(iconImage(get("icon")), iconAllowOverlap(true), iconIgnorePlacement(true), iconSize(small)))
+    s.addLayer(SymbolLayer("dots", "spots").withFilter(not(has("point_count"))).withProperties(iconImage(get("icon")), shift("shift"), iconAllowOverlap(true), iconIgnorePlacement(true), iconSize(small)))
     s.addLayer(SymbolLayer("cone", "me").withProperties(iconImage("cone"), iconSize(0f), iconAllowOverlap(true), iconIgnorePlacement(true), iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP)))
     s.addLayer(SymbolLayer("me", "me").withProperties(iconImage("me"), iconAllowOverlap(true), iconIgnorePlacement(true)))
-    s.addLayer(SymbolLayer("tops-dot", "tops").withProperties(iconImage(get("icon")), iconAllowOverlap(true), iconIgnorePlacement(true), iconSize(small)).apply { minZoom = 10f })
+    s.addLayer(SymbolLayer("tops-dot", "tops").withProperties(iconImage(get("icon")), shift("shift"), iconAllowOverlap(true), iconIgnorePlacement(true), iconSize(small)).apply { minZoom = 10f })
     // Times that would cover each other give way to the better one; the markers under them stay.
-    s.addLayer(SymbolLayer("tops-pill", "tops").withProperties(iconImage(get("pill")), iconAnchor(Property.ICON_ANCHOR_BOTTOM), iconOffset(arrayOf(0f, -15f)), iconPadding(4f), symbolSortKey(get("rank"))).apply { minZoom = 10f })
+    s.addLayer(SymbolLayer("tops-pill", "tops").withProperties(iconImage(get("pill")), iconAnchor(Property.ICON_ANCHOR_BOTTOM), shift("lift"), iconPadding(4f), symbolSortKey(get("rank"))).apply { minZoom = 10f })
     // Placed before the times, so none of them covers the place asked about.
     s.addLayer(SymbolLayer("from", "from").withProperties(iconImage("from"), iconAllowOverlap(true)))
     s.addLayer(SymbolLayer("to", "to").withProperties(iconImage("to"), iconAllowOverlap(true)))
-    s.addLayer(SymbolLayer("pick", "pick").withProperties(iconImage(get("icon")), iconAnchor(Property.ICON_ANCHOR_BOTTOM), iconAllowOverlap(true), iconIgnorePlacement(true)))
+    s.addLayer(SymbolLayer("pick", "pick").withProperties(iconImage(get("icon")), iconAnchor(Property.ICON_ANCHOR_BOTTOM), iconOffset(arrayOf(0f, MapArt.PIN_FOOT)), iconAllowOverlap(true), iconIgnorePlacement(true)))
 }

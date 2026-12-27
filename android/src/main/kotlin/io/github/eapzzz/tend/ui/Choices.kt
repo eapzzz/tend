@@ -48,7 +48,7 @@ import tend.core.Task
 
 /** A choice that rounds out and fills when picked. */
 @Composable
-fun Choice(label: String, selected: Boolean, glyph: String? = null, color: Color? = null, idle: Color = Tok.control, onClick: () -> Unit) {
+fun Choice(label: String, selected: Boolean, glyph: String? = null, color: Color? = null, idle: Color = Tok.control, lead: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     val haptics = rememberHaptics()
     val bg by animateColorAsState(if (selected) color ?: Tok.accent else idle, Motion.effect(), label = "bg")
     val ink by animateColorAsState(if (selected) color?.onTone ?: Tok.onAccent else Tok.text, Motion.effect(), label = "ink")
@@ -58,6 +58,7 @@ fun Choice(label: String, selected: Boolean, glyph: String? = null, color: Color
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (glyph != null) { Glyph(glyph, size = 18.dp, tint = if (selected) ink else color ?: Tok.text2); Spacer(Modifier.width(7.dp)) }
+        if (lead != null) { lead(); Spacer(Modifier.width(7.dp)) }
         Text(label, style = Ty.chip, color = ink, maxLines = 1, softWrap = false)
     }
 }

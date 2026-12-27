@@ -4,7 +4,11 @@ package io.github.eapzzz.tend.ui.cash
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -22,10 +26,14 @@ import io.github.eapzzz.tend.R
 import io.github.eapzzz.tend.ui.Tok
 import io.github.eapzzz.tend.ui.Tones
 import io.github.eapzzz.tend.ui.onTone
+import kotlin.math.acos
+import kotlin.math.cos
+import kotlin.math.sin
 import tend.core.IconCatalog
 import tend.core.cash.Fee
+import tend.core.cash.Op
 
-/** How a machine is drawn everywhere: by what it costs, never by colour alone. */
+/** What a machine costs: the ring around its sign, and the symbol next to the words. */
 enum class Look(val glyph: String) {
     FREE("payments"), PAID("percent"), UNKNOWN("help");
 
@@ -51,15 +59,17 @@ class MapArt(private val context: Context) {
     private fun ink(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
     private val edge get() = MapStyle.land.toArgb()
 
-    /** The name says what to draw: "dot:FREE", "dim:PAID", "c:FREE:120", "pill:FREE:4 min", "pin:PAID", "me", "cone", "from", "to". */
+    /** The name says what to draw: see [dotName] and [pinName], "c:FREE:120", "pill:FREE:4 min", "me", "cone", "from", "to". */
     fun draw(name: String): Bitmap? {
         val p = name.split(":", limit = 3)
         return when (p[0]) {
-            "dot" -> dot(Look.valueOf(p[1]), dim = false)
-            "dim" -> dot(Look.valueOf(p[1]), dim = true)
+            "dot" -> dot(Look.valueOf(p[1]), p[2], Op.DEPOSIT, dim = false)
+            "dim" -> dot(Look.valueOf(p[1]), p[2], Op.DEPOSIT, dim = true)
+            "atm" -> dot(Look.valueOf(p[1]), p[2], Op.WITHDRAW, dim = false)
+            "atmdim" -> dot(Look.valueOf(p[1]), p[2], Op.WITHDRAW, dim = true)
             "c" -> cluster(p[2], Look.valueOf(p[1]).color)
             "pill" -> pill(p[2], Look.valueOf(p[1]))
-            "pin" -> pin(Look.valueOf(p[1]))
+            "pin" -> pin(Look.valueOf(p[1]), p[2])
             "me" -> me()
             "cone" -> cone()
             "from" -> flag("location_on", Tok.accent)
@@ -84,11 +94,28 @@ class MapArt(private val context: Context) {
     private fun text(size: Float, color: Int) = ink(color).apply { typeface = letters; fontVariationSettings = "'wght' 850, 'ROND' 100"; textSize = size; textAlign = Paint.Align.CENTER }
     private fun Canvas.centred(s: String, cx: Float, cy: Float, p: Paint) = p.fontMetrics.let { drawText(s, cx, cy - (it.ascent + it.descent) / 2, p) }
 
-    private fun dot(look: Look, dim: Boolean) = bitmap(34f, 34f) { c ->
-        val fill = if (dim) Tones.container(look.color) else look.color
-        c.shape(MaterialShapes.Cookie9Sided, 17f, 17f, 33f, ink(edge))
-        c.shape(MaterialShapes.Cookie9Sided, 17f, 17f, 28f, ink(fill.toArgb()))
-        c.glyph(look.glyph, 17f, 17f, 16f, (if (dim) Tones.onContainer(look.color) else look.color.onTone).toArgb())
+    /** The operator's sign in a circle. */
+    private fun Canvas.sign(sign: String, cx: Float, cy: Float, size: Float, dim: Boolean = false) {
+        val fade = if (dim) (DIM_ALPHA * 255).toInt() else 255
+        // Read already about as small as it is drawn, or thin lines of a logo would break up.
+        val mark = brand(sign)?.let { BitmapFactory.decodeResource(context.resources, it, BitmapFactory.Options().apply { inScaled = false; inSampleSize = (192 / (size * d)).toInt().coerceAtLeast(1) }) }
+        if (mark == null) {
+            drawCircle(cx, cy, size / 2, ink(android.graphics.Color.WHITE).apply { alpha = fade })
+            return glyph(NO_BRAND, cx, cy, size * 0.62f, NO_BRAND_INK.toArgb())
+        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            shader = BitmapShader(mark, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(Matrix().apply { setScale(size / mark.width, size / mark.height); postTranslate(cx - size / 2, cy - size / 2) }) }
+            if (dim) { colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(DIM_SATURATION) }); alpha = fade }
+        }
+        drawCircle(cx, cy, size / 2, paint)
+    }
+
+    /** The sign says whose machine, the ring what it costs, a wavy edge that it takes cash in. */
+    private fun dot(look: Look, sign: String, op: Op, dim: Boolean) = bitmap(40f, 40f) { c ->
+        val ring = ink((if (dim) Tones.container(look.color) else look.color).toArgb())
+        if (op == Op.DEPOSIT) { c.shape(MaterialShapes.Cookie9Sided, 20f, 20f, 39f, ink(edge)); c.shape(MaterialShapes.Cookie9Sided, 20f, 20f, 35f, ring) }
+        else { c.drawCircle(20f, 20f, 17.5f, ink(edge)); c.drawCircle(20f, 20f, 15.5f, ring) }
+        c.sign(sign, 20f, 20f, 25f, dim)
     }
 
     /** Machines too close to tell apart, in the colour of the cheapest. */
@@ -105,21 +132,34 @@ class MapArt(private val context: Context) {
     private fun pill(label: String, look: Look): Bitmap {
         val p = text(13.5f, look.color.onTone.toArgb())
         val w = p.measureText(label) + 20
-        return bitmap(w + 4, 34f) { c ->
-            val tail = Path().apply { moveTo(w / 2 - 4, 27f); lineTo(w / 2 + 2, 33f); lineTo(w / 2 + 8, 27f); close() }
-            c.drawRoundRect(RectF(0f, 0f, w + 4, 29f), 14.5f, 14.5f, ink(edge)); c.drawPath(tail, ink(edge))
+        return bitmap(w + 4, 29f) { c ->
+            c.drawRoundRect(RectF(0f, 0f, w + 4, 29f), 14.5f, 14.5f, ink(edge))
             c.drawRoundRect(RectF(2f, 2f, w + 2, 27f), 12.5f, 12.5f, ink(look.color.toArgb()))
             c.centred(label, w / 2 + 2, 14.5f, p)
         }
     }
 
-    private fun pin(look: Look) = bitmap(60f, 72f) { c ->
-        val body = Path().apply { addCircle(30f, 28f, 26f, Path.Direction.CW); moveTo(14f, 46f); quadTo(27f, 58f, 30f, 70f); quadTo(33f, 58f, 46f, 46f); close() }
-        c.drawPath(body, ink(edge))
-        val inner = Path().apply { addCircle(30f, 28f, 23f, Path.Direction.CW); moveTo(17f, 46f); quadTo(28f, 56f, 30f, 65f); quadTo(32f, 56f, 43f, 46f); close() }
-        c.drawPath(inner, ink(look.color.toArgb()))
-        c.shape(MaterialShapes.Cookie9Sided, 30f, 28f, 36f, ink(look.color.onTone.toArgb()))
-        c.glyph(look.glyph, 30f, 28f, 21f, look.color.toArgb())
+    /** A drop hanging over the exact place: one outline all around, so the head and the tip cannot come apart. */
+    private fun pin(look: Look, sign: String) = bitmap(68f, 80f + PIN_FOOT) { c ->
+        val x = 34f; val y = 32f; val r = 24f; val tip = 80f
+        // Where straight sides leave the circle without a corner.
+        val a = acos(r / (tip - y))
+        val turn = Math.toDegrees(a.toDouble()).toFloat()
+        val body = Path().apply {
+            arcTo(RectF(x - r, y - r, x + r, y + r), 90 + turn, 360 - 2 * turn, true)
+            val sx = r * sin(a); val sy = y + r * cos(a)
+            // The last tenth of each side bends into a round tip.
+            lineTo(x + sx * 0.1f, tip - (tip - sy) * 0.1f)
+            quadTo(x, tip, x - sx * 0.1f, tip - (tip - sy) * 0.1f)
+            close()
+        }
+        val line = ink(edge).apply { style = Paint.Style.STROKE; strokeWidth = 5f; strokeJoin = Paint.Join.ROUND }
+        // The walk ends in this spot instead of peeking out from behind the tip.
+        c.drawCircle(x, tip, PIN_FOOT, ink(edge))
+        c.drawPath(body, ink(edge).apply { setShadowLayer(4f, 0f, 1.5f, 0x73000000) })
+        c.drawPath(body, line)
+        c.drawPath(body, ink(look.color.toArgb()))
+        c.sign(sign, x, y, 38f)
     }
 
     private fun me() = bitmap(26f, 26f) { c ->
@@ -137,5 +177,12 @@ class MapArt(private val context: Context) {
         c.drawCircle(20f, 20f, 19f, ink(edge))
         c.drawCircle(20f, 20f, 16.5f, ink(color.toArgb()))
         c.glyph(glyph, 20f, 20f, 20f, color.onTone.toArgb())
+    }
+
+    companion object {
+        /** Room under the tip of the pin for its edge and shadow. */
+        const val PIN_FOOT = 5f
+        fun dotName(look: Look, sign: String, op: Op, dim: Boolean) = (if (op == Op.DEPOSIT) (if (dim) "dim" else "dot") else if (dim) "atmdim" else "atm") + ":${look.name}:$sign"
+        fun pinName(look: Look, sign: String) = "pin:${look.name}:$sign"
     }
 }

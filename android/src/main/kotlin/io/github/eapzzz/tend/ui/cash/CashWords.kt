@@ -14,6 +14,7 @@ import tend.core.cash.CashRules
 import tend.core.cash.Doubt
 import tend.core.cash.Fee
 import tend.core.cash.Offer
+import tend.core.cash.Op
 import tend.core.cash.Open
 import tend.core.cash.OpenState
 import tend.core.cash.Reason
@@ -41,18 +42,21 @@ internal fun percentWords(p: Double) = String.format(Locale.forLanguageTag("pl")
 /** Short: fits a chip. */
 internal fun feeWords(fee: Fee?, amount: Long?): String = when {
     fee == null -> "Prowizja nieznana"
+    fee.freeFrom != null -> "Bez prowizji od ${Pl.money(fee.freeFrom!!)}"
     fee.free -> "Bez prowizji"
     fee.freePerMonth > 0 -> "${fee.freePerMonth} ${Pl.plural(fee.freePerMonth.toLong(), "darmowa", "darmowe", "darmowych")} w miesiącu"
     amount != null -> "Prowizja ${Pl.money(fee.of(amount))}"
-    else -> "Prowizja od ${Pl.money(fee.min)}"
+    else -> (if (fee.percent == 0.0) "Prowizja " else "Prowizja od ") + Pl.money(fee.min)
 }
 
 /** The rule itself, as the tariff has it. */
 internal fun feeRule(fee: Fee?): String = when {
-    fee == null -> "Bank nie podaje stawki dla tej sieci"
+    fee == null -> "Stawka nieznana, sprawdź taryfę banku"
+    fee.freeFrom != null -> "0 zł od ${Pl.money(fee.freeFrom!!)}, poniżej ${price(fee)}"
     fee.free -> "0 zł niezależnie od kwoty"
-    else -> (if (fee.freePerMonth > 0) "Pierwsze ${fee.freePerMonth} w miesiącu za darmo, potem " else "") + "${percentWords(fee.percent)} kwoty, co najmniej ${Pl.money(fee.min)}"
+    else -> (if (fee.freePerMonth > 0) "Pierwsze ${fee.freePerMonth} w miesiącu za darmo, potem " else "") + price(fee)
 }
+private fun price(fee: Fee) = if (fee.percent == 0.0) Pl.money(fee.min) else "${percentWords(fee.percent)} kwoty, co najmniej ${Pl.money(fee.min)}"
 
 /** Is it open when the owner gets there. */
 internal fun openWords(o: Offer, now: Long): String {
@@ -106,9 +110,17 @@ internal fun CashRules.title(p: CashPoint): String {
 }
 
 /** Whose machines stand here and where. A mall has several, and its name alone does not tell them apart. */
-internal fun CashRules.stands(o: Offer) = listOfNotNull(
-    (listOf(o.point) + o.spot.points).map { network(it) }.distinct().filter { it !in title(o.point) }.joinToString(" i ").ifEmpty { null }, o.point.address.ifBlank { o.point.city }, o.point.inside,
-).joinToString(" · ")
+internal fun CashRules.stands(o: Offer): String {
+    val whose = (listOf(o.point) + o.spot.points).map { network(it) }.distinct().filter { it !in title(o.point) }.joinToString(" i ")
+    return listOf((if (o.op == Op.WITHDRAW) "Bankomat $whose" else whose).trim(), o.point.address.ifBlank { o.point.city }, o.point.inside.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
+        .ifEmpty { o.point.kind } // OpenStreetMap often knows only the bank and the position.
+}
+
+/** The same for one machine on its own, under [title]. */
+internal fun CashRules.under(p: CashPoint) = listOf(p.where(), network(p).takeIf { it !in title(p) }.orEmpty(), if (p.deposit) "" else "bankomat").filter { it.isNotBlank() }.joinToString(" · ")
+
+/** What stands there. */
+internal val CashPoint.kind get() = if (deposit && withdraw) "Wpłatomat i bankomat" else if (deposit) "Wpłatomat" else "Bankomat"
 
 internal fun CashPoint.where() = listOf(address, city).filter { it.isNotBlank() }.joinToString(", ")
 
@@ -140,15 +152,15 @@ private fun Context.go(vararg tries: Intent): Boolean {
 /** Walking directions to the machine itself, not to its address. Google Maps, else whatever shows a point. */
 internal fun Context.navigate(p: CashPoint): Boolean = go(
     Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=${p.lat},${p.lon}&mode=w")).setPackage("com.google.android.apps.maps"),
-    Intent(Intent.ACTION_VIEW, Uri.parse("geo:${p.lat},${p.lon}?q=${p.lat},${p.lon}(${Uri.encode(p.place)})")),
+    Intent(Intent.ACTION_VIEW, Uri.parse("geo:${p.lat},${p.lon}?q=${p.lat},${p.lon}(${Uri.encode(p.place.ifBlank { p.kind })})")),
     Intent(Intent.ACTION_VIEW, Uri.parse("https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=18/${p.lat}/${p.lon}")),
 )
 
 internal fun Context.share(p: CashPoint, network: String) = go(
-    Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Wpłatomat $network, ${p.place}\n${p.where()}\nhttps://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}"), null),
+    Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, listOf("${p.kind} $network", p.place).filter { it.isNotBlank() }.joinToString(", ") + "\n${p.where()}\nhttps://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}"), null),
 )
 
 /** Looks the place up by name, for comparing with where the lists draw it. */
-internal fun Context.lookUp(p: CashPoint) = browse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode((if (BRANCHES[p.network] == "mbank") "mBank" else p.place) + ", " + p.where()))
+internal fun Context.lookUp(p: CashPoint, network: String) = browse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode((if (BRANCHES[p.network] == "mbank") "mBank" else p.place.ifBlank { "$network bankomat" }) + ", " + p.where().ifBlank { "${p.lat},${p.lon}" }))
 
 internal fun Context.browse(url: String) = go(Intent(Intent.ACTION_VIEW, Uri.parse(url)))

@@ -3,8 +3,11 @@
 package io.github.eapzzz.tend.ui.cash
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
@@ -15,9 +18,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.eapzzz.tend.cash.Own
@@ -39,6 +44,7 @@ import io.github.eapzzz.tend.ui.SoftField
 import io.github.eapzzz.tend.ui.Tok
 import io.github.eapzzz.tend.ui.Ty
 import tend.core.Pl
+import tend.core.cash.Op
 import tend.core.parsePriceMinor
 
 /** Banks, account types, what to show, and an honest look at the data. */
@@ -59,7 +65,7 @@ internal fun CashSettings(state: CashState, onDismiss: () -> Unit) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 rules.banks.forEach { b ->
                     val on = choice.mine.any { it.bank == b.id }
-                    Choice(b.name, on) {
+                    Choice(b.name, on, lead = { BrandTile(b.id, 22.dp) }) {
                         cash.choose { c ->
                             if (!on) c.copy(mine = c.mine + Own(b.id, b.accounts.firstOrNull()?.id.orEmpty()), active = c.mine.size)
                             else if (c.mine.size > 1) c.copy(mine = c.mine.filter { it.bank != b.id }, active = 0) else c
@@ -91,6 +97,17 @@ internal fun CashSettings(state: CashState, onDismiss: () -> Unit) {
                 GroupSwitch("Niepotwierdzone wpłatomaty", choice.unsure, sub = "Są na listach, ale bank nie mówi, czy przyjmą wpłatę", glyph = "help") { on -> cash.choose { it.copy(unsure = on) } }
                 val hidden = marks.values.filter { (it.brokenUntil ?: 0) > System.currentTimeMillis() }
                 if (hidden.isNotEmpty()) { GroupDivider(); GroupRow("Przywróć ukryte", glyph = "refresh", value = "${hidden.size}", chevron = false) { hidden.forEach { m -> cash.mark(m.id) { it.copy(brokenUntil = null) } } } }
+            }
+            SectionLabel("Znaki na mapie")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                @Composable fun sample(sign: String, look: Look, op: Op, words: String) = Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    BrandMark(sign, look, op, 46.dp)
+                    Text(words, style = Ty.footnote, color = Tok.text2, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                }
+                sample("mbank", Look.FREE, Op.DEPOSIT, "Bez prowizji")
+                sample("euronet", Look.PAID, Op.DEPOSIT, "Z prowizją")
+                sample("ing", Look.UNKNOWN, Op.DEPOSIT, "Stawka nieznana")
+                sample("pko", Look.FREE, Op.WITHDRAW, "Sam bankomat")
             }
             SectionLabel("Dane")
             Group {

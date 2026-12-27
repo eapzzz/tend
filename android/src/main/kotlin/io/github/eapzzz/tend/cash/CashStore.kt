@@ -23,12 +23,12 @@ data class PointRow(
     val lat: Double, val lon: Double,
     val hours: String?, val hoursFrom: String?, val siteHours: Boolean,
     val phone: Boolean, val blik: Boolean, val out: Boolean, val inside: String?, val byAddress: Boolean, val apart: Int?,
-    val sources: String,
+    val sources: String, val deposit: Boolean, val withdraw: Boolean,
 ) {
-    fun point() = CashPoint(id, network, place, address, city, lat, lon, hours, hoursFrom, siteHours, phone, blik, out, inside, byAddress, apart, sources.split(",").filter { it.isNotEmpty() })
+    fun point() = CashPoint(id, network, place, address, city, lat, lon, hours, hoursFrom, siteHours, phone, blik, out, inside, byAddress, apart, sources.split(",").filter { it.isNotEmpty() }, deposit, withdraw)
 }
 
-fun CashPoint.row() = PointRow(id, network, place, address, city, lat, lon, hours, hoursFrom, siteHours, phone, blik, out, inside, byAddress, apart, sources.joinToString(","))
+fun CashPoint.row() = PointRow(id, network, place, address, city, lat, lon, hours, hoursFrom, siteHours, phone, blik, out, inside, byAddress, apart, sources.joinToString(","), deposit, withdraw)
 
 /** What the owner added to a machine. Stays on this phone and is never sent anywhere. */
 @Entity(tableName = "marks")
@@ -85,7 +85,7 @@ interface CashDao {
 }
 
 /** A file of its own: opening it costs nothing until the mini-app is used, and clearing it never touches tasks. */
-@Database(entities = [PointRow::class, Mark::class], version = 2, exportSchema = false)
+@Database(entities = [PointRow::class, Mark::class], version = 3, exportSchema = false)
 abstract class CashDatabase : RoomDatabase() {
     abstract fun dao(): CashDao
 
@@ -93,6 +93,9 @@ abstract class CashDatabase : RoomDatabase() {
         private val places = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) { db.execSQL("ALTER TABLE marks ADD COLUMN lat REAL"); db.execSQL("ALTER TABLE marks ADD COLUMN lon REAL") }
         }
-        fun open(context: Context) = Room.databaseBuilder(context, CashDatabase::class.java, "cash.db").addMigrations(places).build()
+        private val atms = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) { db.execSQL("ALTER TABLE points ADD COLUMN deposit INTEGER NOT NULL DEFAULT 1"); db.execSQL("ALTER TABLE points ADD COLUMN withdraw INTEGER NOT NULL DEFAULT 0") }
+        }
+        fun open(context: Context) = Room.databaseBuilder(context, CashDatabase::class.java, "cash.db").addMigrations(places, atms).build()
     }
 }

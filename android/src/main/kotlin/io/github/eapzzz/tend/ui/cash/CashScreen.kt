@@ -122,6 +122,7 @@ import tend.core.Pl
 import tend.core.cash.CashFilter
 import tend.core.cash.CashPlace
 import tend.core.cash.Offer
+import tend.core.cash.Op
 import tend.core.cash.metres
 import tend.core.cash.reason
 
@@ -234,7 +235,7 @@ internal fun CashScreen(nav: MiniNav) {
         val id = nav.path ?: return@LaunchedEffect
         if (points.isNullOrEmpty()) return@LaunchedEffect
         nav.path = null
-        if (points!!.any { it.id == id }) pick(id) else ui.toast("Tego wpłatomatu nie ma już na liście")
+        if (points!!.any { it.id == id }) pick(id) else ui.toast("Tej maszyny nie ma już na liście")
     }
 
     // Below its full height the sheet shows the answer, not wherever the list was left.
@@ -290,7 +291,7 @@ internal fun CashScreen(nav: MiniNav) {
     Box(Modifier.fillMaxSize().background(MapStyle.land)) {
         val start = remember { cash.area }
         if (nav.settled) CashMap(
-            control, start, spots, state.bank(), choice.now.account, answer, shown.takeIf { placing == null }, if (placing == null) line else emptyList(), fix, heading, around, towards, calm, Modifier.fillMaxSize(),
+            control, start, spots, state.bank(), choice.now.account, amount, answer, shown.takeIf { placing == null }, if (placing == null) line else emptyList(), fix, heading, around, towards, calm, Modifier.fillMaxSize(),
             onPick = { id -> if (placing == null) pick(id) }, onEmpty = { if (placing != null) Unit else if (picked != null) unpick() else if (sheet.rest != Rest.PEEK) sheet.go(Rest.PEEK) },
             onHold = { lat, lon -> if (placing == null) { haptics.long(); lookAround(CashPlace("Punkt na mapie", "", lat, lon)) } },
         )
@@ -335,11 +336,11 @@ internal fun CashScreen(nav: MiniNav) {
                     onBroken = {
                         val next = state.broken(o)
                         if (next != null) pick(next.point.id) else unpick()
-                        ui.undoable(if (next != null) "Ukryty na dobę. Następny: ${next.point.place}" else "Ukryty na dobę. W pobliżu nie ma innego") { cash.mark(o.point.id) { it.copy(brokenUntil = null) }; state.picked.value = o.point.id }
+                        ui.undoable(if (next != null) "Ukryty na dobę. Następny: ${rules.title(next.point)}" else "Ukryty na dobę. W pobliżu nie ma innego") { cash.mark(o.point.id) { it.copy(brokenUntil = null) }; state.picked.value = o.point.id }
                     },
                     onPlan = {
-                        ui.add(draft(title = "Wpłać gotówkę").copy(
-                            notes = "${o.point.place}, ${o.point.where()}" + if (origin != null && around == null) "\n${walkWords(o)} pieszo" else "", icon = "payments", link = "mini/cash/${o.point.id}",
+                        ui.add(draft(title = if (o.op == Op.WITHDRAW) "Wypłać gotówkę" else "Wpłać gotówkę").copy(
+                            notes = listOf(rules.title(o.point), o.point.where()).filter { it.isNotBlank() }.joinToString(", ") + if (origin != null && around == null) "\n${walkWords(o)} pieszo" else "", icon = "payments", link = "mini/cash/${o.point.id}",
                             // The walk there and a few minutes at the machine.
                             durationMin = if (origin != null && around == null && o.minutes <= FAR) (o.minutes + 5 + 4) / 5 * 5 else 15,
                         ))
@@ -362,6 +363,7 @@ internal fun CashScreen(nav: MiniNav) {
                         // The fee is the price of a shorter walk; say how short, and let the owner decide.
                         val free = if (best?.fee?.free != false || towards != null) null
                             else answer.offers.filter { it.usable && it.fee?.free == true && it.spot.id != nearest?.spot?.id && it.minutes - best.minutes in 0..20 }.minByOrNull { it.cost }
+                        val atm = answer.atm?.takeIf { it.spot.id != best?.spot?.id }
                         when (stage) {
                             Stage.READY -> {
                                 if (best != null) item("hero") {
@@ -374,14 +376,22 @@ internal fun CashScreen(nav: MiniNav) {
                                             HeroAction("star", if (best.favourite) "Usuń z ulubionych" else "Zapisz w ulubionych", Look.of(best.fee), on = best.favourite) { cash.favourite(best.point, !best.favourite) }
                                             HeroAction("more_horiz", "Szczegóły", Look.of(best.fee)) { pick(best.point.id) }
                                         },
+                                        more = { if (answer.atm?.spot?.id == best.spot.id) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Glyph("local_atm", size = 20.dp, tint = Look.of(best.fee).color); Spacer(Modifier.width(8.dp))
+                                            Text("Stąd też najlepiej wypłacisz", style = Ty.meta, color = Tones.onContainer(Look.of(best.fee).color))
+                                        } },
                                     )
-                                } else item("none") { Notice("schedule", "Nic otwartego w pobliżu", "Poniżej są najbliższe wpłatomaty z godziną otwarcia.") }
+                                } else if (answer.nearest == null) item("none") { Notice("payments", "Nie ma tu wpłatomatu", "Żaden w okolicy nie spełnia warunków. Poniżej są same bankomaty.") }
+                                else item("none") { Notice("schedule", "Nic otwartego w pobliżu", "Poniżej są najbliższe wpłatomaty z godziną otwarcia.") }
                                 if (nearest != null) item("nearest") {
                                     OfferRow(nearest, rules, answer.now, amount, null, RoundedCornerShape(24.dp), Modifier.padding(top = 8.dp).animateItem(), label = "Najbliższy") { pick(nearest.point.id) }
                                 }
                                 if (free != null) item("free") {
                                     val more = free.minutes - best!!.minutes
                                     OfferRow(free, rules, answer.now, amount, null, RoundedCornerShape(24.dp), Modifier.padding(top = 8.dp).animateItem(), label = if (more == 0) "Tak samo blisko i bez prowizji" else "$more min dalej i bez prowizji") { pick(free.point.id) }
+                                }
+                                if (atm != null) item("atm") {
+                                    OfferRow(atm, rules, answer.now, amount, answer.extra[atm.spot.id], RoundedCornerShape(24.dp), Modifier.padding(top = 8.dp).animateItem(), label = "Najlepszy bankomat") { pick(atm.point.id) }
                                 }
                                 if (answer.origin?.vague == true) item("vague") {
                                     Notice("near_me", "Czasy na oko", "Telefon zna tylko okolicę.", if (access == Access.COARSE) "Włącz dokładną" else null) { askWhere() }
@@ -408,7 +418,7 @@ internal fun CashScreen(nav: MiniNav) {
                             if (status.error != null && !status.running) item("stale") { Notice("wifi_off", status.error!!, status.at?.let { "Pokazuję listę sprawdzoną ${Dates.relativeTime(it)}." } ?: "Pokazuję listę z telefonu.") }
                         }
                         if (stage == Stage.READY) {
-                            val rest = answer.offers.filter { it.spot.id != best?.spot?.id && it.spot.id != nearest?.spot?.id && it.spot.id != free?.spot?.id }
+                            val rest = answer.offers.filter { it.spot.id != best?.spot?.id && it.spot.id != nearest?.spot?.id && it.spot.id != free?.spot?.id && (it.op == Op.DEPOSIT || it.spot.id != atm?.spot?.id) }
                             item("order") {
                                 Row(Modifier.padding(top = 18.dp, bottom = 10.dp, start = 8.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                                     Order.entries.forEach { v ->
@@ -444,8 +454,9 @@ internal fun CashScreen(nav: MiniNav) {
             fun flip(change: (CashFilter) -> CashFilter) { haptics.tick(); state.filter.value = change(filter) }
             // Two or more banks: whose machines these are.
             if (choice.mine.size > 1) itemsIndexed(choice.mine) { i, own ->
-                Pill(rules.banks.firstOrNull { it.id == own.bank }?.name ?: own.bank, selected = i == choice.active, glyph = "account_balance") { haptics.tick(); cash.choose { it.copy(active = i) } }
+                Pill(rules.banks.firstOrNull { it.id == own.bank }?.name ?: own.bank, selected = i == choice.active, lead = { BrandTile(own.bank, 22.dp) }) { haptics.tick(); cash.choose { it.copy(active = i) } }
             }
+            item { Pill("Bankomaty", selected = choice.atms, glyph = "local_atm") { haptics.tick(); cash.choose { it.copy(atms = !it.atms) } } }
             item { Pill("Bez prowizji", selected = filter.free, glyph = "payments") { flip { it.copy(free = !it.free) } } }
             item { Pill("Otwarte", selected = filter.open, glyph = "schedule") { flip { it.copy(open = !it.open) } } }
             item { Pill("Do 10 min", selected = filter.maxMinutes != null, glyph = "directions_walk") { flip { it.copy(maxMinutes = if (it.maxMinutes == null) 10 else null) } } }

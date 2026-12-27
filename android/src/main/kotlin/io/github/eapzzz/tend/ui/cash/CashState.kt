@@ -34,12 +34,14 @@ import tend.core.cash.CashPlace
 import tend.core.cash.CashPoint
 import tend.core.cash.CashRules
 import tend.core.cash.Offer
+import tend.core.cash.Op
 import tend.core.cash.Spot
 import tend.core.cash.WalkGraph
 import tend.core.cash.WalkTile
 import tend.core.cash.Want
 import tend.core.cash.Way
 import tend.core.cash.door
+import tend.core.cash.does
 import tend.core.cash.fee
 import tend.core.cash.guess
 import tend.core.cash.localMinutes
@@ -58,6 +60,8 @@ data class Answer(
     val best: Offer? = null,
     /** The truly nearest one, open or not, recommended or not. */
     val nearest: Offer? = null,
+    /** The best one to take cash out of, when the owner wants to see those too. */
+    val atm: Offer? = null,
     val origin: Origin? = null,
     /** Walking times follow streets; otherwise everything is an estimate. */
     val routed: Boolean = false,
@@ -103,16 +107,18 @@ class CashState(val cash: Cash, scope: CoroutineScope) {
         }
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
+    /** The filters over the map together with what is chosen for good. */
+    private val rule: StateFlow<CashFilter> = combine(filter, cash.choice) { f, c -> f.copy(unsure = f.unsure || c.unsure, atms = c.atms) }.stateIn(scope, SharingStarted.Eagerly, CashFilter())
+
     private data class Terms(val points: List<CashPoint>, val rules: CashRules, val choice: CashChoice, val filter: CashFilter)
-    private val terms: Flow<Terms> = combine(cash.points.mapNotNull { it }, cash.rules, cash.choice, filter, ::Terms)
+    private val terms: Flow<Terms> = combine(cash.points.mapNotNull { it }, cash.rules, cash.choice, rule, ::Terms)
 
     /** Every place in Poland that fits, for the map. */
     val spots: StateFlow<List<Spot>?> = terms.distinctUntilChanged().transformLatest { t ->
         val bank = t.rules.bank(t.choice.now)
         val account = t.choice.now.account
-        val filter = t.filter.copy(unsure = t.filter.unsure || t.choice.unsure)
-        // The cheapest machine of a building gives it its place on the map.
-        emit(if (bank == null) emptyList() else spots(t.points.filter { filter.fits(it, bank, account) }).map { s -> if (s.points.size == 1) s else Spot(s.points.sortedBy { bank.fee(it, account)?.min ?: Long.MAX_VALUE }) })
+        // The cheapest machine of a branch gives it its place on the map.
+        emit(if (bank == null) emptyList() else spots(t.points) { t.filter.op(it, bank, account) }.map { s -> if (s.points.size == 1) s else Spot(s.points.sortedWith(compareBy({ !it.does(s.op) }, { bank.fee(it, account, s.op)?.of(null) ?: Long.MAX_VALUE })), s.op) })
     }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
 
     private data class Ask(val spots: List<Spot>, val origin: Origin?, val towards: CashPlace?, val want: Want?, val filter: CashFilter, val order: Order, val picked: String?)
@@ -125,7 +131,7 @@ class CashState(val cash: Cash, scope: CoroutineScope) {
         }
     }
 
-    val answer: StateFlow<Answer> = combine(combine(spots.mapNotNull { it }, origin, towards, ::Triple), want, combine(filter, order, picked, ::Triple)) { (s, o, t), w, (f, r, p) -> Ask(s, o, t, w, f, r, p) }
+    val answer: StateFlow<Answer> = combine(combine(spots.mapNotNull { it }, origin, towards, ::Triple), want, combine(rule, order, picked, ::Triple)) { (s, o, t), w, (f, r, p) -> Ask(s, o, t, w, f, r, p) }
         .distinctUntilChanged()
         .transformLatest { ask ->
             val o = ask.origin
@@ -143,7 +149,9 @@ class CashState(val cash: Cash, scope: CoroutineScope) {
         val o = ask.origin!!
         val to = ask.towards
         fun far(s: Spot) = metres(o.lat, o.lon, s.lat, s.lon) + if (to != null) metres(to.lat, to.lon, s.lat, s.lon) else 0.0
-        val near = ask.spots.map { it to far(it) }.sortedBy { it.second }.take(60).map { it.first }
+        // As many of each kind, or the ATMs of a city centre would leave no room for a deposit.
+        val room = IntArray(Op.entries.size) { 60 }
+        val near = ask.spots.map { it to far(it) }.sortedBy { it.second }.map { it.first }.filter { room[it.op.ordinal]-- > 0 }
         val picked = ask.picked?.let { id -> ask.spots.firstOrNull { s -> s.points.any { it.id == id } } }
         return if (picked == null || picked in near) near else near + picked
     }
@@ -158,7 +166,7 @@ class CashState(val cash: Cash, scope: CoroutineScope) {
     /** Footpath tiles around the dozen closest, who decide; those further out may stay estimates. */
     private fun tiles(o: Origin, to: CashPlace?, near: List<Spot>, picked: String?): List<Pair<Int, Int>> {
         fun close(s: Spot, km: Int) = metres(o.lat, o.lon, s.lat, s.lon) < km * 1_000
-        val aims = near.filter { close(it, 5) }.take(12) + near.filter { s -> close(s, 8) && s.points.any { it.id == picked } }
+        val aims = near.filter { close(it, 5) }.groupBy { it.op }.values.flatMap { it.take(12) } + near.filter { s -> close(s, 8) && s.points.any { it.id == picked } }
         return WalkTile.covering(o.lat, o.lon, aims.map { it.lat to it.lon } + listOfNotNull(to?.takeIf { metres(o.lat, o.lon, it.lat, it.lon) < 10_000 }?.let { it.lat to it.lon })).take(9)
     }
 
@@ -182,10 +190,10 @@ class CashState(val cash: Cash, scope: CoroutineScope) {
         val o = ask.origin!!; val want = ask.want!!
         val extra = HashMap<String, Int>()
         val straightOn = ask.towards?.let { t -> paths?.from?.to(t.lat, t.lon)?.seconds ?: guess(metres(o.lat, o.lon, t.lat, t.lon)).seconds }
-        val all = near.map { s ->
-            val made = offer(s, want) { p -> paths?.from?.to(p.lat, p.lon)?.let { Way(it.seconds, it.metres, exact = !o.vague) } ?: guess(metres(o.lat, o.lon, p.lat, p.lon)) }
+        fun price(s: Spot, op: Op): Offer {
+            val made = offer(s, want, op) { p -> paths?.from?.to(p.lat, p.lon)?.let { Way(it.seconds, it.metres, exact = !o.vague) } ?: guess(metres(o.lat, o.lon, p.lat, p.lon)) }
             val way = made.way
-            if (ask.towards == null || straightOn == null) made else {
+            return if (ask.towards == null || straightOn == null) made else {
                 val onwards = paths?.to?.to(s.lat, s.lon)?.seconds ?: guess(metres(ask.towards.lat, ask.towards.lon, s.lat, s.lon)).seconds
                 val more = ((way.seconds + onwards - straightOn + 30) / 60).coerceAtLeast(0)
                 extra[s.id] = more
@@ -193,15 +201,19 @@ class CashState(val cash: Cash, scope: CoroutineScope) {
                 made.copy(cost = made.cost - way.seconds / 60.0 + more)
             }
         }
-        val fits = all.filter { ask.filter.fits(it) }
+        val fits = near.map { price(it, it.op) }.filter { ask.filter.fits(it) }
+        val deposits = fits.filter { it.op == Op.DEPOSIT }
+        // A machine that does both may be the nearest one to take cash out of, too.
+        val atm = if (!ask.filter.atms) null else near.filter { s -> s.points.any { ask.filter.fits(it, want.bank, want.account, Op.WITHDRAW) } }
+            .map { price(it, Op.WITHDRAW) }.filter { it.usable && ask.filter.fits(it) }.minByOrNull { it.cost }
         val sorted = when (ask.order) {
             Order.BEST -> fits.sortedBy { it.cost }
             Order.NEAR -> fits.sortedBy { extra[it.spot.id]?.times(60) ?: it.way.seconds }
             Order.CHEAP -> fits.sortedWith(compareBy({ it.charge ?: Long.MAX_VALUE }, { it.cost }))
         }
-        val best = fits.filter { it.usable }.minByOrNull { it.cost }
+        val best = deposits.filter { it.usable }.minByOrNull { it.cost }
         if (best != null && o.name == null && ask.towards == null) cash.glance = CashGlance(best.minutes, best.way.exact, best.fee?.free == true, System.currentTimeMillis())
-        return Answer(sorted, best, fits.filter { !it.avoided }.minByOrNull { extra[it.spot.id]?.times(60) ?: it.way.seconds }, o, paths != null, extra, want.now, loading = false)
+        return Answer(sorted, best, deposits.filter { !it.avoided }.minByOrNull { extra[it.spot.id]?.times(60) ?: it.way.seconds }, atm, o, paths != null, extra, want.now, loading = false)
     }
 
     /** A favourite that is not what it was when the owner last opened it. */
@@ -238,11 +250,15 @@ class CashState(val cash: Cash, scope: CoroutineScope) {
         return paths?.takeIf { it.origin == o }?.from?.to(p.lat, p.lon)?.let { Way(it.seconds, it.metres, !o.vague) } ?: guess(metres(o.lat, o.lon, p.lat, p.lon))
     }
 
+    /** What the owner can do at this machine; one that no longer fits a filter still does what it does. */
+    fun op(p: CashPoint): Op = bank()?.let { rule.value.op(p, it, cash.choice.value.now.account) } ?: if (p.deposit) Op.DEPOSIT else Op.WITHDRAW
+
     /** Exactly this machine, also one from a task or the map that is far outside the answer. */
     fun offerFor(id: String): Offer? {
         val bank = bank() ?: return null
-        val spot = spots.value?.firstOrNull { s -> s.points.any { it.id == id } } ?: cash.points.value?.firstOrNull { it.id == id }?.let { Spot(listOf(it)) } ?: return null
-        return offer(Spot(spot.points.filter { it.id == id }), want(bank), ::way).copy(spot = spot)
+        val spot = spots.value?.firstOrNull { s -> s.points.any { it.id == id } } ?: cash.points.value?.firstOrNull { it.id == id }?.let { Spot(listOf(it), op(it)) } ?: return null
+        val point = spot.points.first { it.id == id }
+        return offer(Spot(listOf(point), op(point)), want(bank), walk = ::way).copy(spot = spot)
     }
 
     /** The other machines a few steps away or in the same building, nearest first, with the metres between. */
@@ -256,7 +272,7 @@ class CashState(val cash: Cash, scope: CoroutineScope) {
     fun broken(o: Offer): Offer? {
         val until = System.currentTimeMillis() + 24 * 3_600_000L
         cash.mark(o.point.id) { it.copy(brokenUntil = until) }
-        val beside = bank()?.let { offer(o.spot, want(it, avoid = o.point.id), ::way) }
-        return (answer.value.offers.filter { it.spot.id != o.spot.id } + listOfNotNull(beside)).filter { it.usable }.minByOrNull { it.cost }
+        val beside = bank()?.let { offer(o.spot, want(it, avoid = o.point.id), o.op, ::way) }
+        return (answer.value.offers.filter { it.spot.id != o.spot.id && it.op == o.op } + listOfNotNull(beside)).filter { it.usable }.minByOrNull { it.cost }
     }
 }

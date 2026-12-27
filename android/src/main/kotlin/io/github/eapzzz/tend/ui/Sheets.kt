@@ -162,7 +162,7 @@ val LocalRowColor = androidx.compose.runtime.compositionLocalOf { Color.Unspecif
 fun CardRow(
     glyph: String?, title: String, value: String? = null, glyphTint: Color = Tok.accent, titleColor: Color = Tok.text,
     chevron: Boolean = true, divider: Boolean = false, iconTile: Color? = null, onClick: (() -> Unit)? = null,
-    sub: String? = null, trailing: (@Composable () -> Unit)? = null,
+    sub: String? = null, trailing: (@Composable () -> Unit)? = null, lead: (@Composable () -> Unit)? = null,
 ) {
     val bg = LocalRowColor.current.let { if (it == Color.Unspecified) Tok.card else it }
     Row(
@@ -175,6 +175,7 @@ fun CardRow(
             else Glyph(glyph, size = 24.dp, tint = glyphTint)
             Spacer(Modifier.width(16.dp))
         }
+        if (lead != null) { lead(); Spacer(Modifier.width(14.dp)) }
         Column(Modifier.weight(1f).padding(vertical = 14.dp)) {
             Text(title, style = Ty.rowStrong, color = titleColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (sub != null) Text(sub, style = Ty.footnote, color = Tok.text2, maxLines = 3)

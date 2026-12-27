@@ -43,10 +43,11 @@ import tend.core.cash.BRANCHES
 import tend.core.cash.CashRules
 import tend.core.cash.CashSource
 import tend.core.cash.Offer
+import tend.core.cash.Op
 import tend.core.cash.Way
 import tend.core.cash.accept
 import tend.core.cash.fee
-import tend.core.cash.localMinutes
+import tend.core.cash.sign
 
 /** Everything known about one machine, and nothing that is only assumed. */
 @Composable
@@ -78,7 +79,7 @@ internal fun Details(
         item("broken") {
             Spacer(Modifier.height(12.dp))
             CardGroup {
-                if (o.avoided) CardRow("refresh", "Znów działa", sub = "Przywróć ten wpłatomat do propozycji", chevron = false, onClick = { cash.mark(p.id) { it.copy(brokenUntil = null) } })
+                if (o.avoided) CardRow("refresh", "Znów działa", sub = "Przywróć do propozycji", chevron = false, onClick = { cash.mark(p.id) { it.copy(brokenUntil = null) } })
                 else CardRow("report", "Nie działa, pokaż następny", sub = "Ten zniknie z propozycji na dobę, tylko u ciebie", glyphTint = Look.PAID.color, onClick = onBroken)
             }
         }
@@ -86,16 +87,20 @@ internal fun Details(
         if (others.isNotEmpty()) item("others") {
             SectionLabel("Tuż obok")
             CardGroup {
-                others.forEach { (q, m) -> val fee = bank?.fee(q, account); CardRow(Look.of(fee).glyph, rules.network(q), sub = listOfNotNull(feeWords(fee, amount), q.inside, if (m < 10) null else "${distanceWords(m)} stąd").joinToString(" · "), glyphTint = Look.of(fee).color, onClick = { onPick(q.id) }) }
+                others.forEach { (q, m) -> val op = state.op(q); val fee = bank?.fee(q, account, op); CardRow(null, rules.network(q), lead = { BrandMark(q.sign, Look.of(fee), op, 40.dp) }, sub = listOfNotNull((if (op == Op.WITHDRAW) "Wypłata, " else "") + feeWords(fee, amount).lowercase(), q.inside, if (m < 10) null else "${distanceWords(m)} stąd").joinToString(" · ").replaceFirstChar(Char::uppercase), onClick = { onPick(q.id) }) }
             }
         }
         item("fee") {
             SectionLabel("Prowizja")
             CardGroup {
-                val accept = bank?.accept(p)
                 val name = bank?.accounts?.firstOrNull { it.id == account }?.name ?: bank?.name.orEmpty()
-                CardRow(Look.of(o.fee).glyph, feeRule(o.fee), sub = listOfNotNull(name, accept?.note).joinToString(" · "), glyphTint = Look.of(o.fee).color, chevron = false)
-                if (accept?.sure == false) CardRow("help", "Bank tego nie potwierdza", sub = "Lista go wymienia, ale żaden dokument nie mówi, że przyjmie wpłatę na to konto.", glyphTint = Look.PAID.color, chevron = false)
+                val accept = bank?.accept(p)
+                for (op in Op.entries) bank?.accept(p, op)?.let { a ->
+                    val fee = bank.fee(p, account, op)
+                    CardRow(Look.of(fee).glyph, feeRule(fee), sub = listOfNotNull(if (op == Op.DEPOSIT) "Wpłata" else "Wypłata", name, a.note).joinToString(" · "), glyphTint = Look.of(fee).color, chevron = false)
+                }
+                if (accept?.sure == false) CardRow("help", "Wpłaty bank nie potwierdza", sub = "Lista wymienia tę maszynę, ale żaden dokument nie mówi, że przyjmie wpłatę na to konto.", glyphTint = Look.PAID.color, chevron = false)
+                if (p.deposit && bank != null && accept == null) CardRow("close", "Tu nie wpłacisz", sub = "${bank.name} nie przyjmuje wpłat w tej maszynie.", glyphTint = Tok.text3, chevron = false)
                 val charge = o.charge
                 CardRow("calculate", if (amount == null) "Policz dla swojej kwoty" else "Przy ${Pl.money(amount)}", value = if (amount != null && charge != null) (if (charge == 0L) "0 zł" else Pl.money(charge)) else null, onClick = onAmount)
             }
@@ -111,20 +116,21 @@ internal fun Details(
             }
         }
         item("machine") {
-            SectionLabel("Wpłatomat")
+            SectionLabel(p.kind)
             CardGroup {
-                CardRow("storefront", rules.network(p), sub = "Operator", chevron = false)
-                CardRow("content_copy", p.where(), sub = p.inside?.let { "W środku: $it" } ?: "Dotknij, aby skopiować adres", chevron = false, onClick = {
-                    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Adres", "${p.place}, ${p.where()}"))
+                CardRow(null, rules.network(p), sub = "Operator", lead = { BrandTile(p.sign, 26.dp) }, chevron = false)
+                CardRow("content_copy", p.where().ifBlank { "Adres nieznany" }, sub = p.inside?.let { "W środku: $it" } ?: "Dotknij, aby skopiować adres", chevron = false, onClick = {
+                    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Adres", listOf(p.place, p.where()).filter { it.isNotBlank() }.joinToString(", ")))
                 })
                 if (mark?.lat != null) CardRow("push_pin", "Miejsce ustawione przez ciebie", sub = "Dotknij, aby wrócić do miejsca z listy", chevron = false, onClick = { cash.place(o.together, null) })
-                CardRow("map", "Zobacz w Google Maps", sub = "Szuka po nazwie i adresie, więc możesz porównać miejsce", onClick = { context.lookUp(p) })
+                CardRow("map", "Zobacz w Google Maps", sub = "Szuka po nazwie i adresie, więc możesz porównać miejsce", onClick = { context.lookUp(p, rules.network(p)) })
                 CardRow("location_on", "Popraw miejsce na mapie", sub = "Gdy stoi gdzie indziej, niż pokazuję", onClick = onPlace)
-                if (p.byAddress) CardRow("alt_route", "Pokazuję miejsce z adresu", sub = "Lista rysuje ten wpłatomat gdzie indziej niż pod jego własnym adresem. Położenie jest z rejestru adresów.", chevron = false)
+                if (p.byAddress) CardRow("alt_route", "Pokazuję miejsce z adresu", sub = "Lista rysuje tę maszynę gdzie indziej niż pod jej własnym adresem. Położenie jest z rejestru adresów.", chevron = false)
                 p.apart?.let { CardRow("alt_route", "Miejsce niepewne", sub = "Punkt na mapie i adres dzieli ${distanceWords(it)}. Sprawdź adres, zanim ruszysz.", chevron = false) }
                 if (p.phone) CardRow("contactless", "Karta albo telefon", sub = "Przyjmuje też kartę w telefonie lub zegarku", chevron = false)
                 else CardRow("credit_card", "Weź kartę", sub = "Nikt nie podaje, że przyjmuje kartę z telefonu. Włożysz ją i wpiszesz PIN.", chevron = false)
-                if (p.blik) if (bank?.accept(p)?.blik == false) CardRow("dialpad", "BLIKIEM nie wpłacisz", sub = "${bank.name} nie jest na liście banków, dla których ten operator to obsługuje.", glyphTint = Look.PAID.color, chevron = false)
+                if (p.blik && !p.deposit) CardRow("dialpad", "Wypłata BLIKIEM", sub = "Według listy operatora", chevron = false)
+                else if (p.blik) if (bank?.accept(p)?.blik == false) CardRow("dialpad", "BLIKIEM nie wpłacisz", sub = "${bank.name} nie jest na liście banków, dla których ten operator to obsługuje.", glyphTint = Look.PAID.color, chevron = false)
                 else CardRow("dialpad", "Wpłata BLIKIEM", sub = "Według listy operatora; swój bank sprawdź w jego aplikacji", chevron = false)
                 CardRow("share", "Udostępnij", onClick = { context.share(p, rules.network(p)) })
             }

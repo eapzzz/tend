@@ -53,6 +53,8 @@ data class CashChoice(
     val active: Int = 0,
     /** Also machines the bank's documents say nothing about. */
     val unsure: Boolean = false,
+    /** Also machines that give cash. */
+    val atms: Boolean = false,
 ) {
     val now get() = mine.getOrNull(active) ?: mine.firstOrNull() ?: Own()
 }
@@ -95,7 +97,7 @@ class Cash(private val app: Tend) {
         prefs.edit().putLong("opened", System.currentTimeMillis()).apply()
         app.scope.launch {
             load()
-            if (System.currentTimeMillis() - (status.value.at ?: 0) > 6 * HOUR || _points.value.isNullOrEmpty()) sync()
+            if (System.currentTimeMillis() - (status.value.at ?: 0) > 6 * HOUR || _points.value.isNullOrEmpty() || !prefs.contains(SEQ)) sync()
         }
         if (app.settings.server.value != null) WorkManager.getInstance(app).enqueueUniquePeriodicWork(
             WORK, ExistingPeriodicWorkPolicy.KEEP,
@@ -123,7 +125,7 @@ class Cash(private val app: Tend) {
         status.value = status.value.copy(running = true, error = null)
         val result = runCatching {
             if (ask) request("/api/cash/refresh", "{}")
-            var since = prefs.getLong("seq", 0)
+            var since = prefs.getLong(SEQ, 0)
             var full = false
             val rows = ArrayList<PointRow>(); val gone = ArrayList<String>()
             var last: CashFeed
@@ -137,7 +139,7 @@ class Cash(private val app: Tend) {
             val shrunk = full && rows.size < _points.value.orEmpty().size * 0.7 && last.sources.any { it.status == "none" }
             if (!shrunk) {
                 withContext(Dispatchers.IO) { dao.apply(full, rows, gone) }
-                prefs.edit().putLong("seq", since).apply()
+                prefs.edit().putLong(SEQ, since).apply()
                 if (full || rows.isNotEmpty() || gone.isNotEmpty()) _points.value = withContext(Dispatchers.IO) { dao.points().map { it.point() } }
             }
             _rules.value = last.rules; write("rules", last.rules)
@@ -152,7 +154,7 @@ class Cash(private val app: Tend) {
     /** The very first question makes the server collect the lists, which takes it some ten seconds. */
     private suspend fun page(since: Long): CashFeed {
         repeat(12) {
-            val feed = TendJson.decodeFromString(CashFeed.serializer(), request("/api/cash?since=$since"))
+            val feed = TendJson.decodeFromString(CashFeed.serializer(), request("/api/cash?since=$since&atms=1"))
             if (feed.status != "loading") return feed
             delay(5_000)
         }
@@ -237,6 +239,8 @@ class Cash(private val app: Tend) {
     companion object {
         private const val HOUR = 3_600_000L
         const val WORK = "cash-daily"
+        /** Not "seq", which older versions used: they never got the ATMs, so the list has to come whole once. */
+        private const val SEQ = "seq-atms"
 
         /** For the tile: reads one small preference, never the database. */
         fun glance(context: Context): CashGlance? = context.getSharedPreferences("cash", Context.MODE_PRIVATE).getString("glance", null)

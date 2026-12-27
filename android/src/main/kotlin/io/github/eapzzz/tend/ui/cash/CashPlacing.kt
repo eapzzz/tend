@@ -35,6 +35,7 @@ import io.github.eapzzz.tend.ui.RoundButton
 import io.github.eapzzz.tend.ui.Tok
 import io.github.eapzzz.tend.ui.Ty
 import tend.core.cash.Offer
+import tend.core.cash.sign
 
 /**
  * The owner puts a machine where it really stands: the pin waits in the middle and the map moves
@@ -51,11 +52,11 @@ internal fun Placing(o: Offer, control: MapControl, fix: Fix?, bar: Dp, foot: Dp
         control.show(o.point.lat, o.point.lon, 18.0)
     }
     val context = LocalContext.current
-    val pin = remember(look) { MapArt(context).draw("pin:${look.name}")!!.asImageBitmap() }
+    val pin = remember(look) { MapArt(context).draw(MapArt.pinName(look, o.point.sign))!!.asImageBitmap() }
     var room by remember { mutableIntStateOf(0) }
     Box(Modifier.fillMaxSize().onSizeChanged { room = it.height }) {
         // Its tip is the place that gets saved, see MapControl.middle.
-        if (tall > 0) Image(pin, "Tu stanie wpłatomat", Modifier.align(Alignment.TopCenter).offset { IntOffset(0, control.top + (room - control.top - control.bottom) / 2 - pin.height + 4.dp.roundToPx()) })
+        if (tall > 0) Image(pin, "Tu stanie znacznik", Modifier.align(Alignment.TopCenter).offset { IntOffset(0, control.top + (room - control.top - control.bottom) / 2 - pin.height + MapArt.PIN_FOOT.dp.roundToPx()) })
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { tall = it.height }.clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Tok.sheet)
                 .clickable(interactionSource = null, indication = null) {}.padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = foot + 16.dp),
@@ -64,7 +65,7 @@ internal fun Placing(o: Offer, control: MapControl, fix: Fix?, bar: Dp, foot: Dp
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f).padding(end = 8.dp)) {
                     Text("Gdzie naprawdę stoi?", style = Ty.navTitle)
-                    Text("Przesuń mapę tak, żeby czubek pinezki był dokładnie na wpłatomacie. Zapamiętam to tylko w tym telefonie.", style = Ty.meta, color = Tok.text2, modifier = Modifier.padding(top = 4.dp))
+                    Text("Przesuń mapę tak, żeby czubek pinezki był dokładnie tam, gdzie maszyna. Zapamiętam to tylko w tym telefonie.", style = Ty.meta, color = Tok.text2, modifier = Modifier.padding(top = 4.dp))
                 }
                 RoundButton("close", size = 44.dp, label = "Anuluj", onClick = onClose)
             }

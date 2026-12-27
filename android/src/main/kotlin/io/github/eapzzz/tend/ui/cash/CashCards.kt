@@ -1,5 +1,3 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
-
 package io.github.eapzzz.tend.ui.cash
 
 import androidx.compose.animation.AnimatedContent
@@ -26,9 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.Text
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,7 +36,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.eapzzz.tend.ui.Glyph
@@ -54,17 +49,10 @@ import io.github.eapzzz.tend.ui.rememberHaptics
 import kotlin.math.roundToInt
 import tend.core.cash.CashRules
 import tend.core.cash.Offer
+import tend.core.cash.Op
 import tend.core.cash.Open
 import tend.core.cash.Reason
-
-/** A machine's mark, the same shape and symbol as on the map. */
-@Composable
-internal fun LookMark(look: Look, size: Dp = 40.dp, dim: Boolean = false) {
-    val fill = if (dim) Tones.container(look.color) else look.color
-    Box(Modifier.size(size).clip(MaterialShapes.Cookie9Sided.toShape()).background(fill), contentAlignment = Alignment.Center) {
-        Glyph(look.glyph, size = size * 0.55f, tint = if (dim) Tones.onContainer(look.color) else Tones.on(look.color))
-    }
-}
+import tend.core.cash.sign
 
 /** A small fact with a symbol; [loud] lifts it out of the card. */
 @Composable
@@ -117,12 +105,15 @@ internal fun Hero(
             .then(if (onOpen != null) Modifier.clickable(onClickLabel = "Szczegóły") { haptics.tick(); onOpen() } else Modifier).padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (placed) WalkTime(o, extra, if (fromHere) clockWords(now + o.minutes) else null, look.color) else LookMark(look, 56.dp)
+            if (placed) WalkTime(o, extra, if (fromHere) clockWords(now + o.minutes) else null, look.color) else BrandMark(o.point.sign, look, o.op, 64.dp)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 if (title != null) Text(title, style = Ty.footnote, color = ink.copy(alpha = 0.75f), maxLines = 1)
                 Text(rules.title(o.point), style = Ty.navTitle.copy(lineHeight = 25.sp), color = ink, maxLines = if (onOpen == null) 4 else 2, overflow = TextOverflow.Ellipsis)
-                Text(rules.stands(o), style = Ty.meta, color = ink.copy(alpha = 0.8f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (placed) { BrandTile(o.point.sign, 22.dp); Spacer(Modifier.width(7.dp)) }
+                    Text(rules.stands(o), style = Ty.meta, color = ink.copy(alpha = 0.8f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
             }
             Box(
                 // Takes room only as it appears; at rest the whole width belongs to the name.
@@ -139,7 +130,7 @@ internal fun Hero(
             val worry = openWorry(o, now)
             Fact(if (worry) "schedule" else if (o.state.open == Open.UNKNOWN) "help" else "check_circle", openWords(o, now), if (worry) Tones.on(Look.PAID.color) else ink, if (worry) Look.PAID.color else chip)
             // Half the machines take only the card itself; better to know it at home.
-            if (!o.point.phone) Fact("credit_card", "Weź kartę", ink, chip)
+            if (!o.point.phone && o.op == Op.DEPOSIT) Fact("credit_card", "Weź kartę", ink, chip)
             if (o.point.apart != null) Fact("help", "Miejsce niepewne", ink, chip)
             if (o.point.out) Fact("report", "Operator zgłasza awarię", Tok.danger, Tok.dangerContainer)
         }
@@ -177,8 +168,8 @@ internal fun OfferRow(o: Offer, rules: CashRules, now: Long, amount: Long?, extr
         modifier.fillMaxWidth().clip(shape).background(Tok.card).clickable { haptics.tick(); onClick() }.heightIn(min = 72.dp).padding(start = 14.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LookMark(look, 40.dp, dim = faded)
-        Spacer(Modifier.width(14.dp))
+        BrandMark(o.point.sign, look, o.spot.op, 46.dp, dim = faded)
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             if (label != null) Text(label, style = Ty.footnote, color = Tok.accent)
             Row(verticalAlignment = Alignment.CenterVertically) {

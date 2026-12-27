@@ -215,6 +215,7 @@ fun Pill(
     icon: ImageVector? = null,
     emoji: String? = null,
     glyph: String? = null,
+    lead: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val bg by animateColorAsState(
@@ -246,6 +247,7 @@ fun Pill(
             val fill by androidx.compose.animation.core.animateFloatAsState(if (selected) 1f else 0f, Motion.effect(), label = "fill")
             Glyph(glyph, size = 18.dp, tint = fg, fill = fill)
         }
+        lead?.invoke()
         Text(label, style = Ty.chip, color = fg, maxLines = 1)
     }
 }
