@@ -24,13 +24,13 @@ object Lists {
     private class Atm(
         val city: String? = null, val location: String? = null, val address: String? = null, val hours: String? = null,
         val supplier: String? = null, val deviceId: String? = null, val latitude: Double? = null, val longitude: Double? = null,
-        val isCdm: Boolean = false,
+        val isAtm: Boolean = false, val isCdm: Boolean = false,
     )
 
     fun mbank(html: String): Listing {
         val data = TendJson.decodeFromString<NextData>(html.between("id=\"__NEXT_DATA__\" type=\"application/json\">", "</script>")).props.pageProps.pageDataAttributes
         val asOf = Regex("stanu na (\\d{2})\\.(\\d{2})\\.(\\d{4})").find(data.mapInfo)?.destructured?.let { (d, m, y) -> "$y-$m-$d" }
-        return Listing(data.atms.data.map { it.attributes }.filter { it.isCdm }.mapNotNull { a ->
+        return Listing(data.atms.data.map { it.attributes }.filter { (it.isAtm || it.isCdm) && !it.supplier.orEmpty().endsWith("_Euro") }.mapNotNull { a ->
             val device = a.deviceId?.trim().orEmpty().ifEmpty { return@mapNotNull null }
             val network = network(a.supplier.orEmpty().trim())
             val says = a.hours.orEmpty().split("<br>").map { it.trim() }
@@ -44,7 +44,7 @@ object Lists {
                 network, a.location, a.address, a.city, a.latitude, a.longitude,
             )?.copy(
                 hours = hours, hoursFrom = hours?.let { "bank" }, siteHours = says[0] == "W godzinach pracy obiektu",
-                phone = says.any { "mobilna wpłata" in it }, sources = listOf("mbank"),
+                phone = says.any { "mobilna wpłata" in it }, sources = listOf("mbank"), deposit = a.isCdm, withdraw = a.isAtm,
             )
         }.distinctBy { it.id }, asOf)
     }
@@ -61,7 +61,7 @@ object Lists {
         supplier == "ING" -> "ing"
         supplier.startsWith("NCR") -> "ncr"
         supplier.startsWith("Velo") -> "velo"
-        supplier.startsWith("BS ") || "Spółdzielcz" in supplier || supplier == "PlanetBPS" -> "cooperative"
+        supplier.startsWith("BS ") || "Spółdzielcz" in supplier || supplier == "PlanetBPS" || supplier.startsWith("MBS ") || supplier.startsWith("SBR ") -> "cooperative"
         else -> "other"
     }
 
@@ -76,7 +76,8 @@ object Lists {
         return Listing(JsRows(html, "var markers1 = [").mapNotNull { row ->
             @Suppress("UNCHECKED_CAST") val m = row as Map<String, Any?>
             fun text(key: String) = m[key] as? String
-            if (text("wplata_pln") != "1") return@mapNotNull null
+            val deposit = text("wplata_pln") == "1"; val withdraw = text("wyplata_pln") == "1"
+            if (!deposit && !withdraw) return@mapNotNull null
             val device = text("atm")?.trim().orEmpty().ifEmpty { return@mapNotNull null }
             val at = m["position"] as? Map<*, *>
             val hours = days.map { d ->
@@ -85,15 +86,15 @@ object Lists {
                     else -> WeekHours.spans(h)
                 }
             }.takeIf { null !in it }?.let { WeekHours(it.filterNotNull()).encode() }
-            val blik = text("blik_wplata") == "1"
+            val blik = text(if (deposit) "blik_wplata" else "blik_wyplata") == "1"
             val network = when (device.take(2)) {
-                "MB" -> "euronet-mbank"; "AR" -> "euronet-alior"; "SR", "SD" -> "erste"; "RE" -> "euronet-millennium"
-                "KR" -> "euronet-stefczyk"; "UR" -> "euronet-unicredit"
-                // Euronet's own machines are the ones that also take BLIK deposits.
-                else -> if (blik) "euronet" else "other"
+                "MB" -> "euronet-mbank"; "AR", "AB", "RA" -> "euronet-alior"; "SR", "SD", "SA" -> "erste"; "RE" -> "euronet-millennium"
+                "KR", "KS" -> "euronet-stefczyk"; "UR" -> "euronet-unicredit"; "BS", "RF" -> "bos"
+                // Euronet's own machines are the ones that also take BLIK deposits, and its plain ATMs.
+                else -> if (deposit && blik || device.startsWith("PL")) "euronet" else "other"
             }
             point(euronetId(device), network, text("Name"), text("Address"), text("City"), at?.get("lat") as? Double, at?.get("lng") as? Double)
-                ?.copy(hours = hours, hoursFrom = hours?.let { "operator" }, blik = blik, sources = listOf("euronet"))
+                ?.copy(hours = hours, hoursFrom = hours?.let { "operator" }, blik = blik, sources = listOf("euronet"), deposit = deposit, withdraw = withdraw, phone = !deposit && text("wyplata_zblizeniowa") == "1")
         }.distinctBy { it.id }.toList())
     }
 
@@ -149,7 +150,8 @@ object Lists {
     private fun point(id: String, network: String, place: String?, address: String?, city: String?, lat: Double?, lon: Double?): CashPoint? {
         // Outside Poland a coordinate is a mistake; without one the machine cannot be walked to.
         if (lat == null || lon == null || lat !in 48.9..55.0 || lon !in 14.0..24.3) return null
-        return CashPoint(id, network, place.tidy(), street(address), city.tidy(), round(lat), round(lon))
+        // Credit Agricole's branches come with their internal number in front.
+        return CashPoint(id, network, place.tidy().replace(Regex("^\\d+ (?=Credit Agricole)"), ""), street(address), city.tidy(), round(lat), round(lon))
     }
 
     /** "ul. Złota 59", "ul Złota 59", "al.Pokoju 67": the street alone, abbreviations apart from the name. */

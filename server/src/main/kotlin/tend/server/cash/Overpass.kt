@@ -21,7 +21,7 @@ object Overpass {
 
     const val SHOP_HOURS = """[out:json][timeout:180];area["ISO3166-1"="PL"][admin_level=2]->.a;(nwr["opening_hours"]["shop"~"^(supermarket|mall|department_store|wholesale|doityourself)$"](area.a);nwr["opening_hours"]["amenity"="fuel"](area.a););out tags center qt;"""
 
-    const val BRANCHES = """[out:json][timeout:180];area["ISO3166-1"="PL"][admin_level=2]->.a;(nwr["amenity"="bank"](area.a);nwr["amenity"="atm"]["ref"](area.a););out tags center qt;"""
+    const val BRANCHES = """[out:json][timeout:180];area["ISO3166-1"="PL"][admin_level=2]->.a;(nwr["amenity"="bank"](area.a);nwr["amenity"="atm"](area.a););out tags center qt;"""
 
     fun paths(x: Int, y: Int): String {
         val box = listOf(y * WalkTile.HEIGHT, x * WalkTile.WIDTH, (y + 1) * WalkTile.HEIGHT, (x + 1) * WalkTile.WIDTH).joinToString(",") { "%.4f".format(java.util.Locale.ROOT, it) }

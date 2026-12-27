@@ -3,8 +3,10 @@ package tend.server.cash
 import kotlinx.serialization.Serializable
 import tend.core.cash.BRANCHES
 import tend.core.cash.CashPoint
+import tend.core.cash.WeekHours
 import tend.core.cash.door
 import tend.core.cash.metres
+import tend.core.cash.sign
 
 /**
  * Bank branches and numbered machines as people mapped them for OpenStreetMap. The lists draw a
@@ -28,6 +30,29 @@ object Branches {
         val name = listOfNotNull(t["brand"], t["name"], t["operator"]).joinToString(" ").lowercase()
         val bank = names.entries.firstOrNull { it.value in name }?.key ?: return@mapNotNull null
         Branch(lat, lon, bank, door = "${t["addr:street"]} ${t["addr:housenumber"]}".door(), level = t["level"])
+    }
+
+    /** Banks whose own machines are on no list Tend reads; the map knows about half of them. */
+    private val unlisted = mapOf("pekao" to Regex("pekao"), "pko" to Regex("\\bpko (bp|bank)|^(bankomat )?pko$"), "euronet-millennium" to names.getValue("millennium"))
+
+    /** Machines of those banks as people mapped them. */
+    fun machines(answer: Overpass.Answer): List<CashPoint> = answer.elements.mapNotNull { e ->
+        val t = e.tags
+        if (t["amenity"] != "atm" || t["access"] in setOf("no", "private")) return@mapNotNull null
+        val named = listOfNotNull(t["operator"], t["brand"], t["network"], t["name"]).map { it.trim().lowercase() }
+        val network = unlisted.entries.firstOrNull { (_, name) -> named.any { name in it } }?.key ?: return@mapNotNull null
+        val hours = t["opening_hours"]?.let(WeekHours::osm)?.encode()
+        CashPoint(
+            "osm:${e.type}/${e.id}", network, "", listOfNotNull(t["addr:street"], t["addr:housenumber"]).joinToString(" "), t["addr:city"].orEmpty(),
+            e.lat ?: e.center?.lat ?: return@mapNotNull null, e.lon ?: e.center?.lon ?: return@mapNotNull null,
+            hours, hours?.let { "osm" }, inside = floor(t["level"]), sources = listOf("osm"), deposit = t["cash_in"] == "yes", withdraw = t["cash_out"] != "no",
+        )
+    }
+
+    /** The mapped ones that no list has: a machine of the same bank next to it is the same machine. */
+    fun missing(mapped: List<CashPoint>, listed: List<CashPoint>): List<CashPoint> {
+        val here = listed.groupBy { it.sign }
+        return mapped.filter { m -> here[m.sign].orEmpty().none { metres(it.lat, it.lon, m.lat, m.lon) <= MALL } }
     }
 
     /** Two branches of one bank are never this close, so the one there is the one meant. */

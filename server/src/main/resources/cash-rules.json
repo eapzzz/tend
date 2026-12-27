@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "checked": "2026-12-27",
   "networks": {
     "mbank": {
@@ -52,6 +52,15 @@
     },
     "euronet-unicredit": {
       "name": "UniCredit"
+    },
+    "bos": {
+      "name": "BOŚ Bank"
+    },
+    "pko": {
+      "name": "PKO BP"
+    },
+    "pekao": {
+      "name": "Bank Pekao"
     },
     "other": {
       "name": "Inny operator"
@@ -179,6 +188,145 @@
           "sure": false,
           "note": "Jest na liście mBanku, ale bank nie podaje, czy i za ile przyjmie wpłatę na Twoje konto."
         }
+      },
+      "withdraws": {
+        "mbank": {
+          "fees": {
+            "mozliwosci": {
+              "min": 250,
+              "freeFrom": 10000
+            },
+            "uslugi": {
+              "min": 250,
+              "freeFrom": 30000
+            },
+            "junior": {},
+            "intensive": {
+              "min": 250,
+              "freeFrom": 30000
+            },
+            "podstawowy": {
+              "min": 250,
+              "freeFrom": 30000
+            },
+            "mlodsze": {
+              "min": 250,
+              "freeFrom": 30000
+            },
+            "starsze": {
+              "min": 250,
+              "freeFrom": 30000
+            }
+          }
+        },
+        "euronet-mbank": {
+          "fees": {
+            "mozliwosci": {
+              "min": 250,
+              "freeFrom": 10000
+            },
+            "uslugi": {
+              "min": 250,
+              "freeFrom": 30000
+            },
+            "junior": {},
+            "intensive": {
+              "min": 250,
+              "freeFrom": 30000
+            },
+            "podstawowy": {
+              "min": 250,
+              "freeFrom": 30000
+            },
+            "mlodsze": {
+              "min": 250,
+              "freeFrom": 30000
+            },
+            "starsze": {
+              "min": 250,
+              "freeFrom": 30000
+            }
+          }
+        },
+        "planetcash": {
+          "fees": {
+            "mozliwosci": {
+              "min": 250,
+              "freeFrom": 10000
+            },
+            "uslugi": {
+              "min": 250,
+              "freeFrom": 30000
+            },
+            "junior": {},
+            "intensive": {
+              "min": 250,
+              "freeFrom": 30000
+            },
+            "podstawowy": {
+              "min": 250,
+              "freeFrom": 30000
+            },
+            "mlodsze": {
+              "min": 250,
+              "freeFrom": 30000
+            },
+            "starsze": {
+              "min": 250,
+              "freeFrom": 30000
+            }
+          }
+        },
+        "planeting": {
+          "fees": {
+            "mozliwosci": {
+              "min": 250,
+              "freeFrom": 10000
+            },
+            "uslugi": {
+              "min": 250,
+              "freeFrom": 30000
+            },
+            "junior": {},
+            "intensive": {
+              "min": 250,
+              "freeFrom": 30000
+            },
+            "podstawowy": {
+              "min": 250,
+              "freeFrom": 30000
+            },
+            "mlodsze": {
+              "min": 250,
+              "freeFrom": 30000
+            },
+            "starsze": {
+              "min": 250,
+              "freeFrom": 30000
+            }
+          }
+        },
+        "*": {
+          "fees": {
+            "mozliwosci": {
+              "min": 250,
+              "freeFrom": 10000
+            },
+            "uslugi": {
+              "min": 250,
+              "freeFrom": 30000
+            },
+            "junior": {},
+            "intensive": {
+              "min": 250,
+              "freeFrom": 30000
+            },
+            "podstawowy": {
+              "min": 500,
+              "freePerMonth": 5
+            }
+          }
+        }
       }
     },
     {
@@ -249,12 +397,21 @@
       "note": "Tend nie zna prowizji tego banku. Sprawdź ją w jego taryfie."
     },
     {
+      "id": "pko",
+      "name": "PKO BP",
+      "accepts": {
+        "pko": {}
+      },
+      "note": "Maszyny PKO BP Tend zna tylko z OpenStreetMap, więc nie wszystkie. Tend nie zna prowizji tego banku. Sprawdź ją w jego taryfie."
+    },
+    {
       "id": "pekao",
       "name": "Bank Pekao",
       "accepts": {
+        "pekao": {},
         "euronet": {}
       },
-      "note": "Własnych wpłatomatów Pekao nie ma w tych danych. Tend nie zna prowizji tego banku. Sprawdź ją w jego taryfie."
+      "note": "Maszyny Pekao Tend zna tylko z OpenStreetMap, więc nie wszystkie. Tend nie zna prowizji tego banku. Sprawdź ją w jego taryfie."
     },
     {
       "id": "nest",

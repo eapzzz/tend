@@ -134,10 +134,34 @@ class PickTest {
     @Test fun neighboursShareAMarker() {
         fun ids(vararg p: CashPoint) = spots(p.toList()).map { s -> s.points.map { it.id } }
         fun at(id: String, lat: Double, network: String = "planetcash") = point(id, network, lat)
-        assertEquals(listOf(listOf("a", "b"), listOf("c"), listOf("d")), ids(at("a", 50.0), at("b", 50.0002, "euronet"), at("c", 50.0004), at("d", 50.01)))
+        assertEquals(listOf(listOf("a", "b"), listOf("c"), listOf("d")), ids(at("a", 50.0), at("b", 50.0002), at("c", 50.0004), at("d", 50.01)))
         assertEquals(listOf(listOf("a"), listOf("b")), ids(at("a", 50.0), at("b", 50.0005)), "one mall and one address, two places to walk to")
         assertEquals(listOf(listOf("a"), listOf("b", "c")), ids(at("a", 50.0), at("b", 50.0, "mbank"), at("c", 50.0, "euronet-mbank")), "a bank's kiosk is not the machine by the entrance, wherever a list draws it")
+        assertEquals(listOf(listOf("a"), listOf("b")), ids(at("a", 50.0), at("b", 50.0, "euronet")), "two brands are two markers")
+        assertEquals(listOf(listOf("a", "b")), crowds(spots(listOf(at("a", 50.0), at("b", 50.0001, "euronet"), at("c", 50.0003, "cashline")))).map { c -> c.map { it.id } }, "drawn side by side")
         assertEquals(listOf("pawła ii 82", "komorowskiego 41", "maja 47a", null), listOf("al. Jana Pawła II 82", "Gen. T. Bora-Komorowskiego 41", "3 Maja 47A", "Rynek").map { it.door() })
+    }
+
+    @Test fun takesCashOutToo() {
+        val bank = bank.copy(withdraws = mapOf("*" to Accept(fees = mapOf("young" to Fee(min = 250, freeFrom = 10_000)))))
+        val atm = point("atm", "foreign").copy(deposit = false, withdraw = true)
+        val both = point("both", "paid").copy(withdraw = true)
+        val filter = CashFilter()
+        assertTrue(!filter.fits(atm, bank, "young"), "never offered for a deposit")
+        assertTrue(filter.fits(atm, bank, "young", Op.WITHDRAW) && filter.copy(free = true).fits(atm, bank, "young", Op.WITHDRAW))
+        assertNull(bank.fee(atm, "plain", Op.WITHDRAW), "nobody said what it costs this account")
+        val fee = bank.fee(atm, "young", Op.WITHDRAW)!!
+        assertEquals(listOf(0L, 250L, 0L), listOf(null, 9_900L, 10_000L).map { fee.of(it) })
+        assertEquals(listOf(true, false, true), listOf(null, 9_900L, 10_000L).map { fee.at(it).free })
+        // One machine that does both is one place, there for the deposit first.
+        val all = listOf(atm, both, both.copy(id = "atm2", deposit = false), point("rumour", "rumour", 50.01).copy(withdraw = true))
+        assertEquals(listOf("both"), all.filter { filter.op(it, bank, "young") != null }.map { it.id }, "only when asked for")
+        val here = spots(all) { filter.copy(atms = true).op(it, bank, "young") }
+        assertEquals(listOf(listOf("atm") to Op.WITHDRAW, listOf("atm2", "both") to Op.DEPOSIT, listOf("rumour") to Op.WITHDRAW), here.map { s -> s.points.map { it.id } to s.op })
+        val want = want.copy(bank = bank)
+        val way = { _: CashPoint -> Way(60, 80, true) }
+        assertEquals("both" to 200L, offer(here[1], want, walk = way).let { it.point.id to it.charge })
+        assertEquals(0L, offer(here[1], want, Op.WITHDRAW, way).charge)
     }
 }
 

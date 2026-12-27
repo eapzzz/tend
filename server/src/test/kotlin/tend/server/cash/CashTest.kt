@@ -22,6 +22,7 @@ import tend.core.cash.CashFilter
 import tend.core.cash.CashPoint
 import tend.core.cash.WalkGraph
 import tend.core.cash.WalkTile
+import tend.core.cash.Op
 import tend.core.cash.fee
 import tend.server.Config
 import tend.server.tend
@@ -43,13 +44,13 @@ private object Pages {
         atm("900001", "CashLine", "W godzinach pracy obiektu"),
     ))
 
-    private fun marker(id: String, deposit: Int, blik: Int, week: String = "06:00-22:00", sunday: String = "00:00-00:00") =
+    private fun marker(id: String, deposit: Int, blik: Int, withdraw: Int = 1, week: String = "06:00-22:00", sunday: String = "00:00-00:00") =
         """{ position: { lat: 52.06000000, lng: 21.96000000 }, title: 'O\'Sklep "X"',atm: '$id',id: '7',Name: 'Sklep Zmyślony',City: 'Zmyślone Miasto',Address: 'ul. Inna 2',""" +
-            listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat").joinToString("") { "Acc_Cust$it: '$week'," } + "Acc_CustSun: '$sunday',wplata_pln: '$deposit',blik_wplata: '$blik'}"
+            listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat").joinToString("") { "Acc_Cust$it: '$week'," } + "Acc_CustSun: '$sunday',wplata_pln: '$deposit',blik_wplata: '$blik',wyplata_pln: '$withdraw',blik_wyplata: '1',wyplata_zblizeniowa: '1'}"
     fun euronet(vararg m: String) = "<script>var x = 1; var markers1 = [${m.joinToString(",")}];</script>"
     val euro = euronet(
-        marker("RCXX0001", 1, 1), marker("RCXX0002", 0, 0), marker("MBXB001K", 1, 0, "09:00-21:00", "10:00-20:00"),
-        marker("ARXX0001", 1, 0), marker("SRXX0001", 1, 0, "00:00-23:59", "00:00-23:59"),
+        marker("RCXX0001", 1, 1), marker("RCXX0002", 0, 0, withdraw = 0), marker("PLXX0001", 0, 0), marker("SAXX0001", 0, 0), marker("MBXB001K", 1, 0, week = "09:00-21:00", sunday = "10:00-20:00"),
+        marker("ARXX0001", 1, 0), marker("SRXX0001", 1, 0, week = "00:00-23:59", sunday = "00:00-23:59"),
     )
     const val CASHLINE = """<script>var markers = []; var mark = [
   [52.07,21.97,"CH Zmyślone","ul. Trzecia 3","Zmyślone Miasto","pn.-sob. 08:30-22:00 ndz. 9:00-21:00","1","obok windy","zmyślone","2","900001"],
@@ -62,9 +63,10 @@ class ListsTest {
     @Test fun readsTheBanksPage() {
         val l = Lists.mbank(Pages.bank)
         assertEquals("2026-08-18", l.asOf)
-        assertEquals(listOf("itcard:RNET0001", "itcard:RNET0002", "itcard:RNET0003", "euronet:MBX001K", "euronet:MBX099K", "cashline:900001"), l.points.map { it.id }, "no plain ATM, no machine without a place on the map")
+        assertEquals(listOf("itcard:RNET0001", "itcard:RNET0002", "itcard:RNET0003", "itcard:RNET0004", "euronet:MBX001K", "euronet:MBX099K", "cashline:900001"), l.points.map { it.id }, "no machine without a place on the map")
+        assertEquals(listOf("itcard:RNET0004"), l.points.filter { !it.deposit }.map { it.id }, "a plain ATM")
         val first = l.points[0]
-        assertEquals(CashPoint("itcard:RNET0001", "planetcash", "Galeria Zmyślona", "Przykładowa 1", "Zmyślone Miasto", 52.05, 21.95, siteHours = true, phone = true, sources = listOf("mbank")), first)
+        assertEquals(CashPoint("itcard:RNET0001", "planetcash", "Galeria Zmyślona", "Przykładowa 1", "Zmyślone Miasto", 52.05, 21.95, siteHours = true, phone = true, sources = listOf("mbank"), withdraw = true), first)
         assertEquals("24/7" to "bank", l.points[1].let { it.hours to it.hoursFrom })
         assertNull(l.points[2].hours)
         assertFailsWith<IllegalArgumentException> { Lists.mbank("<html>Przerwa techniczna</html>") }
@@ -76,7 +78,9 @@ class ListsTest {
     )
 
     @Test fun readsTheOperatorsPages() {
-        val e = Lists.euronet(Pages.euro).points
+        val (e, atms) = Lists.euronet(Pages.euro).points.partition { it.deposit }
+        assertEquals(listOf("euronet:PLXX0001" to "euronet", "euronet:SAXX0001" to "erste"), atms.map { it.id to it.network }, "one that does nothing with złoty is left out")
+        assertTrue(atms.all { it.withdraw && it.blik && it.phone } && e.all { it.withdraw })
         assertEquals(listOf("euronet:RCXX0001" to "euronet", "euronet:MBX001K" to "euronet-mbank", "euronet:ARXX0001" to "euronet-alior", "euronet:SRXX0001" to "erste"), e.map { it.id to it.network })
         assertEquals("06:00-22:00;".repeat(6), e[0].hours, "closed on Sunday")
         assertEquals("24/7", e[3].hours)
@@ -133,6 +137,11 @@ class CashTest {
         cash.refresh(48 * hour)
         val delta = cash.feed(first.seq, 100)
         assertEquals(setOf("itcard:RNET3001", "itcard:RNET5"), delta.points.map { it.id }.toSet())
+        web.bank = web.bank.replaceFirst("\"isCdm\":true", "\"isAtm\":true")
+        cash.refresh(72 * hour)
+        assertEquals(listOf("itcard:RNET1") to emptyList(), cash.feed(delta.seq, 100).let { f -> f.points.map { it.id } to f.gone })
+        assertEquals(emptyList<String>() to listOf("itcard:RNET1"), cash.feed(delta.seq, 100, atms = false).let { f -> f.points.map { it.id } to f.gone }, "an older phone would offer it for a deposit")
+        assertTrue(cash.feed(0, 3_000, atms = false).points.none { it.id == "itcard:RNET1" })
         assertTrue(cash.feed(999_999, 10).full, "a cursor this server never gave out starts over")
         assertTrue(cash.feed(5, 10).full, "and so does one from before the file was rebuilt")
     }
@@ -219,7 +228,8 @@ class CashTest {
     @Test fun mergesTheSameMachineFromSeveralLists() {
         val hosts = Lists.hosts(TendJson.decodeFromString(Pages.SHOPS))
         val all = Cash.merge(Lists.mbank(Pages.bank).points, Lists.euronet(Pages.euro).points, Lists.cashline(Pages.CASHLINE).points, hosts).associateBy { it.id }
-        assertEquals(9, all.size)
+        assertEquals(12, all.size)
+        assertTrue(all.getValue("cashline:900001").withdraw && !all.getValue("cashline:900002").withdraw, "only the bank says that it also gives cash")
         val branch = all.getValue("euronet:MBX001K")
         assertEquals(listOf("mbank", "euronet"), branch.sources)
         assertEquals("09:00-21:00;".repeat(6) + "10:00-20:00", branch.hours, "the operator knows its hours better")
@@ -258,6 +268,19 @@ class CashTest {
         assertEquals(52.0005, put(kiosk(id = "euronet:MBX001K", network = "euronet-mbank"), mapped).lat, "the fourth character does not count")
     }
 
+    @Test fun addsTheMachinesNoListHas() {
+        fun atm(id: Int, lat: Double, vararg tags: Pair<String, String>) = """{"type":"node","id":$id,"lat":$lat,"lon":21.0,"tags":{"amenity":"atm"${tags.joinToString("") { (k, v) -> ""","$k":"$v"""" }}}}"""
+        val mapped = Branches.machines(TendJson.decodeFromString("""{"elements":[${listOf(
+            atm(1, 52.0, "operator" to "PKO BP", "cash_in" to "yes", "opening_hours" to "24/7"), atm(2, 52.01, "name" to "Bankomat PKO", "level" to "-1"), atm(3, 52.02, "brand" to "Bank Pekao"),
+            atm(4, 52.03, "operator" to "Bank Millennium S.A."), atm(5, 52.04, "operator" to "Bank Millennium S.A."), atm(6, 52.05, "operator" to "Euronet"), atm(7, 52.06, "operator" to "PKO SA"), atm(8, 52.07, "operator" to "PKO BP", "access" to "private"),
+        ).joinToString(",")}]}"""))
+        assertEquals(listOf("osm:node/1" to "pko", "osm:node/2" to "pko", "osm:node/3" to "pekao", "osm:node/4" to "euronet-millennium", "osm:node/5" to "euronet-millennium"), mapped.map { it.id to it.network }, "an unclear name is nobody's")
+        assertEquals(listOf(true, false), mapped.take(2).map { it.deposit })
+        assertEquals("24/7" to "Poziom -1", mapped[0].hours to mapped[1].inside)
+        val listed = listOf(kiosk(52.0305, "euronet:REXX0001", "euronet-millennium"), kiosk(52.0, "euronet:RCXX0001", "euronet"))
+        assertEquals(listOf(1, 2, 3, 5).map { "osm:node/$it" }, Branches.missing(mapped, listed).map { it.id }, "the listed machine of the same bank is the same machine")
+    }
+
     @Test fun believesTheListThatAgreesWithTheAddress() {
         val bank = kiosk(52.001, "euronet:MBX001K", "euronet-mbank", "mBank (Galeria Zmyślona)"); val operator = bank.copy(lat = 52.07, place = "mBank Oddział")
         val one = Cash.merge(listOf(bank), listOf(operator), null, emptyList(), mapOf(Register.key(bank) to listOf(listOf(52.0, 21.0)))).single()
@@ -281,13 +304,19 @@ class CashTest {
         assertTrue(!CashFilter().fits(p("bnpp"), m, "mozliwosci") && CashFilter(unsure = true).fits(p("bnpp"), m, "mozliwosci"))
         assertTrue(!CashFilter(unsure = true).fits(p("euronet-alior"), m, "mozliwosci"))
 
+        fun out(network: String, account: String, amount: Long) = m.fee(p(network).copy(withdraw = true), account, Op.WITHDRAW)?.of(amount)
+        assertEquals(listOf(0L, 250L), listOf(100_00L, 99_00L).map { out("euronet", "mozliwosci", it) })
+        assertEquals(listOf(250L, 0L, 250L), listOf("uslugi", "junior", "intensive").map { out("cooperative", it, 299_00) })
+        assertNull(out("euronet", "starsze", 300_00), "depends on which old account it is")
+        for (b in rules.banks) assertTrue(b.withdraws.keys.all { it == "*" || it in rules.networks } && CashFilter().fits(p("other").copy(deposit = false, withdraw = true), b, "", Op.WITHDRAW), b.id)
+
         assertTrue(!m.outdated)
         db.set("tariff:mbank", "2027-02-01")
         assertTrue(cash.rules().banks.first { it.id == "mbank" }.outdated, "never guesses the new fees")
         dir.resolve("cash-rules.json").writeText("""{"version":99,"checked":"2027-02-02","banks":[{"id":"mbank","name":"mBank","validFrom":"2027-02-01"}]}""")
         assertEquals(99 to false, cash.rules().let { it.version to it.banks[0].outdated })
         dir.resolve("cash-rules.json").writeText("{ broken")
-        assertEquals(2, cash.rules().version)
+        assertEquals(3, cash.rules().version)
 
         val page = "x/taryfa-osobyfiz-22-10-2026.pdf y/taryfa-osobyfiz-17-04-2026.pdf z/taryfa-osobyfiz-01-03-2027.pdf"
         assertEquals("2026-10-22", Cash.newestTariff(page, LocalDate.of(2026, 12, 26)))

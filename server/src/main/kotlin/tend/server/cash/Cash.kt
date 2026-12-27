@@ -79,7 +79,7 @@ class HttpWeb : Web {
 }
 
 /**
- * Cash deposit machines from the operators' public lists, checked, merged and served as
+ * Cash machines from the operators' public lists, checked, merged and served as
  * numbered changes; footpaths and place search for the same screen.
  */
 class Cash(private val db: CashDb, private val web: Web = HttpWeb(), private val rulesFile: File? = null, private val zone: ZoneId = ZoneId.of("Europe/Warsaw")) {
@@ -119,9 +119,10 @@ class Cash(private val db: CashDb, private val web: Web = HttpWeb(), private val
             val found = overpass.withLock { web.overpass(Overpass.SHOP_HOURS) { Lists.hosts(answer(it)) } }
             Taken(found.size, null) { db.set("set:osm", TendJson.encodeToString(found)) }
         }
-        if (now - (memory("branches").fetchedAt ?: 0) > 7 * DAY) take("branches", 2_000, now) {
-            val found = overpass.withLock { web.overpass(Overpass.BRANCHES) { Branches.read(answer(it)) } }
-            Taken(found.size, null) { db.set("set:branches", TendJson.encodeToString(found)) }
+        // The second question: a server from before the ATMs has the branches without them.
+        if (now - (memory("branches").fetchedAt ?: 0) > 7 * DAY || db.get("set:mapped") == null) take("branches", 2_000, now) {
+            val (found, machines) = overpass.withLock { web.overpass(Overpass.BRANCHES) { from -> answer(from).let { Branches.read(it) to Branches.machines(it) } } }
+            Taken(found.size, null) { db.set("set:branches", TendJson.encodeToString(found)); db.set("set:mapped", TendJson.encodeToString(machines)) }
         }
         if (now - (db.get("tariff-checked")?.toLongOrNull() ?: 0) > 7 * DAY) runCatching {
             newestTariff(web.page(TARIFFS), day(now))?.let { db.set("tariff:mbank", it) }
@@ -137,7 +138,9 @@ class Cash(private val db: CashDb, private val web: Web = HttpWeb(), private val
         if (sets.values.all { it == null }) return emptyList()
         val osm = db.get("set:osm")?.let { TendJson.decodeFromString<List<Lists.Host>>(it) }.orEmpty()
         val branches = db.get("set:branches")?.let { TendJson.decodeFromString<List<Branches.Branch>>(it) }.orEmpty()
-        val all = merge(sets["mbank"].orEmpty(), sets["euronet"], sets["cashline"], osm, db.addresses(), branches)
+        val mapped = db.get("set:mapped")?.let { TendJson.decodeFromString<List<CashPoint>>(it) }.orEmpty()
+        val listed = merge(sets["mbank"].orEmpty(), sets["euronet"], sets["cashline"], osm, db.addresses(), branches)
+        val all = listed + Branches.missing(mapped, listed)
         val done = db.apply(all, now)
         log.info("machines: ${done.added} new, ${done.changed} changed, ${done.gone} gone, ${all.count { it.byAddress }} placed by address, ${all.count { it.apart != null }} in doubt")
         return all
@@ -206,7 +209,8 @@ class Cash(private val db: CashDb, private val web: Web = HttpWeb(), private val
 
     // --- answers
 
-    fun feed(since: Long, limit: Int, now: Long = System.currentTimeMillis()): CashFeed {
+    /** [atms]: false for a phone from before the machines that only give cash; it would offer them for a deposit. */
+    fun feed(since: Long, limit: Int, atms: Boolean = true, now: Long = System.currentTimeMillis()): CashFeed {
         db.set("asked", now.toString())
         if (db.seq() == db.start) {
             if (!refreshing.isLocked && now - (db.get("tried")?.toLongOrNull() ?: 0) > 10 * MINUTE) scope.launch { runCatching { refresh(); check() } }
@@ -215,7 +219,8 @@ class Cash(private val db: CashDb, private val web: Web = HttpWeb(), private val
         // A number this file never gave out comes from an earlier one: start over.
         val from = if (since in db.start..db.seq()) since else 0
         val page = db.page(from, limit)
-        return CashFeed(points = page.points, gone = page.gone, seq = page.seq, hasMore = page.hasMore, full = from == 0L, sources = sources(), rules = rules())
+        val (shown, hidden) = page.points.partition { atms || it.deposit }
+        return CashFeed(points = shown, gone = page.gone + if (from == 0L) emptyList() else hidden.map { it.id }, seq = page.seq, hasMore = page.hasMore, full = from == 0L, sources = sources(), rules = rules())
     }
 
     private fun sources(): List<CashSource> = (lists.map { Triple(it.id, it.name, it.url) } + Triple("osm", "OpenStreetMap (położenie i godziny)", "https://www.openstreetmap.org/copyright")).map { (id, name, url) ->
@@ -270,7 +275,7 @@ class Cash(private val db: CashDb, private val web: Web = HttpWeb(), private val
     fun routes(route: Route) = with(route) {
         get("/cash") {
             val p = call.request.queryParameters
-            call.respond(feed(p["since"]?.toLongOrNull() ?: 0, (p["limit"]?.toIntOrNull() ?: 2_000).coerceIn(1, 3_000)))
+            call.respond(feed(p["since"]?.toLongOrNull() ?: 0, (p["limit"]?.toIntOrNull() ?: 2_000).coerceIn(1, 3_000), atms = p["atms"] == "1"))
         }
         // The owner's button. The sources are strangers' servers, so not more than every half hour.
         post("/cash/refresh") {
@@ -326,7 +331,7 @@ class Cash(private val db: CashDb, private val web: Web = HttpWeb(), private val
                 for (p in list) all.merge(p.id, p) { bank, op ->
                     // Two lists, two places: the one at the address they both give.
                     val at = if (Register.off(bank, addresses) < Register.off(op, addresses) - 100) bank else op
-                    op.copy(lat = at.lat, lon = at.lon, place = op.place.takeIf { Lists.words(it).isNotEmpty() } ?: bank.place, hours = op.hours ?: bank.hours, hoursFrom = op.hoursFrom ?: bank.hoursFrom, phone = op.phone || bank.phone, sources = (bank.sources + op.sources).distinct())
+                    op.copy(lat = at.lat, lon = at.lon, place = op.place.takeIf { Lists.words(it).isNotEmpty() } ?: bank.place, hours = op.hours ?: bank.hours, hoursFrom = op.hoursFrom ?: bank.hoursFrom, phone = op.phone || bank.phone, withdraw = op.withdraw || bank.withdraw, sources = (bank.sources + op.sources).distinct())
                 }
             }
             val grid = hosts.groupBy { (it.lat * 200).toInt() to (it.lon * 130).toInt() }

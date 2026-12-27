@@ -3,8 +3,8 @@ package tend.core.cash
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/** Machines a few steps apart: one marker and one row, still separate machines inside. */
-class Spot(val points: List<CashPoint>) {
+/** Machines of one brand a few steps apart: one marker and one row, still separate machines inside. */
+class Spot(val points: List<CashPoint>, /** What the owner can do here; a deposit goes first. */ val op: Op = Op.DEPOSIT) {
     val lat get() = points.first().lat
     val lon get() = points.first().lon
     val id get() = points.first().id
@@ -20,11 +20,16 @@ data class CashFilter(
     /** Also machines nobody confirms for this bank. */
     val unsure: Boolean = false,
     val maxMinutes: Int? = null,
+    /** Also machines that only give cash, or that the bank takes no deposit in. */
+    val atms: Boolean = false,
 ) {
-    fun fits(p: CashPoint, bank: CashBank, account: String): Boolean {
-        val accept = bank.accept(p) ?: return false
+    /** What the owner can do at this machine; a deposit goes first. Null: it does not fit. */
+    fun op(p: CashPoint, bank: CashBank, account: String): Op? = Op.entries.firstOrNull { (atms || it == Op.DEPOSIT) && fits(p, bank, account, it) }
+
+    fun fits(p: CashPoint, bank: CashBank, account: String, op: Op = Op.DEPOSIT): Boolean {
+        val accept = bank.accept(p, op) ?: return false
         return (accept.sure || unsure) &&
-            (!free || bank.fee(p, account)?.free == true) &&
+            (!free || bank.fee(p, account, op)?.free == true) &&
             (!always || p.hours == "24/7") &&
             (!phone || p.phone)
     }
@@ -38,26 +43,41 @@ private val door = Regex("(\\p{L}{3,}( [ivx]+)?)[^\\p{L}\\d]+(\\d+\\p{L}?)")
 /** The last word of the street and the number of an address: lists disagree on "ul.", "gen." and first names. */
 fun String.door(): String? = door.find(lowercase())?.value
 
+/** Whose sign hangs over the machine: the bank of the branch, otherwise the network itself. */
+val CashPoint.sign get() = BRANCHES[network] ?: network
+
 /**
- * Joins machines within a few steps. Not by address or name: a mall is one address with several
- * machines in several places, and each is a walk of its own. A bank's kiosk stays apart also
- * when a list draws it on top of the machine by the entrance.
+ * Joins machines of one brand within a few steps. Not by address or name: a mall is one address
+ * with several machines in several places, and each is a walk of its own. Different brands stay
+ * apart also when a list draws them on top of each other. [op] says what a machine is good for
+ * here; null leaves it out.
  */
-fun spots(points: List<CashPoint>, within: Double = 30.0): List<Spot> {
+fun spots(points: List<CashPoint>, within: Double = 30.0, op: (CashPoint) -> Op? = { Op.DEPOSIT }): List<Spot> {
+    val does = HashMap<String, Op>()
+    for (p in points) op(p)?.let { does[p.id] = it }
+    return together(points.filter { it.id in does }.sortedBy { it.id }, within, { it.lat }, { it.lon }) { a, b -> a.sign == b.sign }
+        .map { here -> Spot(here, here.minOf { does.getValue(it.id) }) }
+}
+
+/** Places of different brands drawn on top of each other, which the map has to fan out. */
+fun crowds(spots: List<Spot>, within: Double = 12.0): List<List<Spot>> = together(spots, within, { it.lat }, { it.lon }) { _, _ -> true }.filter { it.size > 1 }
+
+/** Each goes to the first one within [within] metres that it may join. */
+private fun <T> together(all: List<T>, within: Double, lat: (T) -> Double, lon: (T) -> Double, joins: (T, T) -> Boolean): List<List<T>> {
     // Cells a little larger than the radius, so only the neighbours need a look.
-    val cells = HashMap<Long, MutableList<MutableList<CashPoint>>>()
-    val out = ArrayList<MutableList<CashPoint>>()
+    val cells = HashMap<Long, MutableList<MutableList<T>>>()
+    val out = ArrayList<MutableList<T>>()
     fun key(y: Int, x: Int) = y.toLong() * 1_000_000 + x
-    for (p in points.sortedBy { it.id }) {
-        val y = floor(p.lat / 0.0004).toInt()
-        val x = floor(p.lon / 0.0007).toInt()
-        var home: MutableList<CashPoint>? = null
+    for (p in all) {
+        val y = floor(lat(p) / 0.0004).toInt()
+        val x = floor(lon(p) / 0.0007).toInt()
+        var home: MutableList<T>? = null
         for (dy in -1..1) for (dx in -1..1) if (home == null)
-            home = cells[key(y + dy, x + dx)]?.firstOrNull { BRANCHES[it[0].network] == BRANCHES[p.network] && metres(it[0].lat, it[0].lon, p.lat, p.lon) <= within }
+            home = cells[key(y + dy, x + dx)]?.firstOrNull { joins(it[0], p) && metres(lat(it[0]), lon(it[0]), lat(p), lon(p)) <= within }
         if (home != null) home += p
         else mutableListOf(p).let { out += it; cells.getOrPut(key(y, x)) { mutableListOf() } += it }
     }
-    return out.map { Spot(it) }
+    return out
 }
 
 /** What the owner has and needs right now. */
@@ -92,6 +112,7 @@ data class Offer(
     val cost: Double,
     val favourite: Boolean,
     val avoided: Boolean,
+    val op: Op = Op.DEPOSIT,
 ) {
     val minutes get() = ((way.seconds + 30) / 60).coerceAtLeast(1)
 
@@ -107,9 +128,9 @@ private const val MINUTES_PER_ZLOTY = 1.0
 
 fun offer(spot: Spot, way: Way, want: Want): Offer = offer(spot, want) { way }
 
-fun offer(spot: Spot, want: Want, walk: (CashPoint) -> Way): Offer = spot.points.map { p ->
+fun offer(spot: Spot, want: Want, op: Op = spot.op, walk: (CashPoint) -> Way): Offer = spot.points.filter { it.does(op) }.ifEmpty { spot.points }.map { p ->
     val way = walk(p)
-    val fee = want.bank.fee(p, want.account)
+    val fee = want.bank.fee(p, want.account, op)?.at(want.amount)
     val charge = fee?.of(want.amount)
     val arrival = want.now + (way.seconds + 59) / 60
     val state = p.hours?.let { WeekHours.parse(it) }?.at(arrival) ?: unlisted(arrival)
@@ -118,7 +139,7 @@ fun offer(spot: Spot, want: Want, walk: (CashPoint) -> Way): Offer = spot.points
     val favourite = p.id in want.favourites
     val cost = way.seconds / 60.0 +
         (if (charge == null) 6.0 else (charge / 100.0 * MINUTES_PER_ZLOTY).coerceAtMost(30.0)) +
-        (if (want.bank.accept(p)?.sure == true) 0.0 else 15.0) +
+        (if (want.bank.accept(p, op)?.sure == true) 0.0 else 15.0) +
         when (state.open) { Open.YES, Open.MAYBE -> 0.0; Open.UNKNOWN -> 4.0; Open.NO -> 1_000.0 } +
         // A closed door costs the whole walk, so it has to be much closer to be worth the try.
         when (state.doubt) { null -> 0.0; Doubt.SUNDAY -> 8.0; Doubt.HOLIDAY, Doubt.NIGHT -> 20.0 } +
@@ -126,7 +147,7 @@ fun offer(spot: Spot, want: Want, walk: (CashPoint) -> Way): Offer = spot.points
         (if (p.apart != null) 8.0 else 0.0) +
         (if (avoided || p.out) 10_000.0 else 0.0) -
         (if (favourite) 2.0 else 0.0)
-    Offer(spot, p, way, fee, charge, state, cost, favourite, avoided)
+    Offer(spot, p, way, fee, charge, state, cost, favourite, avoided, op)
 }.minBy { it.cost }
 
 enum class Why { FREE, CHEAPER, OPEN, SURER, WORKS, FAVOURITE }

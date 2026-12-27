@@ -7,7 +7,7 @@ import kotlin.math.max
 import kotlin.math.roundToLong
 import kotlinx.serialization.Serializable
 
-/** One cash deposit machine, merged from every list that names it. */
+/** One machine that takes cash in, gives it out or both, merged from every list that names it. */
 @Serializable
 data class CashPoint(
     /** The operator's device number with its register, e.g. "itcard:RNET0001"; never reused by Tend. */
@@ -26,8 +26,9 @@ data class CashPoint(
     val hoursFrom: String? = null,
     /** The list says only "in the opening hours of the building". */
     val siteHours: Boolean = false,
-    /** Takes a deposit with a card in the phone or watch. */
+    /** Works with a card in the phone or watch; about the deposit, where it takes one. */
     val phone: Boolean = false,
+    /** The same with a BLIK code. */
     val blik: Boolean = false,
     /** The operator itself reports it as not working. No flag is not a promise that it works. */
     val out: Boolean = false,
@@ -39,7 +40,16 @@ data class CashPoint(
     val apart: Int? = null,
     /** Which lists name it, see [CashSource.id]; their dates say how fresh this is. */
     val sources: List<String> = emptyList(),
+    /** Takes cash in. */
+    val deposit: Boolean = true,
+    /** Gives cash out. */
+    val withdraw: Boolean = false,
 )
+
+/** What the owner wants from a machine. */
+enum class Op { DEPOSIT, WITHDRAW }
+
+fun CashPoint.does(op: Op) = if (op == Op.DEPOSIT) deposit else withdraw
 
 /** Networks whose machines stand in a bank's own branches and kiosks, with the bank. */
 val BRANCHES = mapOf(
@@ -98,6 +108,8 @@ data class CashBank(
     val name: String,
     val accounts: List<CashAccount> = emptyList(),
     val accepts: Map<String, Accept> = emptyMap(),
+    /** The same for taking cash out; "*" stands for every other network, as a card works in all of them. */
+    val withdraws: Map<String, Accept> = emptyMap(),
     /** The document the fees come from, and the first day it is valid. */
     val tariff: String? = null,
     val validFrom: String? = null,
@@ -123,17 +135,30 @@ data class Accept(
 
 /** Amounts are in grosze. */
 @Serializable
-data class Fee(val percent: Double = 0.0, val min: Long = 0, val freePerMonth: Int = 0) {
-    val free get() = percent == 0.0 && min == 0L
+data class Fee(
+    val percent: Double = 0.0, val min: Long = 0, val freePerMonth: Int = 0,
+    /** From this amount on it costs nothing. */
+    val freeFrom: Long? = null,
+) {
+    /** Costs nothing, or nothing from an everyday amount on. */
+    val free get() = percent == 0.0 && min == 0L || freeFrom != null
+
+    /** What is left of the rule once the amount is known. */
+    fun at(amount: Long?): Fee = if (amount == null || freeFrom == null) this else if (amount >= freeFrom) Fee() else copy(freeFrom = null)
 
     /** Without an amount: the least it can cost. */
-    fun of(amount: Long?): Long = if (amount == null) min else max(min, (amount * percent / 100).roundToLong())
+    fun of(amount: Long?): Long = if (amount == null) (if (freeFrom != null) 0 else min) else at(amount).let { max(it.min, (amount * it.percent / 100).roundToLong()) }
 }
 
-fun CashBank.accept(point: CashPoint): Accept? = accepts[point.network]
+/** Null: the machine does not do it, or not for this bank. */
+fun CashBank.accept(point: CashPoint, op: Op = Op.DEPOSIT): Accept? = when {
+    !point.does(op) -> null
+    op == Op.DEPOSIT -> accepts[point.network]
+    else -> withdraws[point.network] ?: withdraws["*"] ?: Accept()
+}
 
 /** Null: nobody published it. */
-fun CashBank.fee(point: CashPoint, account: String): Fee? = accept(point)?.fees?.let { it[account] ?: it["*"] }
+fun CashBank.fee(point: CashPoint, account: String, op: Op = Op.DEPOSIT): Fee? = accept(point, op)?.fees?.let { it[account] ?: it["*"] }
 
 private const val METRES_PER_DEGREE = 111_195.0
 
