@@ -9,6 +9,7 @@ import java.nio.file.Files
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
@@ -120,5 +121,20 @@ class MallsTest {
         assertEquals("Galeria Zmyślona", got.name)
         assertNotNull(runBlocking { db.plan(mall.id) }, "kept for the next time")
         assertEquals(HttpStatusCode.NotFound, client.get("/api/cash/malls/7").status)
+    }
+
+    @Test fun looksForMallsRightAfterAnUpdateButOnlyOnce() = runBlocking {
+        val offline = object : Web {
+            override suspend fun page(url: String): String = error("offline")
+            override suspend fun <T> overpass(query: String, read: (InputStream) -> T): T = error("offline")
+        }
+        val db = CashDb(Files.createTempDirectory("due").resolve("cash.db").toString()); val cash = Cash(db, offline)
+        val now = System.currentTimeMillis()
+        assertFalse(cash.due(now), "nobody uses it")
+        db.set("asked", now.toString()); db.set("tried", now.toString())
+        assertTrue(cash.due(now))
+        cash.refresh(now)
+        assertFalse(cash.due(now), "a failure waits for the next day")
+        assertTrue(cash.due(now + 24 * 3_600_000))
     }
 }

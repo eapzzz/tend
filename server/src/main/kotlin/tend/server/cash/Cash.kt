@@ -205,11 +205,14 @@ class Cash(private val db: CashDb, private val web: Web = HttpWeb(), private val
     /** Asked in the last two weeks? A server nobody uses for this leaves the sources alone. */
     private fun wanted(now: Long) = now - (db.get("asked")?.toLongOrNull() ?: 0) < 14 * DAY
 
-    /** Every hour a look at whether a day has passed; the exact minute drifts, which spreads the load. */
+    /** A day has passed, or a server from before the malls has never looked for them. */
+    internal fun due(now: Long) = wanted(now) && (now - (db.get("tried")?.toLongOrNull() ?: 0) > 23 * HOUR || db.get("source:malls") == null)
+
+    /** Every hour a look at whether it is time; the exact minute drifts, which spreads the load. */
     fun startDaily() = scope.launch {
         while (true) {
             val now = System.currentTimeMillis()
-            if (wanted(now) && now - (db.get("tried")?.toLongOrNull() ?: 0) > 23 * HOUR) runCatching { refresh(now); check() }.onFailure { log.error("refresh: ${it::class.simpleName}") }
+            if (due(now)) runCatching { refresh(now); check() }.onFailure { log.error("refresh: ${it::class.simpleName}") }
             delay(HOUR)
         }
     }

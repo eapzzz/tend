@@ -81,7 +81,7 @@ of banks other than mBank (shown as unknown) and how complete OpenStreetMap is i
 and about 100 malls open as a model with floors and the way to a machine (C48, C49): `Mall*.kt` in
 `ui/cash/`, `core` `Mall.kt`, `server` `Malls.kt`. `cash.db` on the phone is version 4 (the owner's
 floor correction). The phone and the server can be updated in either order, but plans need the
-server, which finds the malls with its next daily load. Checked on an emulator against a local server
+server, which looks for the malls within minutes of its update. Checked on an emulator against a local server
 with live data: malls with 1 to 5 floors, all gestures, no network, animations off, and the shrunk
 release build as an update over 0.8.1. A pinch sent slower than MapLibre's minimum speed does nothing;
 a test that spawns `sendevent` per event is that slow. Unverified: the Pixel (120 Hz, memory of its
