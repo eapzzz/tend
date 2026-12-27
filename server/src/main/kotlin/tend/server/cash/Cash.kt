@@ -14,6 +14,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.isSuccess
 import io.ktor.http.parameters
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
@@ -54,6 +55,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.slf4j.LoggerFactory
 import tend.core.TendJson
 import tend.core.cash.CashFeed
+import tend.core.cash.CashMall
 import tend.core.cash.CashPlace
 import tend.core.cash.CashPoint
 import tend.core.cash.CashRules
@@ -124,6 +126,10 @@ class Cash(private val db: CashDb, private val web: Web = HttpWeb(), private val
             val (found, machines) = overpass.withLock { web.overpass(Overpass.BRANCHES) { from -> answer(from).let { Branches.read(it) to Branches.machines(it) } } }
             Taken(found.size, null) { db.set("set:branches", TendJson.encodeToString(found)); db.set("set:mapped", TendJson.encodeToString(machines)) }
         }
+        if (now - (memory("malls").fetchedAt ?: 0) > 7 * DAY) take("malls", 50, now) {
+            val found = overpass.withLock { web.overpass(Malls.INDEX) { Malls.read(answer(it)) } }
+            Taken(found.size, null) { db.set("set:malls", TendJson.encodeToString(found)) }
+        }
         if (now - (db.get("tariff-checked")?.toLongOrNull() ?: 0) > 7 * DAY) runCatching {
             newestTariff(web.page(TARIFFS), day(now))?.let { db.set("tariff:mbank", it) }
             db.set("tariff-checked", now.toString())
@@ -142,6 +148,7 @@ class Cash(private val db: CashDb, private val web: Web = HttpWeb(), private val
         val listed = merge(sets["mbank"].orEmpty(), sets["euronet"], sets["cashline"], osm, db.addresses(), branches)
         val all = listed + Branches.missing(mapped, listed)
         val done = db.apply(all, now)
+        db.get("set:malls")?.let { t -> db.set("malls", TendJson.encodeToString(Malls.named(TendJson.decodeFromString<List<CashMall>>(t), all))) }
         log.info("machines: ${done.added} new, ${done.changed} changed, ${done.gone} gone, ${all.count { it.byAddress }} placed by address, ${all.count { it.apart != null }} in doubt")
         return all
     }
@@ -220,7 +227,7 @@ class Cash(private val db: CashDb, private val web: Web = HttpWeb(), private val
         val from = if (since in db.start..db.seq()) since else 0
         val page = db.page(from, limit)
         val (shown, hidden) = page.points.partition { atms || it.deposit }
-        return CashFeed(points = shown, gone = page.gone + if (from == 0L) emptyList() else hidden.map { it.id }, seq = page.seq, hasMore = page.hasMore, full = from == 0L, sources = sources(), rules = rules())
+        return CashFeed(points = shown, gone = page.gone + if (from == 0L) emptyList() else hidden.map { it.id }, seq = page.seq, hasMore = page.hasMore, full = from == 0L, sources = sources(), rules = rules(), malls = if (page.hasMore) emptyList() else malls())
     }
 
     private fun sources(): List<CashSource> = (lists.map { Triple(it.id, it.name, it.url) } + Triple("osm", "OpenStreetMap (położenie i godziny)", "https://www.openstreetmap.org/copyright")).map { (id, name, url) ->
@@ -251,9 +258,29 @@ class Cash(private val db: CashDb, private val web: Web = HttpWeb(), private val
     private suspend fun cut(x: Int, y: Int): ByteArray = overpass.withLock {
         db.tile(x, y)?.takeIf { System.currentTimeMillis() - it.first < DAY }?.let { return it.second }
         val tile = web.overpass(Overpass.paths(x, y)) { Overpass.tile(x, y, answer(it)) }
-        val bytes = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(TendJson.encodeToString(tile).encodeToByteArray()) } }.toByteArray()
-        db.setTile(x, y, System.currentTimeMillis(), bytes)
-        bytes
+        gzip(TendJson.encodeToString(tile)).also { db.setTile(x, y, System.currentTimeMillis(), it) }
+    }
+
+    private fun gzip(text: String) = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(text.encodeToByteArray()) } }.toByteArray()
+
+    /** Mapped malls with a machine in them. */
+    private fun malls(): List<CashMall> = db.get("malls")?.let { TendJson.decodeFromString(it) } ?: emptyList()
+
+    /** Gzipped plan of a mall's inside; null when OpenStreetMap does not answer and nothing is saved. */
+    suspend fun plan(mall: CashMall, now: Long = System.currentTimeMillis()): ByteArray? {
+        val saved = db.plan(mall.id)
+        if (saved != null) {
+            if (now - saved.first > 14 * DAY) scope.launch { runCatching { draw(mall) } }
+            return saved.second
+        }
+        return runCatching { draw(mall) }.recoverCatching { delay(3_000); draw(mall) }.onFailure { log.warn("plan: ${it::class.simpleName} ${it.message?.take(80).orEmpty()}") }.getOrNull()
+    }
+
+    private suspend fun draw(mall: CashMall): ByteArray = overpass.withLock {
+        db.plan(mall.id)?.takeIf { System.currentTimeMillis() - it.first < DAY }?.let { return it.second }
+        val plan = web.overpass(Malls.query(mall)) { Malls.cut(mall, answer(it)) }
+        check(plan.usable()) { "Incomplete or oversized indoor map" }
+        gzip(TendJson.encodeToString(plan)).also { db.setPlan(mall.id, System.currentTimeMillis(), it) }
     }
 
     /** Streets and places by name. Only a rounded area goes along, enough to prefer the right town. */
@@ -288,11 +315,11 @@ class Cash(private val db: CashDb, private val web: Web = HttpWeb(), private val
             val x = call.parameters["x"]?.toIntOrNull(); val y = call.parameters["y"]?.toIntOrNull()
             // The grid over Poland; anything else is not a question from the app.
             if (x == null || y == null || x !in 233..405 || y !in 1222..1375) return@get call.respond(HttpStatusCode.NotFound)
-            val gz = tile(x, y) ?: return@get call.respond(HttpStatusCode.ServiceUnavailable)
-            if ("gzip" in call.request.headers[HttpHeaders.AcceptEncoding].orEmpty()) {
-                call.response.header(HttpHeaders.ContentEncoding, "gzip")
-                call.respondBytes(gz, ContentType.Application.Json)
-            } else call.respondBytes(GZIPInputStream(gz.inputStream()).readBytes(), ContentType.Application.Json)
+            call.respondGzip(tile(x, y))
+        }
+        get("/cash/malls/{id}") {
+            val mall = call.parameters["id"]?.toLongOrNull()?.let { id -> malls().firstOrNull { it.id == id } } ?: return@get call.respond(HttpStatusCode.NotFound)
+            call.respondGzip(plan(mall))
         }
         get("/cash/places") {
             val p = call.request.queryParameters
@@ -301,6 +328,15 @@ class Cash(private val db: CashDb, private val web: Web = HttpWeb(), private val
             runCatching { places(q, p["lat"]?.toDoubleOrNull(), p["lon"]?.toDoubleOrNull()) }
                 .onSuccess { call.respond(it) }.onFailure { call.respond(HttpStatusCode.ServiceUnavailable) }
         }
+    }
+
+    /** Saved compressed, so most phones get it as it lies. */
+    private suspend fun ApplicationCall.respondGzip(gz: ByteArray?) {
+        if (gz == null) return respond(HttpStatusCode.ServiceUnavailable)
+        if ("gzip" in request.headers[HttpHeaders.AcceptEncoding].orEmpty()) {
+            response.header(HttpHeaders.ContentEncoding, "gzip")
+            respondBytes(gz, ContentType.Application.Json)
+        } else respondBytes(GZIPInputStream(gz.inputStream()).readBytes(), ContentType.Application.Json)
     }
 
     companion object {

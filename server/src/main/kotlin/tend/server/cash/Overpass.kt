@@ -17,7 +17,10 @@ object Overpass {
     class Element(
         val type: String, val id: Long, val lat: Double? = null, val lon: Double? = null, val center: Centre? = null,
         val nodes: LongArray? = null, val tags: Map<String, String> = emptyMap(),
+        val bounds: Box? = null, val geometry: List<Centre?>? = null, val members: List<Member> = emptyList(),
     )
+    @Serializable class Box(val minlat: Double, val minlon: Double, val maxlat: Double, val maxlon: Double)
+    @Serializable class Member(val type: String, val role: String = "", val geometry: List<Centre?>? = null)
 
     const val SHOP_HOURS = """[out:json][timeout:180];area["ISO3166-1"="PL"][admin_level=2]->.a;(nwr["opening_hours"]["shop"~"^(supermarket|mall|department_store|wholesale|doityourself)$"](area.a);nwr["opening_hours"]["amenity"="fuel"](area.a););out tags center qt;"""
 
@@ -94,7 +97,7 @@ object Overpass {
     }
 
     /** Douglas and Peucker: drops bends that stand out less than [tolerance] metres. */
-    private fun simplify(p: List<DoubleArray>, tolerance: Double = 2.0): List<DoubleArray> {
+    fun simplify(p: List<DoubleArray>, tolerance: Double = 2.0): List<DoubleArray> {
         if (p.size < 3) return p
         val a = p.first(); val b = p.last()
         val sx = metres(a[0], a[1], a[0], b[1]) * if (b[1] < a[1]) -1 else 1

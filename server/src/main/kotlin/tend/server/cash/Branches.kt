@@ -35,6 +35,14 @@ object Branches {
     /** Banks whose own machines are on no list Tend reads; the map knows about half of them. */
     private val unlisted = mapOf("pekao" to Regex("pekao"), "pko" to Regex("\\bpko (bp|bank)|^(bankomat )?pko$"), "euronet-millennium" to names.getValue("millennium"))
 
+    /** Whose branch or machine a mapped thing is, as [tend.core.cash.sign] names it. */
+    fun sign(tags: Map<String, String>): String? {
+        val named = listOfNotNull(tags["operator"], tags["brand"], tags["network"], tags["name"]).map { it.trim().lowercase() }
+        val bank = (names.entries + unlisted.entries).firstOrNull { (_, name) -> named.any { name in it } }?.key ?: networks.firstOrNull { n -> named.any { n in it.replace(" ", "") } }
+        return BRANCHES[bank] ?: bank
+    }
+    private val networks = listOf("euronet", "planetcash", "cashline")
+
     /** Machines of those banks as people mapped them. */
     fun machines(answer: Overpass.Answer): List<CashPoint> = answer.elements.mapNotNull { e ->
         val t = e.tags

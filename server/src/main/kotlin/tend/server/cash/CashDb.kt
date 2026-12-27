@@ -8,7 +8,7 @@ import java.sql.ResultSet
 import tend.core.TendJson
 import tend.core.cash.CashPoint
 
-/** Machines with numbered changes, footpath tiles and small notes. A cache: deleting the file loses nothing that cannot be loaded again. */
+/** Machines with numbered changes, footpath tiles, plans of malls and small notes. A cache: deleting the file loses nothing that cannot be loaded again. */
 class CashDb(path: String) {
     private val conn: Connection
     private var last: Long
@@ -25,6 +25,7 @@ class CashDb(path: String) {
             it.execute("CREATE TABLE IF NOT EXISTS points (id TEXT PRIMARY KEY, seq INTEGER NOT NULL, gone INTEGER NOT NULL, missing_since INTEGER, data TEXT NOT NULL)")
             it.execute("CREATE INDEX IF NOT EXISTS points_seq ON points(seq)")
             it.execute("CREATE TABLE IF NOT EXISTS tiles (x INTEGER, y INTEGER, at INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (x, y))")
+            it.execute("CREATE TABLE IF NOT EXISTS plans (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, data BLOB NOT NULL)")
             it.execute("CREATE TABLE IF NOT EXISTS addresses (key TEXT PRIMARY KEY, data TEXT NOT NULL)")
             it.execute("CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         }
@@ -93,6 +94,9 @@ class CashDb(path: String) {
 
     @Synchronized fun tile(x: Int, y: Int): Pair<Long, ByteArray>? = query("SELECT at, data FROM tiles WHERE x = ? AND y = ?", x, y) { it.getLong(1) to it.getBytes(2) }.singleOrNull()
     @Synchronized fun setTile(x: Int, y: Int, at: Long, data: ByteArray) { update("INSERT OR REPLACE INTO tiles (x, y, at, data) VALUES (?, ?, ?, ?)", x, y, at, data) }
+
+    @Synchronized fun plan(id: Long): Pair<Long, ByteArray>? = query("SELECT at, data FROM plans WHERE id = ?", id) { it.getLong(1) to it.getBytes(2) }.singleOrNull()
+    @Synchronized fun setPlan(id: Long, at: Long, data: ByteArray) { update("INSERT OR REPLACE INTO plans (id, at, data) VALUES (?, ?, ?)", id, at, data) }
 
     /** What the register of addresses said, for good: houses do not move. Empty when it does not know one. */
     @Synchronized fun addresses(): Map<String, List<List<Double>>> = query("SELECT key, data FROM addresses") { it.getString(1) to TendJson.decodeFromString<List<List<Double>>>(it.getString(2)) }.toMap()
