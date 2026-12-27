@@ -93,9 +93,10 @@ class PickTest {
 
     @Test fun walksALittleFurtherToPayNothing() {
         val paid = offer(point("paid", "paid"), 3)
-        val free = offer(point("free", "own"), 5)
+        val free = offer(point("free", "own"), 4)
         assertEquals(free, listOf(paid, free).minBy { it.cost })
-        assertEquals(Reason(2, Why.FREE, 200), reason(free, paid))
+        assertEquals(Reason(1, Why.FREE, 200), reason(free, paid))
+        assertEquals(paid, listOf(paid, offer(point("later", "own"), 6)).minBy { it.cost }, "two złoty are not worth three minutes")
         val far = offer(point("far", "own"), 12)
         assertEquals(paid, listOf(paid, far).minBy { it.cost }, "but not across the city")
         assertNull(reason(paid, paid))
@@ -132,13 +133,11 @@ class PickTest {
 
     @Test fun neighboursShareAMarker() {
         fun ids(vararg p: CashPoint) = spots(p.toList()).map { s -> s.points.map { it.id } }
-        fun at(id: String, lat: Double, address: String) = point(id, "own", lat).copy(address = address)
-        assertEquals(listOf(listOf("a", "b"), listOf("c"), listOf("d")), ids(at("a", 50.0, "Rynek 1"), at("b", 50.0002, "Rynek 2"), at("c", 50.0004, "Rynek 3"), at("d", 50.01, "Rynek 9")))
-        // One mall, two lists, two entrances 150 m apart; the same address in another town is another place.
-        assertEquals(listOf(listOf("a", "b"), listOf("c"), listOf("d")), ids(at("a", 50.0, "gen. J. Bema 37"), at("b", 50.0014, "Bema 37"), at("c", 50.0014, "Bema 3").copy(lon = 20.01), at("d", 51.0, "Bema 37")))
+        fun at(id: String, lat: Double, network: String = "planetcash") = point(id, network, lat)
+        assertEquals(listOf(listOf("a", "b"), listOf("c"), listOf("d")), ids(at("a", 50.0), at("b", 50.0002, "euronet"), at("c", 50.0004), at("d", 50.01)))
+        assertEquals(listOf(listOf("a"), listOf("b")), ids(at("a", 50.0), at("b", 50.0005)), "one mall and one address, two places to walk to")
+        assertEquals(listOf(listOf("a"), listOf("b", "c")), ids(at("a", 50.0), at("b", 50.0, "mbank"), at("c", 50.0, "euronet-mbank")), "a bank's kiosk is not the machine by the entrance, wherever a list draws it")
         assertEquals(listOf("pawła ii 82", "komorowskiego 41", "maja 47a", null), listOf("al. Jana Pawła II 82", "Gen. T. Bora-Komorowskiego 41", "3 Maja 47A", "Rynek").map { it.door() })
-        // One name, two spellings of the street.
-        assertEquals(listOf(listOf("a", "b"), listOf("c")), ids(at("a", 50.0, "Krzywa 1").copy(place = "CH Zmyślone"), at("b", 50.0005, "Krzywej 1").copy(place = "Ch zmyślone"), at("c", 50.002, "Prosta 1").copy(place = "CH Zmyślone")))
     }
 }
 

@@ -41,6 +41,12 @@ data class CashPoint(
     val sources: List<String> = emptyList(),
 )
 
+/** Networks whose machines stand in a bank's own branches and kiosks, with the bank. */
+val BRANCHES = mapOf(
+    "mbank" to "mbank", "euronet-mbank" to "mbank", "ing" to "ing", "erste" to "erste", "euronet-alior" to "alior", "euronet-millennium" to "millennium",
+    "velo" to "velo", "bnpp" to "bnpp", "creditagricole" to "creditagricole",
+)
+
 /** A page of changes after a sequence number; [gone] are ids to delete. */
 @Serializable
 data class CashFeed(
@@ -111,6 +117,8 @@ data class Accept(
     /** By account id; "*" stands for every other account. Missing means nobody published the fee. */
     val fees: Map<String, Fee> = emptyMap(),
     val note: String? = null,
+    /** False: the operator's list of banks for deposits with a BLIK code leaves this one out, so it takes the card itself. Null: not checked. */
+    val blik: Boolean? = null,
 )
 
 /** Amounts are in grosze. */

@@ -3,7 +3,7 @@ package tend.core.cash
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/** Machines a few steps apart or in one building: one marker and one row, still separate machines inside. */
+/** Machines a few steps apart: one marker and one row, still separate machines inside. */
 class Spot(val points: List<CashPoint>) {
     val lat get() = points.first().lat
     val lon get() = points.first().lon
@@ -38,16 +38,14 @@ private val door = Regex("(\\p{L}{3,}( [ivx]+)?)[^\\p{L}\\d]+(\\d+\\p{L}?)")
 /** The last word of the street and the number of an address: lists disagree on "ul.", "gen." and first names. */
 fun String.door(): String? = door.find(lowercase())?.value
 
-/** How far apart machines under one address may be: a mall has several entrances. */
-private const val BUILDING = 250.0
-/** The same for one name under addresses that disagree. */
-private const val NAMESAKE = 100.0
-
+/**
+ * Joins machines within a few steps. Not by address or name: a mall is one address with several
+ * machines in several places, and each is a walk of its own. A bank's kiosk stays apart also
+ * when a list draws it on top of the machine by the entrance.
+ */
 fun spots(points: List<CashPoint>, within: Double = 30.0): List<Spot> {
     // Cells a little larger than the radius, so only the neighbours need a look.
     val cells = HashMap<Long, MutableList<MutableList<CashPoint>>>()
-    val doors = HashMap<String, MutableList<MutableList<CashPoint>>>()
-    val names = HashMap<String, MutableList<MutableList<CashPoint>>>()
     val out = ArrayList<MutableList<CashPoint>>()
     fun key(y: Int, x: Int) = y.toLong() * 1_000_000 + x
     for (p in points.sortedBy { it.id }) {
@@ -55,18 +53,9 @@ fun spots(points: List<CashPoint>, within: Double = 30.0): List<Spot> {
         val x = floor(p.lon / 0.0007).toInt()
         var home: MutableList<CashPoint>? = null
         for (dy in -1..1) for (dx in -1..1) if (home == null)
-            home = cells[key(y + dy, x + dx)]?.firstOrNull { metres(it[0].lat, it[0].lon, p.lat, p.lon) <= within }
-        val address = p.address.door()
-        if (home == null && address != null) home = doors[address]?.firstOrNull { metres(it[0].lat, it[0].lon, p.lat, p.lon) <= BUILDING }
-        // Not "Bank" or "Sklep", which two neighbours may both be called.
-        val name = p.place.lowercase().takeIf { it.length > 5 }
-        if (home == null && name != null) home = names[name]?.firstOrNull { metres(it[0].lat, it[0].lon, p.lat, p.lon) <= NAMESAKE }
+            home = cells[key(y + dy, x + dx)]?.firstOrNull { BRANCHES[it[0].network] == BRANCHES[p.network] && metres(it[0].lat, it[0].lon, p.lat, p.lon) <= within }
         if (home != null) home += p
-        else mutableListOf(p).let {
-            out += it; cells.getOrPut(key(y, x)) { mutableListOf() } += it
-            if (address != null) doors.getOrPut(address) { mutableListOf() } += it
-            if (name != null) names.getOrPut(name) { mutableListOf() } += it
-        }
+        else mutableListOf(p).let { out += it; cells.getOrPut(key(y, x)) { mutableListOf() } += it }
     }
     return out.map { Spot(it) }
 }
@@ -113,8 +102,8 @@ data class Offer(
     fun margin(now: Long): Long? = state.until?.let { it - now - minutes }
 }
 
-/** A złoty saved is worth two minutes of walking, up to half an hour. */
-private const val MINUTES_PER_ZLOTY = 2.0
+/** A złoty saved is worth a minute of walking, up to half an hour: against a few hundred paid in, a fee is small. */
+private const val MINUTES_PER_ZLOTY = 1.0
 
 fun offer(spot: Spot, way: Way, want: Want): Offer = offer(spot, want) { way }
 

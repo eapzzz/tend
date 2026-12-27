@@ -68,7 +68,8 @@ object Lists {
     // --- Euronet: a JavaScript array of objects inside the page.
 
     /** The fourth character of machines in mBank branches changes over time; the rest is the machine. */
-    private fun euronetId(device: String) = "euronet:" + if (device.startsWith("MB") && device.length == 8) device.take(3) + device.drop(4) else device
+    internal fun device(id: String) = if (id.startsWith("MB") && id.length == 8) id.take(3) + id.drop(4) else id
+    private fun euronetId(device: String) = "euronet:" + device(device)
 
     fun euronet(html: String): Listing {
         val days = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")

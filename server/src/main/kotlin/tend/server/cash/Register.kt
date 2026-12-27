@@ -51,6 +51,9 @@ object Register {
 
     fun near(p: CashPoint, at: List<List<Double>>) = at.any { (lat, lon) -> metres(p.lat, p.lon, lat, lon) <= NEAR }
 
+    /** Metres between where it is drawn and its address; endless when the register does not know it. */
+    fun off(p: CashPoint, known: Map<String, List<List<Double>>>): Double = known[key(p)]?.minOfOrNull { (lat, lon) -> metres(p.lat, p.lon, lat, lon) } ?: Double.POSITIVE_INFINITY
+
     /** The list is right after all: the same number of a street called alike is there too, in another part of the town. */
     fun confirms(answer: String, p: CashPoint): Boolean {
         val number = p.address.door()?.plain()?.substringAfterLast(' ') ?: return false

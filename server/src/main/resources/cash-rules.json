@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "checked": "2026-12-26",
+  "version": 2,
+  "checked": "2026-12-27",
   "networks": {
     "mbank": {
       "name": "mBank"
@@ -18,7 +18,7 @@
       "name": "Euronet"
     },
     "euronet-mbank": {
-      "name": "mBank (Euronet)"
+      "name": "mBank"
     },
     "bnpp": {
       "name": "BNP Paribas"
@@ -148,7 +148,8 @@
               "min": 200
             }
           },
-          "note": "Kartą mBanku. Wpłaty BLIKIEM mBank nie potwierdza."
+          "note": "Tylko kartą mBanku, z PIN-em. Euronet nie obsługuje wpłat BLIKIEM dla mBanku.",
+          "blik": false
         },
         "bnpp": {
           "sure": false,

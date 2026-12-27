@@ -228,6 +228,42 @@ class CashTest {
         assertEquals("osm" to "09:00-21:00;".repeat(6) + "10:00-20:00", all.getValue("itcard:RNET0001").let { it.hoursFrom to it.hours }, "the mall's hours, by its name, not the closest shop's")
     }
 
+    /** What people mapped: a kiosk one floor up, another branch of the bank round the corner, a numbered machine. */
+    private fun branches(vararg e: String) = Branches.read(TendJson.decodeFromString("""{"elements":[${e.joinToString(",")}]}"""))
+    private fun bank(lat: Double, vararg tags: Pair<String, String>, name: String = "mBank") =
+        """{"type":"way","id":1,"center":{"lat":$lat,"lon":21.0},"tags":{"amenity":"bank","brand":"$name"${tags.joinToString("") { (k, v) -> ""","$k":"$v"""" }}}}"""
+    private fun kiosk(lat: Double = 52.0, id: String = "itcard:RNET0001", network: String = "mbank", place: String = "CH Zmyślone") = CashPoint(id, network, place, "Zmyślona 1", "Zmyślone", lat, 21.0)
+    private fun put(p: CashPoint, on: List<Branches.Branch>, vararg address: Double) =
+        Cash.merge(listOf(p), null, null, emptyList(), address.takeIf { it.isNotEmpty() }?.let { a -> mapOf(Register.key(p) to a.map { listOf(it, 21.0) }) }.orEmpty(), on).single()
+
+    @Test fun standsWhereItsBranchWasMapped() {
+        val near = put(kiosk(), branches(bank(52.0008, "level" to "1"), bank(52.0002, name = "Inny Bank")))
+        assertEquals(Triple(52.0008, "Poziom +1", listOf("osm")), near.let { Triple(it.lat, it.inside, it.sources) })
+        assertNull(put(kiosk(), branches(bank(52.0008, "level" to "0"))).inside, "the ground floor goes without saying")
+        val street = "addr:street" to "ulica Zmyślona"
+        assertEquals(52.02, put(kiosk(), branches(bank(52.0003), bank(52.02, street, "addr:housenumber" to "1"))).lat, "its own address says more than the distance")
+        assertEquals(52.0, put(kiosk(), branches(bank(52.0012, street, "addr:housenumber" to "8"))).lat, "another branch of the same bank")
+        assertEquals(52.0, put(kiosk(), branches(bank(52.0025))).lat, "too far to be sure")
+        assertEquals(52.0025, put(kiosk(), branches(bank(52.0025)), 52.0026).lat, "unless the register agrees with it")
+        assertEquals(52.0, put(kiosk(), branches(bank(52.0025)), 52.0001).lat, "or not when it agrees with the list")
+        assertEquals(52.0601, put(kiosk(), branches(bank(52.0601)), 52.06).let { assertTrue(!it.byAddress); it.lat }, "the list was kilometres off")
+        assertEquals(52.06, put(kiosk(), branches(bank(52.0001)), 52.06).lat, "and drew it on top of another branch")
+    }
+
+    @Test fun aShopIsNotABranch() {
+        val mapped = branches(bank(52.0004, name = "Erste"), """{"type":"node","id":2,"lat":52.0007,"lon":21.0,"tags":{"amenity":"atm","ref":"RNET0002"}}""", """{"type":"node","id":3,"lat":52.0005,"lon":21.0,"tags":{"amenity":"atm","ref":"MBXA001K"}}""")
+        assertEquals(52.0, put(kiosk(network = "erste", place = "Sklep Zmyślony"), mapped).lat, "a bank's machine in a shop near its branch")
+        assertEquals(52.0004, put(kiosk(network = "erste", place = "Erste Bank"), mapped).lat)
+        assertEquals(52.0007, put(kiosk(id = "itcard:RNET0002", network = "planetcash"), mapped).lat, "somebody read its number")
+        assertEquals(52.0005, put(kiosk(id = "euronet:MBX001K", network = "euronet-mbank"), mapped).lat, "the fourth character does not count")
+    }
+
+    @Test fun believesTheListThatAgreesWithTheAddress() {
+        val bank = kiosk(52.001, "euronet:MBX001K", "euronet-mbank", "mBank (Galeria Zmyślona)"); val operator = bank.copy(lat = 52.07, place = "mBank Oddział")
+        val one = Cash.merge(listOf(bank), listOf(operator), null, emptyList(), mapOf(Register.key(bank) to listOf(listOf(52.0, 21.0)))).single()
+        assertEquals(Triple(52.001, "mBank (Galeria Zmyślona)", false), one.let { Triple(it.lat, it.place, it.byAddress) })
+    }
+
     @Test fun rulesAreCompleteAndNoticeANewTariff() = runBlocking {
         val dir = Files.createTempDirectory("rules").toFile()
         val web = Fake(); val db = CashDb(file()); val cash = Cash(db, web, dir.resolve("cash-rules.json"))
@@ -251,7 +287,7 @@ class CashTest {
         dir.resolve("cash-rules.json").writeText("""{"version":99,"checked":"2027-02-02","banks":[{"id":"mbank","name":"mBank","validFrom":"2027-02-01"}]}""")
         assertEquals(99 to false, cash.rules().let { it.version to it.banks[0].outdated })
         dir.resolve("cash-rules.json").writeText("{ broken")
-        assertEquals(1, cash.rules().version)
+        assertEquals(2, cash.rules().version)
 
         val page = "x/taryfa-osobyfiz-22-10-2026.pdf y/taryfa-osobyfiz-17-04-2026.pdf z/taryfa-osobyfiz-01-03-2027.pdf"
         assertEquals("2026-10-22", Cash.newestTariff(page, LocalDate.of(2026, 12, 26)))

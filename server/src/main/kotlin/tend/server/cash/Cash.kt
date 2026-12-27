@@ -119,6 +119,10 @@ class Cash(private val db: CashDb, private val web: Web = HttpWeb(), private val
             val found = overpass.withLock { web.overpass(Overpass.SHOP_HOURS) { Lists.hosts(answer(it)) } }
             Taken(found.size, null) { db.set("set:osm", TendJson.encodeToString(found)) }
         }
+        if (now - (memory("branches").fetchedAt ?: 0) > 7 * DAY) take("branches", 2_000, now) {
+            val found = overpass.withLock { web.overpass(Overpass.BRANCHES) { Branches.read(answer(it)) } }
+            Taken(found.size, null) { db.set("set:branches", TendJson.encodeToString(found)) }
+        }
         if (now - (db.get("tariff-checked")?.toLongOrNull() ?: 0) > 7 * DAY) runCatching {
             newestTariff(web.page(TARIFFS), day(now))?.let { db.set("tariff:mbank", it) }
             db.set("tariff-checked", now.toString())
@@ -132,7 +136,8 @@ class Cash(private val db: CashDb, private val web: Web = HttpWeb(), private val
         val sets = lists.associate { it.id to db.get("set:${it.id}")?.let { t -> TendJson.decodeFromString<Listing>(t).points } }
         if (sets.values.all { it == null }) return emptyList()
         val osm = db.get("set:osm")?.let { TendJson.decodeFromString<List<Lists.Host>>(it) }.orEmpty()
-        val all = merge(sets["mbank"].orEmpty(), sets["euronet"], sets["cashline"], osm, db.addresses())
+        val branches = db.get("set:branches")?.let { TendJson.decodeFromString<List<Branches.Branch>>(it) }.orEmpty()
+        val all = merge(sets["mbank"].orEmpty(), sets["euronet"], sets["cashline"], osm, db.addresses(), branches)
         val done = db.apply(all, now)
         log.info("machines: ${done.added} new, ${done.changed} changed, ${done.gone} gone, ${all.count { it.byAddress }} placed by address, ${all.count { it.apart != null }} in doubt")
         return all
@@ -213,7 +218,7 @@ class Cash(private val db: CashDb, private val web: Web = HttpWeb(), private val
         return CashFeed(points = page.points, gone = page.gone, seq = page.seq, hasMore = page.hasMore, full = from == 0L, sources = sources(), rules = rules())
     }
 
-    private fun sources(): List<CashSource> = (lists.map { Triple(it.id, it.name, it.url) } + Triple("osm", "OpenStreetMap (godziny otwarcia)", "https://www.openstreetmap.org/copyright")).map { (id, name, url) ->
+    private fun sources(): List<CashSource> = (lists.map { Triple(it.id, it.name, it.url) } + Triple("osm", "OpenStreetMap (położenie i godziny)", "https://www.openstreetmap.org/copyright")).map { (id, name, url) ->
         val m = memory(id)
         CashSource(id, name, url, m.fetchedAt, m.asOf, m.count, if (m.fetchedAt == null) "none" else if (m.failed) "stale" else "ok")
     } + listOfNotNull(memory("prg").takeIf { it.fetchedAt != null }?.let { CashSource("prg", "Państwowy rejestr adresów (położenie)", "https://www.geoportal.gov.pl", it.fetchedAt, null, it.count, if (it.failed) "stale" else "ok") })
@@ -310,7 +315,7 @@ class Cash(private val db: CashDb, private val web: Web = HttpWeb(), private val
             .mapNotNull { m -> m.destructured.let { (d, mo, y) -> "$y-$mo-$d" }.takeIf { it <= today.toString() } }.maxOrNull()
 
         /** One machine on several lists becomes one; its operator knows it better than the bank. */
-        fun merge(mbank: List<CashPoint>, euronet: List<CashPoint>?, cashline: List<CashPoint>?, hosts: List<Lists.Host>, addresses: Map<String, List<List<Double>>> = emptyMap()): List<CashPoint> {
+        fun merge(mbank: List<CashPoint>, euronet: List<CashPoint>?, cashline: List<CashPoint>?, hosts: List<Lists.Host>, addresses: Map<String, List<List<Double>>> = emptyMap(), branches: List<Branches.Branch> = emptyList()): List<CashPoint> {
             val all = LinkedHashMap<String, CashPoint>()
             for (p in mbank) all[p.id] = p
             for ((own, list) in listOf("euronet:" to euronet, "cashline:" to cashline)) {
@@ -319,7 +324,9 @@ class Cash(private val db: CashDb, private val web: Web = HttpWeb(), private val
                 // The bank's copy of an operator's list is older than the list itself.
                 all.keys.removeAll { it.startsWith(own) && it !in here }
                 for (p in list) all.merge(p.id, p) { bank, op ->
-                    op.copy(hours = op.hours ?: bank.hours, hoursFrom = op.hoursFrom ?: bank.hoursFrom, phone = op.phone || bank.phone, sources = (bank.sources + op.sources).distinct())
+                    // Two lists, two places: the one at the address they both give.
+                    val at = if (Register.off(bank, addresses) < Register.off(op, addresses) - 100) bank else op
+                    op.copy(lat = at.lat, lon = at.lon, place = op.place.takeIf { Lists.words(it).isNotEmpty() } ?: bank.place, hours = op.hours ?: bank.hours, hoursFrom = op.hoursFrom ?: bank.hoursFrom, phone = op.phone || bank.phone, sources = (bank.sources + op.sources).distinct())
                 }
             }
             val grid = hosts.groupBy { (it.lat * 200).toInt() to (it.lon * 130).toInt() }
@@ -332,9 +339,12 @@ class Cash(private val db: CashDb, private val web: Web = HttpWeb(), private val
             }
             return all.values.map { drawn ->
                 val there = host(drawn)
-                val p = Register.place(drawn, addresses, seen = there != null)
+                val put = Register.place(drawn, addresses, seen = there != null)
+                val p = Branches.find(put, branches, addresses[Register.key(put)].orEmpty())?.let {
+                    put.copy(lat = it.lat, lon = it.lon, inside = put.inside ?: Branches.floor(it.level), byAddress = false, apart = null, sources = put.sources + "osm")
+                } ?: put
                 val host = if (p.hours != null) null else there ?: host(p)
-                if (host == null) p else p.copy(hours = host.hours, hoursFrom = "osm", siteHours = true, sources = p.sources + "osm")
+                if (host == null) p else p.copy(hours = host.hours, hoursFrom = "osm", siteHours = true, sources = (p.sources + "osm").distinct())
             }
         }
     }
