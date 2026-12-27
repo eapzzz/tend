@@ -15,9 +15,12 @@ import tend.core.cash.Doubt
 import tend.core.cash.Fee
 import tend.core.cash.Offer
 import tend.core.cash.Op
+import tend.core.cash.MallStep
 import tend.core.cash.Open
 import tend.core.cash.OpenState
 import tend.core.cash.Reason
+import tend.core.cash.RoomKind
+import tend.core.cash.Turn
 import tend.core.cash.WeekHours
 import tend.core.cash.Why
 
@@ -112,7 +115,7 @@ internal fun CashRules.title(p: CashPoint): String {
 /** Whose machines stand here and where. A mall has several, and its name alone does not tell them apart. */
 internal fun CashRules.stands(o: Offer): String {
     val whose = (listOf(o.point) + o.spot.points).map { network(it) }.distinct().filter { it !in title(o.point) }.joinToString(" i ")
-    return listOf((if (o.op == Op.WITHDRAW) "Bankomat $whose" else whose).trim(), o.point.address.ifBlank { o.point.city }, o.point.inside.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
+    return listOf((if (o.op == Op.WITHDRAW) "Bankomat $whose" else whose).trim(), o.point.address.ifBlank { o.point.city }, whereInside(o.point).orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
         .ifEmpty { o.point.kind } // OpenStreetMap often knows only the bank and the position.
 }
 
@@ -141,6 +144,36 @@ internal fun weekWords(hours: String): List<Pair<String, String>> {
     week.holiday?.let { out += "Święta" to span(it) }
     return out
 }
+
+// --- inside a mall
+
+internal fun levelWords(level: Int) = if (level == 0) "Parter" else if (level > 0) "Piętro $level" else "Poziom \u2212${-level}"
+/** On a button of a lift. */
+internal fun levelShort(level: Int) = if (level < 0) "\u2212${-level}" else "$level"
+private val LEVEL = Regex("Poziom ([+-]?\\d+)")
+/** The operator's directions; a bare number of a floor in the words the plan uses. */
+internal fun whereInside(p: CashPoint) = p.inside?.let { t -> LEVEL.matchEntire(t)?.let { levelWords(it.groupValues[1].toInt()) } ?: t }
+private fun toLevel(level: Int) = "na " + levelWords(level).lowercase()
+
+internal fun insideWords(seconds: Int) = if (seconds < 50) "pół minuty" else "${(seconds + 30) / 60} min"
+internal fun stepsWords(m: Int) = if (m < 10) "kilka kroków" else "${(m + 2) / 5 * 5} m"
+
+internal fun turnGlyph(t: Turn) = when (t) {
+    Turn.START -> "door_open"; Turn.LEFT -> "turn_left"; Turn.RIGHT -> "turn_right"; Turn.STAIRS -> "stairs"
+    Turn.ESCALATOR -> "escalator"; Turn.LIFT -> "elevator"; Turn.END -> "location_on"
+}
+
+internal fun turnWords(s: MallStep, tour: Tour) = when (s.turn) {
+    Turn.START -> if (tour.from.door) when (tour.from.name) { "Wejście" -> "Wejdź do środka"; "Wejście główne" -> "Wejdź głównym wejściem"; else -> "Wejdź: ${tour.from.name}" } else "Start: ${tour.from.name}"
+    Turn.LEFT -> "Skręć w lewo"
+    Turn.RIGHT -> "Skręć w prawo"
+    Turn.STAIRS -> "Schodami ${toLevel(s.to)}"
+    Turn.ESCALATOR -> "Ruchomymi schodami ${toLevel(s.to)}"
+    Turn.LIFT -> "Windą ${toLevel(s.to)}"
+    Turn.END -> "Cel trasy"
+}
+
+internal fun kindGlyph(k: RoomKind) = when (k) { RoomKind.FOOD -> "restaurant"; RoomKind.BANK -> "account_balance"; RoomKind.TOILET -> "wc"; RoomKind.LIFT -> "elevator"; RoomKind.CARE -> "spa"; else -> "storefront" }
 
 // --- leaving Tend
 

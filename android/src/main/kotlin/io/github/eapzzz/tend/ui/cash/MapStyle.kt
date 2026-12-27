@@ -19,6 +19,8 @@ object MapStyle {
     private val motorway get() = lerp(Tok.bgTop, Tok.text3, 0.54f)
 
     private fun Color.css(alpha: Float = 1f) = toArgb().let { "\"rgba(${it shr 16 and 255},${it shr 8 and 255},${it and 255},$alpha)\"" }
+    /** Buildings as blocks. */
+    const val CITY = "buildings-3d"
     private fun zoom(vararg stops: Pair<Double, Double>, base: Double = 1.4) = """["interpolate",["exponential",$base],["zoom"],${stops.joinToString(",") { "${it.first},${it.second}" }}]"""
     private const val NAME = """["coalesce",["get","name:pl"],["get","name"]]"""
     private fun among(key: String, vararg values: String) = """["match",["get","$key"],[${values.joinToString(",") { "\"$it\"" }}],true,false]"""
@@ -54,6 +56,8 @@ object MapStyle {
             line("road", road.css(), zoom(7.0 to 0.5, 11.0 to 1.4, 15.0 to 7.0, 18.0 to 26.0), classes("primary", "secondary"), 7.0),
             line("motorway", motorway.css(), zoom(5.0 to 0.5, 10.0 to 2.0, 15.0 to 8.0, 18.0 to 28.0), classes("motorway", "trunk"), 5.0),
             line("border", Tok.text3.css(0.6f), "1.2", """["all",["==",["get","admin_level"],2],["!=",["get","maritime"],1]]""", dash = "[4,2]", source = "boundary"),
+            // Shown while the map leans, see MapControl.city.
+            layer(CITY, "fill-extrusion", "building", """"fill-extrusion-color":${lerp(building, Tok.text3, 0.35f).css()},"fill-extrusion-height":["coalesce",["get","render_height"],6],"fill-extrusion-base":["coalesce",["get","render_min_height"],0],"fill-extrusion-opacity":0,"fill-extrusion-opacity-transition":{"duration":500}""", """"visibility":"none"""", min = 14.0),
             label("street-name", "transportation_name", zoom(13.0 to 10.0, 18.0 to 15.0, base = 1.0), Tok.text2, min = 13.5, filter = """["match",["get","class"],[$roads],true,false]""", extra = ""","symbol-placement":"line","text-rotation-alignment":"map","symbol-spacing":320"""),
             label("path-name", "transportation_name", "11", Tok.text3, min = 16.0, filter = among("class", "path"), extra = ""","symbol-placement":"line","text-rotation-alignment":"map""""),
             label("water-name", "water_name", "12", lerp(water, Tok.text, 0.5f)),

@@ -49,6 +49,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import tend.core.Pl
+import tend.core.cash.CashMall
 import tend.core.cash.CashPlace
 import tend.core.cash.CashPoint
 import tend.core.cash.metres
@@ -56,8 +58,9 @@ import tend.core.cash.sign
 
 /** Streets, towns and places from the server; machines, favourites and recent ones from the phone, also offline. */
 @Composable
-internal fun CashSearch(state: CashState, onClose: () -> Unit, onMachine: (String) -> Unit, onAround: (CashPlace) -> Unit, onTowards: (CashPlace) -> Unit) {
+internal fun CashSearch(state: CashState, onClose: () -> Unit, onMachine: (String) -> Unit, onMall: (CashMall) -> Unit, onAround: (CashPlace) -> Unit, onTowards: (CashPlace) -> Unit) {
     val cash = state.cash
+    val malls by cash.malls.collectAsStateWithLifecycle()
     val points by cash.points.collectAsStateWithLifecycle()
     val marks by state.marks.collectAsStateWithLifecycle()
     val rules by cash.rules.collectAsStateWithLifecycle()
@@ -71,6 +74,12 @@ internal fun CashSearch(state: CashState, onClose: () -> Unit, onMachine: (Strin
     val q = fold(query.trim())
     val folded by produceState(emptyList<Pair<CashPoint, String>>(), points, atms) { value = withContext(Dispatchers.Default) { points.orEmpty().filter { atms || it.deposit }.map { it to fold("${rules.network(it)} ${it.place} ${it.address} ${it.city}") } } }
     val here = remember { state.origin.value?.let { it.lat to it.lon } ?: cash.area }
+    val plans = remember(q, malls, here) {
+        val words = q.split(' ').filter { it.isNotEmpty() }
+        malls.filter { m -> words.all { it in fold(m.name) } }
+            .sortedBy { metres(here.first, here.second, it.lat, it.lon) }
+            .take(if (q.isEmpty()) 3 else 6)
+    }
     val machines by produceState(emptyList<CashPoint>(), q, folded) {
         val words = q.split(' ').filter { it.isNotEmpty() }
         value = if (q.length < 2) emptyList() else withContext(Dispatchers.Default) {
@@ -101,6 +110,14 @@ internal fun CashSearch(state: CashState, onClose: () -> Unit, onMachine: (Strin
             }
         }
         LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 40.dp)) {
+            if (plans.isNotEmpty()) {
+                item { SectionLabel("Plany galerii") }
+                items(plans, { "mall:" + it.id }) { m ->
+                    val count = Pl.plural(m.floors.toLong(), "poziom", "poziomy", "poziomów")
+                    val distance = distanceWords(metres(here.first, here.second, m.lat, m.lon).toInt())
+                    Found("view_in_ar", m.name, "${m.floors} $count · $distance") { onMall(m) }
+                }
+            }
             if (q.isEmpty()) {
                 val byId = points.orEmpty().associateBy { it.id }
                 val stars = marks.values.filter { it.favourite }.mapNotNull { byId[it.id] }

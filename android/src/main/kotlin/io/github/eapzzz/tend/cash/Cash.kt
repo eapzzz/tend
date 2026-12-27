@@ -36,10 +36,13 @@ import kotlinx.serialization.builtins.ListSerializer
 import tend.core.TendJson
 import tend.core.cash.CashBank
 import tend.core.cash.CashFeed
+import tend.core.cash.CashMall
 import tend.core.cash.CashPlace
 import tend.core.cash.CashPoint
 import tend.core.cash.CashRules
 import tend.core.cash.CashSource
+import tend.core.cash.MallPlan
+import tend.core.cash.MallWalk
 import tend.core.cash.WalkTile
 import tend.core.cash.metres
 
@@ -55,6 +58,10 @@ data class CashChoice(
     val unsure: Boolean = false,
     /** Also machines that give cash. */
     val atms: Boolean = false,
+    /** The map leans and its buildings stand up. */
+    val tilted: Boolean = false,
+    /** Inside a mall only by lift. */
+    val lifts: Boolean = false,
 ) {
     val now get() = mine.getOrNull(active) ?: mine.firstOrNull() ?: Own()
 }
@@ -85,6 +92,9 @@ class Cash(private val app: Tend) {
     val rules: StateFlow<CashRules> = _rules
     private val _sources = MutableStateFlow<List<CashSource>>(emptyList())
     val sources: StateFlow<List<CashSource>> = _sources
+    private val _malls = MutableStateFlow<List<CashMall>>(emptyList())
+    /** Malls whose inside somebody mapped. */
+    val malls: StateFlow<List<CashMall>> = _malls
     private val _choice = MutableStateFlow(read<CashChoice>("choice") ?: CashChoice())
     val choice: StateFlow<CashChoice> = _choice
     val status = MutableStateFlow(CashStatus(at = prefs.getLong("synced", 0).takeIf { it > 0 }))
@@ -97,7 +107,7 @@ class Cash(private val app: Tend) {
         prefs.edit().putLong("opened", System.currentTimeMillis()).apply()
         app.scope.launch {
             load()
-            if (System.currentTimeMillis() - (status.value.at ?: 0) > 6 * HOUR || _points.value.isNullOrEmpty() || !prefs.contains(SEQ)) sync()
+            if (System.currentTimeMillis() - (status.value.at ?: 0) > 6 * HOUR || _points.value.isNullOrEmpty() || _malls.value.isEmpty() || !prefs.contains(SEQ)) sync()
         }
         if (app.settings.server.value != null) WorkManager.getInstance(app).enqueueUniquePeriodicWork(
             WORK, ExistingPeriodicWorkPolicy.KEEP,
@@ -111,6 +121,7 @@ class Cash(private val app: Tend) {
         withContext(Dispatchers.IO) {
             read<CashRules>("rules")?.let { _rules.value = it }
             read<List<CashSource>>("sources")?.let { _sources.value = it }
+            read<List<CashMall>>("malls")?.let { _malls.value = it }
             _points.value = dao.points().map { it.point() }
         }
     }
@@ -144,6 +155,8 @@ class Cash(private val app: Tend) {
             }
             _rules.value = last.rules; write("rules", last.rules)
             _sources.value = last.sources; write("sources", last.sources)
+            // None: a server that has not loaded them yet, or an older one.
+            if (last.malls.isNotEmpty()) { _malls.value = last.malls; write("malls", last.malls) }
         }
         val now = System.currentTimeMillis()
         if (result.isSuccess) prefs.edit().putLong("synced", now).apply()
@@ -187,32 +200,54 @@ class Cash(private val app: Tend) {
 
     fun favourite(point: CashPoint, on: Boolean) = mark(point.id) { it.copy(favourite = on, known = if (on) TendJson.encodeToString(point) else null) }
 
-    /** Machines standing together move together; null puts them back where the lists say. */
-    fun place(points: List<CashPoint>, at: Pair<Double, Double>?) = points.forEach { p -> mark(p.id) { it.copy(lat = at?.first, lon = at?.second) } }
+    /** Machines standing together move together; null puts them back where the lists say. [level] is the floor of a mall. */
+    fun place(points: List<CashPoint>, at: Pair<Double, Double>?, level: Int? = null) = points.forEach { p -> mark(p.id) { it.copy(lat = at?.first, lon = at?.second, level = level) } }
 
     /** Opened its details: goes to the recent ones, and a favourite's changes count as noticed. */
     fun seen(point: CashPoint) = mark(point.id) { it.copy(seenAt = System.currentTimeMillis(), known = if (it.favourite) TendJson.encodeToString(point) else null) }
 
     // --- footpaths and places
 
-    private val paths = File(app.cacheDir, "cash-paths")
-    private val tiles = object : LinkedHashMap<Pair<Int, Int>, WalkTile>(8, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<Int, Int>, WalkTile>?) = size > 9
-    }
+    /** The last few of something large, by key. */
+    private class Recent<K, V>(private val room: Int) : LinkedHashMap<K, V>(8, 0.75f, true) { override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>?) = size > room }
+    private val tiles = Recent<Pair<Int, Int>, WalkTile>(9)
+    private val plans = Recent<Long, MallWalk>(2)
 
     /** Footpaths of one map tile from memory, the phone's storage or the server; null when none has them. */
-    suspend fun tile(x: Int, y: Int): WalkTile? {
-        synchronized(tiles) { tiles[x to y] }?.let { return it }
-        val file = File(paths, "$x-$y.gz")
+    suspend fun tile(x: Int, y: Int): WalkTile? = kept(tiles, x to y, "cash-paths/$x-$y.gz", 60, "/api/cash/paths/$x/$y") { TendJson.decodeFromString(WalkTile.serializer(), it) }
+
+    /** The inside of a mall, ready to walk in; the same way. */
+    suspend fun inside(mall: CashMall): MallWalk? = kept(plans, mall.id, "cash-malls/${mall.id}.gz", 14, "/api/cash/malls/${mall.id}") {
+        val plan = TendJson.decodeFromString(MallPlan.serializer(), it)
+        require(plan.id == mall.id && plan.usable())
+        MallWalk(plan)
+    }
+
+    private suspend fun <K, V : Any> kept(memory: MutableMap<K, V>, key: K, name: String, days: Int, path: String, read: (String) -> V): V? {
+        synchronized(memory) { memory[key] }?.let { return it }
+        val file = File(app.cacheDir, name)
         val saved = withContext(Dispatchers.IO) { if (file.exists()) runCatching { GZIPInputStream(file.inputStream()).use { it.readBytes().decodeToString() } }.getOrNull() else null }
-        val fresh = saved != null && System.currentTimeMillis() - file.lastModified() < 60 * 24 * HOUR
-        val text = if (fresh) saved else try {
-            request("/api/cash/paths/$x/$y").also { t ->
-                withContext(Dispatchers.IO) { paths.mkdirs(); GZIPOutputStream(file.outputStream()).use { it.write(t.encodeToByteArray()) } }
-            }
-        } catch (e: CancellationException) { throw e } catch (_: Exception) { saved }
-        return withContext(Dispatchers.Default) { text?.let { runCatching { TendJson.decodeFromString(WalkTile.serializer(), it) }.onFailure { file.delete() }.getOrNull() } }
-            ?.also { synchronized(tiles) { tiles[x to y] = it } }
+        val fresh = saved != null && System.currentTimeMillis() - file.lastModified() < days * 24 * HOUR
+        suspend fun decode(text: String): V? = withContext(Dispatchers.Default) {
+            try { read(text) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        }
+        fun keep(value: V): V = value.also { synchronized(memory) { memory[key] = it } }
+        if (fresh && saved != null) decode(saved)?.let { return keep(it) }
+        val text = try { request(path) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        val result = text?.let { decode(it) }
+        if (result == null || text == null) return if (!fresh && saved != null) decode(saved)?.let { keep(it) } else null
+        // Do not lose a working plan to a partial download or a full disk.
+        withContext(Dispatchers.IO) {
+            try {
+                file.parentFile?.mkdirs()
+                val tmp = File.createTempFile("map", ".gz", file.parentFile)
+                try {
+                    GZIPOutputStream(tmp.outputStream()).use { it.write(text.encodeToByteArray()) }
+                    tmp.renameTo(file)
+                } finally { tmp.delete() }
+            } catch (_: IOException) { /* The decoded map can still be used. */ }
+        }
+        return keep(result)
     }
 
     /** Streets and places. The area is rounded here already, so the exact position never leaves the phone. */

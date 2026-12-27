@@ -45,6 +45,7 @@ UI = [
     "task_alt", "keyboard_return", "stylus_note", "wand_stars", "lightbulb_2",
     "my_location", "near_me", "navigation", "local_atm", "share", "contactless", "location_on", "location_off",
     "wifi_off", "report", "open_in_new", "alt_route", "verified", "refresh", "percent", "dialpad",
+    "escalator", "elevator", "stairs", "turn_left", "turn_right", "door_open", "layers", "view_in_ar", "wc", "accessible", "trip_origin", "explore",
 ]
 
 

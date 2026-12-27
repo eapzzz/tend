@@ -26,13 +26,16 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.toKotlinLocalDateTime
 import tend.core.TendJson
 import tend.core.cash.CashBank
 import tend.core.cash.CashFilter
+import tend.core.cash.CashMall
 import tend.core.cash.CashPlace
 import tend.core.cash.CashPoint
 import tend.core.cash.CashRules
+import tend.core.cash.MallSpot
 import tend.core.cash.Offer
 import tend.core.cash.Op
 import tend.core.cash.Spot
@@ -184,7 +187,23 @@ class CashState(val cash: Cash, scope: CoroutineScope) {
     }
 
     /** The walk to a place along the streets already loaded, for drawing; along the way also from there to the destination. */
-    fun line(lat: Double, lon: Double): List<DoubleArray> = paths?.takeIf { it.origin == origin.value }?.let { p -> listOfNotNull(p.from.to(lat, lon)?.line, p.to?.takeIf { p.towards == towards.value }?.to(lat, lon)?.line) }.orEmpty()
+    fun line(lat: Double, lon: Double, room: Room? = null): List<DoubleArray> {
+        // Into a mall through its door and on through the halls.
+        val door = room?.tour?.from?.spot; val plan = room?.model?.plan
+        if (door == null || plan == null) return outside(lat, lon)
+        val inside = room.tour.trail.let { t -> DoubleArray(t.size * 2) { i -> if (i % 2 == 0) plan.lat(t.y(i / 2) * 10.0) else plan.lon(t.x(i / 2) * 10.0) } }
+        // Both street paths run towards the door, one from each end of the journey.
+        return outside(plan.lat(door.y.toDouble()), plan.lon(door.x.toDouble())).map { if (it.isEmpty()) it else it + inside }
+    }
+
+    /** The part of it under the open sky: to the machine, or to the door of its mall. */
+    fun approach(lat: Double, lon: Double, room: Room?): DoubleArray? = room?.tour?.from?.spot?.let { d -> outside(room.model.plan.lat(d.y.toDouble()), room.model.plan.lon(d.x.toDouble())).firstOrNull() } ?: outside(lat, lon).firstOrNull()
+
+    private fun outside(lat: Double, lon: Double): List<DoubleArray> = paths?.takeIf { it.origin == origin.value }?.let { p ->
+        val first = p.from.to(lat, lon)?.line
+        val second = p.to?.takeIf { p.towards == towards.value }?.to(lat, lon)?.line
+        if (second != null) listOf(first ?: doubleArrayOf(), second) else listOfNotNull(first)
+    }.orEmpty()
 
     private fun settle(ask: Ask, near: List<Spot>, paths: Paths?): Answer {
         val o = ask.origin!!; val want = ask.want!!
@@ -266,6 +285,49 @@ class CashState(val cash: Cash, scope: CoroutineScope) {
         val door = p.address.door()
         return spots.value.orEmpty().flatMap { it.points }.filter { it.id != p.id }.map { it to metres(p.lat, p.lon, it.lat, it.lon).toInt() }
             .filter { (q, m) -> m <= 30 || m <= 250 && door != null && q.address.door() == door }.sortedBy { it.second }
+    }
+
+    // --- inside a mall
+
+    /** What is known about a machine that stands in a mall: the plan, the place on it and the way from the best door. */
+    class Room(val id: String, val mall: CashMall, val model: MallModel, val spot: MallSpot?, val beside: List<String>, val tour: Tour?)
+
+    private var kept: MallModel? = null
+    fun modelNow(mall: CashMall): MallModel? = kept?.takeIf { it.plan.id == mall.id }
+    suspend fun model(mall: CashMall): MallModel? = modelNow(mall) ?: cash.inside(mall)?.let { walk -> withContext(Dispatchers.Default) { MallModel(walk) } }?.also { kept = it }
+
+    /** Null: it stands in no mall with a plan, or the plan cannot be had now. */
+    suspend fun room(p: CashPoint): Room? {
+        for (mall in cash.malls.value.filter { it.holds(p.lat, p.lon) }) {
+            val model = model(mall) ?: continue
+            return withContext(Dispatchers.Default) {
+                if (!model.walk.holds(p)) return@withContext null
+                val spot = model.plan.stand(p, marks.value[p.id]?.level)
+                Room(p.id, mall, model, spot, spot?.let { model.plan.beside(it) }.orEmpty(), spot?.let { tour(model, null, Stop(it, cash.rules.value.title(p), p.id)) })
+            } ?: continue
+        }
+        return null
+    }
+
+    /** Machines that fit the filters and stand in this mall, and where; null when nobody says on which floor. */
+    fun machines(model: MallModel): List<Pair<CashPoint, MallSpot?>> = spots.value.orEmpty().asSequence().flatMap { it.points }
+        .filter { model.walk.holds(it) }.map { it to model.plan.stand(it, marks.value[it.id]?.level) }.sortedBy { it.second == null }.toList()
+
+    /** The way to a place in a mall; without [from] through the door that makes the whole walk the shortest. Null: the plan knows no way. */
+    suspend fun tour(model: MallModel, from: Stop?, to: Stop): Tour? = withContext(Dispatchers.Default) {
+        val plan = model.plan
+        val reach = model.walk.to(to.spot, stairs = !cash.choice.value.lifts) ?: return@withContext null
+        // From another town every door is as good; the one closest to the goal wins.
+        val o = origin.value?.takeIf { metres(it.lat, it.lon, plan.lat, plan.lon) < 5_000 }; val known = o?.let { paths?.takeIf { p -> p.origin == o }?.from }
+        val start = from ?: model.doors.mapNotNull { d ->
+            val spot = MallSpot(d.level, d.x, d.y)
+            val inside = reach.seconds(spot) ?: return@mapNotNull null
+            val lat = plan.lat(d.y.toDouble()); val lon = plan.lon(d.x.toDouble())
+            val outside = if (o == null) 0 else known?.to(lat, lon)?.seconds ?: guess(metres(o.lat, o.lon, lat, lon)).seconds
+            Stop(spot, d.name ?: if (d.main) "Wejście główne" else "Wejście", door = true) to inside + outside - if (d.main) 1 else 0
+        }.minByOrNull { it.second }?.first ?: return@withContext null
+        val route = reach.from(start.spot) ?: return@withContext null
+        Tour(start, to, route, model.walk.steps(route), model.levels).takeIf { it.trail.size > 1 }
     }
 
     /** Hides a machine for a day and answers with the next best one, in the same building too. */

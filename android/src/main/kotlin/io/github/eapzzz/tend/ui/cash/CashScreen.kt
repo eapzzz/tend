@@ -61,6 +61,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -113,6 +115,7 @@ import io.github.eapzzz.tend.ui.rememberHaptics
 import io.github.eapzzz.tend.ui.segment
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -120,6 +123,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tend.core.Pl
 import tend.core.cash.CashFilter
+import tend.core.cash.CashMall
 import tend.core.cash.CashPlace
 import tend.core.cash.Offer
 import tend.core.cash.Op
@@ -172,6 +176,7 @@ internal fun CashScreen(nav: MiniNav) {
     val filter by state.filter.collectAsStateWithLifecycle()
     val order by state.order.collectAsStateWithLifecycle()
     val amount by state.amount.collectAsStateWithLifecycle()
+    val malls by cash.malls.collectAsStateWithLifecycle()
     val changes by state.changes.collectAsStateWithLifecycle(emptyList())
 
     // --- where the owner is, only while this screen is in front
@@ -212,6 +217,11 @@ internal fun CashScreen(nav: MiniNav) {
     /** The machine being put in its right place. */
     var placing by remember { mutableStateOf<Offer?>(null) }
 
+    /** The flight along a walk, while it lasts. */
+    var flying by remember { mutableStateOf<Job?>(null) }
+    /** The mall the owner looks into. */
+    var visiting by remember { mutableStateOf<Visit?>(null) }
+
     // Most answers come within a blink; words about waiting would only flash.
     var late by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(900); late = true }
@@ -219,15 +229,21 @@ internal fun CashScreen(nav: MiniNav) {
     val shown = remember(picked, answer, spots, marks, amount, points) { picked?.let(state::offerFor) }
     /** The machine the map draws the walk to: the open one, else the recommended one. */
     val aim = shown ?: answer.best
+    /** The mall around that machine; the last one stays until the next is known. */
+    val room by produceState<CashState.Room?>(null, aim?.point?.let { Triple(it.id, it.lat, it.lon) }, malls, aim?.point?.id?.let { marks[it]?.level }, answer.routed, origin, choice.lifts) {
+        val p = aim?.point
+        if (value?.id != p?.id) value = null
+        value = p?.let { state.room(it) }
+    }
 
     fun edges() {
         control.top = with(density) { (bar + 116.dp).roundToPx() }
         // Behind a full sheet nobody sees the map; it is framed for the middle position.
         control.bottom = (sheet.room - sheet.stop(if (sheet.rest == Rest.PEEK) Rest.PEEK else Rest.HALF)).toInt()
     }
-    fun pick(id: String) { haptics.tick(); state.picked.value = id; if (sheet.rest != Rest.HALF) sheet.go(Rest.HALF) }
-    fun unpick() { state.picked.value = null }
-    fun lookAround(p: CashPlace) { state.picked.value = null; state.towards.value = null; state.around.value = p; sheet.go(Rest.HALF) }
+    fun pick(id: String) { flying?.cancel(); haptics.tick(); state.picked.value = id; if (sheet.rest != Rest.HALF) sheet.go(Rest.HALF) }
+    fun unpick() { flying?.cancel(); state.picked.value = null }
+    fun lookAround(p: CashPlace) { flying?.cancel(); state.picked.value = null; state.towards.value = null; state.around.value = p; sheet.go(Rest.HALF) }
     fun go(o: Offer) { if (!context.navigate(o.point)) ui.toast("Nie ma aplikacji, która pokaże drogę") }
 
     // A link from a task, a shortcut or a note.
@@ -246,7 +262,7 @@ internal fun CashScreen(nav: MiniNav) {
     var framed by remember { mutableStateOf<Framed?>(null) }
     LaunchedEffect(control.ready, answer, towards, around, sheet.room) {
         val o = answer.origin ?: return@LaunchedEffect
-        if (!control.ready || sheet.room == 0f || answer.loading) return@LaunchedEffect
+        if (!control.ready || sheet.room == 0f || answer.loading || visiting != null || flying != null) return@LaunchedEffect
         if (around != null && (o.lat != around?.lat || o.lon != around?.lon) || around == null && o.name != null) return@LaunchedEffect // still the previous answer
         val last = framed
         val asked = last?.around != around || last?.towards != towards
@@ -263,7 +279,7 @@ internal fun CashScreen(nav: MiniNav) {
     }
     LaunchedEffect(shown?.point?.id, control.ready) {
         val s = shown?.point ?: return@LaunchedEffect
-        if (!control.ready) return@LaunchedEffect
+        if (!control.ready || visiting != null || flying != null) return@LaunchedEffect
         snapshotFlow { sheet.room }.first { it > 0f }
         edges()
         val far = control.zoom < 13
@@ -273,9 +289,36 @@ internal fun CashScreen(nav: MiniNav) {
         else control.show(s.lat, s.lon, if (far) 15.0 else null)
     }
     var line by remember { mutableStateOf(emptyList<DoubleArray>()) }
-    LaunchedEffect(aim?.point?.let { Triple(it.id, it.lat, it.lon) }, answer.routed, origin, towards) {
+    LaunchedEffect(aim?.point?.let { Triple(it.id, it.lat, it.lon) }, answer.routed, origin, towards, room) {
         val s = aim?.point
-        line = if (s == null || !answer.routed) emptyList() else withContext(Dispatchers.Default) { state.line(s.lat, s.lon) }
+        line = if (s == null || !answer.routed) emptyList() else withContext(Dispatchers.Default) { state.line(s.lat, s.lon, room?.takeIf { it.id == s.id }) }
+    }
+    fun visit(mall: CashMall, id: String? = null, walk: Boolean = false) { if (!walk) flying?.cancel(); haptics.tick(); sheet.go(Rest.PEEK); visiting = Visit(mall, id, walk) }
+    // Zooming on into a mall goes inside.
+    var before by remember { mutableStateOf(0.0) }
+    LaunchedEffect(control.rested) {
+        val z = control.zoom; val near = z >= INSIDE && before < INSIDE; before = z
+        if (near && control.moved && visiting == null && placing == null) control.middle()?.let { (y, x) -> malls.firstOrNull { it.holds(y, x) } }?.let { visit(it, shown?.point?.takeIf { p -> it.holds(p.lat, p.lon) }?.id) }
+    }
+    fun flyTo(o: Offer) {
+        val destination = room?.takeIf { it.id == o.point.id }
+        val path = state.approach(o.point.lat, o.point.lon, destination)
+        if (path == null) { ui.toast("Brakuje drogi do tego miejsca"); return }
+        haptics.click(); sheet.go(Rest.PEEK); flying?.cancel()
+        val job = scope.launch {
+            control.top = with(density) { (bar + 60.dp).roundToPx() }; control.bottom = (sheet.room - sheet.stop(Rest.PEEK)).toInt()
+            val done = control.fly(path)
+            val r = destination
+            if (done && r?.tour != null) visit(r.mall, o.point.id, walk = true)
+            else if (done) { haptics.complete(); delay(900); if (!control.moved) sheet.go(Rest.HALF) }
+        }
+        flying = job
+        job.invokeOnCompletion { if (flying === job) { flying = null; edges() } }
+    }
+    fun stopFlight() {
+        flying?.cancel()
+        sheet.go(Rest.HALF)
+        control.lean(choice.tilted, if (calm) 0 else 500)
     }
     /** The owner looks at another area than the one the list is about. */
     val elsewhere = remember(control.rested, control.moved, origin) {
@@ -291,7 +334,8 @@ internal fun CashScreen(nav: MiniNav) {
     Box(Modifier.fillMaxSize().background(MapStyle.land)) {
         val start = remember { cash.area }
         if (nav.settled) CashMap(
-            control, start, spots, state.bank(), choice.now.account, amount, answer, shown.takeIf { placing == null }, if (placing == null) line else emptyList(), fix, heading, around, towards, calm, Modifier.fillMaxSize(),
+            control, start, spots, state.bank(), choice.now.account, amount, answer, shown.takeIf { placing == null }, if (placing == null) line else emptyList(), fix, heading, around, towards, calm, malls, choice.tilted, Modifier.fillMaxSize(),
+            onMall = { if (placing == null) visit(it) },
             onPick = { id -> if (placing == null) pick(id) }, onEmpty = { if (placing != null) Unit else if (picked != null) unpick() else if (sheet.rest != Rest.PEEK) sheet.go(Rest.PEEK) },
             onHold = { lat, lon -> if (placing == null) { haptics.long(); lookAround(CashPlace("Punkt na mapie", "", lat, lon)) } },
         )
@@ -309,6 +353,7 @@ internal fun CashScreen(nav: MiniNav) {
             AnimatedVisibility(kotlin.math.abs(Where.turn(0f, control.bearing)) > 2f, enter = scaleIn(Motion.fastSpatial()) + fadeIn(), exit = scaleOut() + fadeOut()) {
                 MapButton("navigation", "Obróć mapę na północ", Modifier.graphicsLayer { rotationZ = -control.bearing }) { control.north() }
             }
+            MapButton("view_in_ar", if (control.leaning) "Połóż mapę płasko" else "Pokaż budynki w 3D", tint = if (control.leaning) Tok.accent else Tok.text) { val on = !control.leaning; flying?.cancel(); control.lean(on, if (calm) 0 else 700); cash.choose { it.copy(tilted = on) } }
             MapButton(if (fix == null) "location_off" else "my_location", "Pokaż, gdzie jestem", tint = if (fix != null && !control.moved) Tok.accent else Tok.text) {
                 val f = fix
                 if (access == Access.NONE || access == Access.OFF) askWhere()
@@ -346,6 +391,8 @@ internal fun CashScreen(nav: MiniNav) {
                         ))
                     },
                     onPlace = { placing = o; sheet.go(Rest.PEEK) },
+                    room = room?.takeIf { it.id == o.point.id }, onInside = { room?.let { visit(it.mall, o.point.id) } },
+                    onFly = if (calm || !answer.routed || o.way.metres > 6_000 || around != null || towards != null) null else ({ flyTo(o) }),
                 ) else {
                     val stage = when {
                         points == null -> Stage.LOADING
@@ -437,11 +484,11 @@ internal fun CashScreen(nav: MiniNav) {
         }
 
         // --- over everything: the way home and the search; they step aside while a place is being corrected
-        AnimatedVisibility(placing == null, enter = fadeIn(), exit = fadeOut(tween(120))) { Box(Modifier.fillMaxWidth()) {
+        AnimatedVisibility(placing == null && visiting == null, enter = fadeIn(), exit = fadeOut(tween(120))) { Box(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(top = bar + 10.dp, start = 12.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             MiniHome(nav)
             Spacer(Modifier.width(8.dp))
-            Row(Modifier.weight(1f).height(52.dp).clip(CircleShape).background(Tok.control).clickable { haptics.tick(); searching = true }.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).height(52.dp).clip(CircleShape).background(Tok.control).clickable { flying?.cancel(); haptics.tick(); searching = true }.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 val place = towards ?: around
                 Glyph(if (towards != null) "alt_route" else if (around != null) "location_on" else "search", size = 22.dp, tint = if (place != null) Tok.accent else Tok.text2)
                 Spacer(Modifier.width(10.dp))
@@ -466,7 +513,7 @@ internal fun CashScreen(nav: MiniNav) {
         }
         } }
         AnimatedVisibility(
-            elsewhere && !searching && placing == null, Modifier.align(Alignment.TopCenter).padding(top = bar + 118.dp),
+            elsewhere && flying == null && !searching && placing == null && visiting == null, Modifier.align(Alignment.TopCenter).padding(top = bar + 118.dp),
             enter = slideInVertically(Motion.spatial()) { -it / 2 } + fadeIn(), exit = slideOutVertically(tween(120)) { -it / 2 } + fadeOut(tween(100)),
         ) {
             Row(
@@ -479,10 +526,28 @@ internal fun CashScreen(nav: MiniNav) {
         BackHandler(around != null || towards != null) { state.around.value = null; state.towards.value = null }
         SheetBack(sheet.rest == Rest.FULL, sheet)
         BackHandler(shown != null) { unpick() }
+        BackHandler(flying != null) { stopFlight() }
+        if (flying != null) {
+            Row(
+                Modifier.align(Alignment.TopCenter).padding(top = bar + 118.dp).height(48.dp)
+                    .clip(CircleShape).background(Tok.accent).clickable { stopFlight() }.padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Glyph("stop", size = 22.dp, tint = Tok.onAccent)
+                Spacer(Modifier.width(8.dp))
+                Text("Zatrzymaj przelot", style = Ty.chip, color = Tok.onAccent)
+            }
+        }
 
         AnimatedVisibility(searching, enter = fadeIn(tween(140)) + slideInVertically(Motion.spatial()) { it / 12 }, exit = fadeOut(tween(120))) {
             CashSearch(
                 state, onClose = { searching = false }, onMachine = { searching = false; pick(it) }, onAround = { searching = false; lookAround(it) },
+                onMall = { mall ->
+                    searching = false
+                    val p = shown?.point?.takeIf { mall.holds(it.lat, it.lon) }
+                    state.picked.value = p?.id
+                    visit(mall, p?.id)
+                },
                 onTowards = { searching = false; state.picked.value = null; state.around.value = null; state.towards.value = it; sheet.go(Rest.HALF) },
             )
         }
@@ -491,15 +556,27 @@ internal fun CashScreen(nav: MiniNav) {
         fun done() { placing = null; edges(); control.show(o.point.lat, o.point.lon, 16.0); sheet.go(Rest.HALF) }
         BackHandler { done() }
         Placing(o, control, fix, bar, foot, onClose = ::done) { at ->
-            val before = marks[o.point.id]?.let { m -> m.lat?.let { it to m.lon!! } }
+            val before = marks[o.point.id]
             cash.place(o.together, at); haptics.click()
             placing = null; edges(); control.show(at.first, at.second, 16.0); sheet.go(Rest.HALF)
-            ui.undoable("Zapamiętałem miejsce") { cash.place(o.together, before) }
+            ui.undoable("Zapamiętałem miejsce") { cash.place(o.together, before?.lat?.let { it to before.lon!! }, before?.level) }
+        }
+    }
+    visiting?.let { v ->
+        key(v) {
+            MallScreen(state, v, control, rules, heading, calm, bar, foot, onPick = { state.picked.value = it }, onLeave = { sheet.go(Rest.HALF) }) {
+                visiting = null; edges()
+                val p = shown?.point?.takeIf { v.mall.holds(it.lat, it.lon) }
+                control.show(p?.lat ?: v.mall.lat, p?.lon ?: v.mall.lon, 16.8)
+            }
         }
     }
     if (settings) CashSettings(state) { settings = false }
     if (pricing) AmountSheet(state) { pricing = false }
 }
+
+/** So close that a mall fills the screen. */
+private const val INSIDE = 18.3
 
 /** Back on a full sheet lowers it, leaning after the finger first. */
 @Composable

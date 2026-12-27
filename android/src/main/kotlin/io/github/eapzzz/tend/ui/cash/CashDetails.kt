@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -54,6 +56,8 @@ import tend.core.cash.sign
 internal fun Details(
     state: CashState, o: Offer, answer: Answer, rules: CashRules, sources: List<CashSource>, mark: Mark?, amount: Long?, placed: Boolean,
     peek: () -> Float, onGo: () -> Unit, onPick: (String) -> Unit, onAmount: () -> Unit, onBroken: () -> Unit, onPlan: () -> Unit, onPlace: () -> Unit,
+    /** The mall around it, when there is a plan of one. */
+    room: CashState.Room?, onInside: () -> Unit, /** Null: no street leads there yet. */ onFly: (() -> Unit)?,
 ) {
     val ui = LocalUi.current
     val context = LocalContext.current
@@ -62,8 +66,11 @@ internal fun Details(
     val bank = state.bank()
     val account = cash.choice.value.now.account
     LaunchedEffect(p.id) { cash.seen(p) }
+    // Lowered, the sheet has room for the first card only.
+    val list = rememberLazyListState()
+    LaunchedEffect(list) { snapshotFlow { peek() > 0.9f }.collect { if (it) list.scrollToItem(0) } }
     LazyColumn(
-        Modifier.imePadding(),
+        Modifier.imePadding(), list,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 32.dp),
     ) {
         item("hero") {
@@ -76,6 +83,8 @@ internal fun Details(
                 },
             )
         }
+        if (room != null) item("inside") { InsideCard(room, Look.of(o.fee).color, Modifier.animateItem().padding(top = 12.dp), onInside) }
+        if (onFly != null) item("fly") { CardGroup(Modifier.animateItem().padding(top = 12.dp)) { CardRow("view_in_ar", "Obejrzyj drogę", sub = if (room?.tour != null) "Przelot ulicami do wejścia i dalej, do samej maszyny" else "Przelot ulicami do samej maszyny", onClick = onFly) } }
         item("broken") {
             Spacer(Modifier.height(12.dp))
             CardGroup {
@@ -87,7 +96,7 @@ internal fun Details(
         if (others.isNotEmpty()) item("others") {
             SectionLabel("Tuż obok")
             CardGroup {
-                others.forEach { (q, m) -> val op = state.op(q); val fee = bank?.fee(q, account, op); CardRow(null, rules.network(q), lead = { BrandMark(q.sign, Look.of(fee), op, 40.dp) }, sub = listOfNotNull((if (op == Op.WITHDRAW) "Wypłata, " else "") + feeWords(fee, amount).lowercase(), q.inside, if (m < 10) null else "${distanceWords(m)} stąd").joinToString(" · ").replaceFirstChar(Char::uppercase), onClick = { onPick(q.id) }) }
+                others.forEach { (q, m) -> val op = state.op(q); val fee = bank?.fee(q, account, op); CardRow(null, rules.network(q), lead = { BrandMark(q.sign, Look.of(fee), op, 40.dp) }, sub = listOfNotNull((if (op == Op.WITHDRAW) "Wypłata, " else "") + feeWords(fee, amount).lowercase(), whereInside(q), if (m < 10) null else "${distanceWords(m)} stąd").joinToString(" · ").replaceFirstChar(Char::uppercase), onClick = { onPick(q.id) }) }
             }
         }
         item("fee") {
@@ -119,7 +128,7 @@ internal fun Details(
             SectionLabel(p.kind)
             CardGroup {
                 CardRow(null, rules.network(p), sub = "Operator", lead = { BrandTile(p.sign, 26.dp) }, chevron = false)
-                CardRow("content_copy", p.where().ifBlank { "Adres nieznany" }, sub = p.inside?.let { "W środku: $it" } ?: "Dotknij, aby skopiować adres", chevron = false, onClick = {
+                CardRow("content_copy", p.where().ifBlank { "Adres nieznany" }, sub = whereInside(p)?.let { "W środku: $it" } ?: "Dotknij, aby skopiować adres", chevron = false, onClick = {
                     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Adres", listOf(p.place, p.where()).filter { it.isNotBlank() }.joinToString(", ")))
                 })
                 if (mark?.lat != null) CardRow("push_pin", "Miejsce ustawione przez ciebie", sub = "Dotknij, aby wrócić do miejsca z listy", chevron = false, onClick = { cash.place(o.together, null) })

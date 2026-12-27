@@ -59,8 +59,9 @@ class MapArt(private val context: Context) {
     private fun ink(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
     private val edge get() = MapStyle.land.toArgb()
 
-    /** The name says what to draw: see [dotName] and [pinName], "c:FREE:120", "pill:FREE:4 min", "me", "cone", "from", "to". */
+    /** The name says what to draw: see [dotName] and [pinName], "c:FREE:120", "pill:FREE:4 min", "me", "cone", "from", "to", "door", "walker", "mall:Name". */
     fun draw(name: String): Bitmap? {
+        if (name.startsWith("mall:")) return mall(name.removePrefix("mall:"))
         val p = name.split(":", limit = 3)
         return when (p[0]) {
             "dot" -> dot(Look.valueOf(p[1]), p[2], Op.DEPOSIT, dim = false)
@@ -74,6 +75,8 @@ class MapArt(private val context: Context) {
             "cone" -> cone()
             "from" -> flag("location_on", Tok.accent)
             "to" -> flag("flag", Tok.tertiary)
+            "door" -> flag("door_open", Tok.accent)
+            "walker" -> flag("directions_walk", Tok.text)
             else -> null
         }
     }
@@ -136,6 +139,20 @@ class MapArt(private val context: Context) {
             c.drawRoundRect(RectF(0f, 0f, w + 4, 29f), 14.5f, 14.5f, ink(edge))
             c.drawRoundRect(RectF(2f, 2f, w + 2, 27f), 12.5f, 12.5f, ink(look.color.toArgb()))
             c.centred(label, w / 2 + 2, 14.5f, p)
+        }
+    }
+
+    /** A mall one can look into. */
+    private fun mall(name: String): Bitmap {
+        val short = if (name.length > 26) name.take(25).trimEnd() + "\u2026" else name
+        val p = text(12.5f, Tok.text.toArgb())
+        val w = p.measureText(short) + 40
+        return bitmap(w + 4, 32f) { c ->
+            c.drawRoundRect(RectF(0f, 0f, w + 4, 32f), 12f, 12f, ink(edge))
+            c.drawRoundRect(RectF(2f, 2f, w + 2, 30f), 10f, 10f, ink(Tok.secondaryContainer.toArgb()))
+            c.glyph("view_in_ar", 17f, 16f, 18f, Tok.accent.toArgb())
+            p.textAlign = Paint.Align.LEFT
+            c.centred(short, 30f, 16f, p)
         }
     }
 

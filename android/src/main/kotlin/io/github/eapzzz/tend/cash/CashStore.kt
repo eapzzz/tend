@@ -45,6 +45,8 @@ data class Mark(
     /** Where the owner says it really stands. Goes before every list. */
     val lat: Double? = null,
     val lon: Double? = null,
+    /** The floor of a mall the owner has found it on. */
+    val level: Int? = null,
 ) {
     val empty get() = !favourite && note.isBlank() && brokenUntil == null && seenAt == null && lat == null
 }
@@ -85,7 +87,7 @@ interface CashDao {
 }
 
 /** A file of its own: opening it costs nothing until the mini-app is used, and clearing it never touches tasks. */
-@Database(entities = [PointRow::class, Mark::class], version = 3, exportSchema = false)
+@Database(entities = [PointRow::class, Mark::class], version = 4, exportSchema = false)
 abstract class CashDatabase : RoomDatabase() {
     abstract fun dao(): CashDao
 
@@ -96,6 +98,9 @@ abstract class CashDatabase : RoomDatabase() {
         private val atms = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) { db.execSQL("ALTER TABLE points ADD COLUMN deposit INTEGER NOT NULL DEFAULT 1"); db.execSQL("ALTER TABLE points ADD COLUMN withdraw INTEGER NOT NULL DEFAULT 0") }
         }
-        fun open(context: Context) = Room.databaseBuilder(context, CashDatabase::class.java, "cash.db").addMigrations(places, atms).build()
+        private val floors = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) { db.execSQL("ALTER TABLE marks ADD COLUMN level INTEGER") }
+        }
+        fun open(context: Context) = Room.databaseBuilder(context, CashDatabase::class.java, "cash.db").addMigrations(places, atms, floors).build()
     }
 }

@@ -30,6 +30,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.gson.JsonArray
 import io.github.eapzzz.tend.cash.Fix
+import io.github.eapzzz.tend.cash.Where
 import io.github.eapzzz.tend.ui.Motion
 import io.github.eapzzz.tend.ui.Tok
 import io.github.eapzzz.tend.ui.Tones
@@ -71,6 +72,7 @@ import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory.fillColor
+import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionOpacity
 import org.maplibre.android.style.layers.PropertyFactory.fillOpacity
 import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
 import org.maplibre.android.style.layers.PropertyFactory.iconAnchor
@@ -87,7 +89,9 @@ import org.maplibre.android.style.layers.PropertyFactory.lineJoin
 import org.maplibre.android.style.layers.PropertyFactory.lineOpacity
 import org.maplibre.android.style.layers.PropertyFactory.lineWidth
 import org.maplibre.android.style.layers.PropertyFactory.symbolSortKey
+import org.maplibre.android.style.layers.PropertyFactory.visibility
 import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.light.Position
 import org.maplibre.android.style.sources.GeoJsonOptions
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
@@ -95,7 +99,9 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 import org.maplibre.geojson.Polygon
+import tend.core.Sun
 import tend.core.cash.CashBank
+import tend.core.cash.CashMall
 import tend.core.cash.CashPlace
 import tend.core.cash.Offer
 import tend.core.cash.Op
@@ -131,6 +137,84 @@ class MapControl {
     var bottom = 0
 
     val zoom get() = map?.cameraPosition?.zoom ?: 0.0
+    /** The map leans and its buildings stand up. */
+    var leaning by mutableStateOf(false)
+        private set
+
+    /** Leans the map or lays it flat; close enough to see single buildings. */
+    fun lean(on: Boolean, ms: Int = 700) {
+        val m = map ?: return
+        val to = CameraPosition.Builder().tilt(if (on) LEAN else 0.0).zoom(if (on) maxOf(m.cameraPosition.zoom, 15.4) else m.cameraPosition.zoom).build()
+        if (ms == 0) m.moveCamera(CameraUpdateFactory.newCameraPosition(to)) else m.animateCamera(CameraUpdateFactory.newCameraPosition(to), ms)
+        if (ms == 0) city(on)
+    }
+
+    /** Raises the buildings once the map leans, by a button or under two fingers. */
+    internal fun city(on: Boolean) {
+        if (on == leaning) return
+        val s = map?.style ?: return; val v = view ?: return
+        val layer = s.getLayer(MapStyle.CITY) ?: return
+        leaning = on
+        if (on) {
+            layer.setProperties(visibility(Property.VISIBLE)); light(s)
+            // One frame apart, or there is nothing to fade in from.
+            v.postDelayed({ if (leaning && view === v && map?.style === s) s.getLayer(MapStyle.CITY)?.setProperties(fillExtrusionOpacity(0.86f)) }, 32)
+        } else {
+            layer.setProperties(fillExtrusionOpacity(0f))
+            v.postDelayed({ if (!leaning && view === v && map?.style === s) s.getLayer(MapStyle.CITY)?.setProperties(visibility(Property.NONE)) }, 550)
+        }
+    }
+
+    /** Buildings are lit from where the sun really is; at night by a lamp in the north-west. */
+    private fun light(s: Style) {
+        val c = middle() ?: return
+        val sun = Sun.at(c.first, c.second, System.currentTimeMillis())
+        s.light?.apply {
+            anchor = Property.ANCHOR_MAP
+            position = if (sun.height > 2) Position.fromPosition(1.3f, sun.azimuth.toFloat(), (90 - sun.height).toFloat().coerceAtMost(75f)) else Position.fromPosition(1.3f, 310f, 45f)
+            intensity = 0.6f
+        }
+    }
+
+    /**
+     * Flies along a walk, low over the street and looking ahead, with a dot that walks it. Ends
+     * early, with false, when the owner takes the map in their hands.
+     */
+    suspend fun fly(line: DoubleArray): Boolean {
+        val m = map ?: return false
+        val n = line.size / 2; if (n < 2) return true
+        val at = DoubleArray(n); for (i in 1 until n) at[i] = at[i - 1] + tend.core.cash.metres(line[i * 2 - 2], line[i * 2 - 1], line[i * 2], line[i * 2 + 1])
+        fun place(d: Double): LatLng {
+            val i = at.indexOfLast { it <= d }.coerceIn(0, n - 2)
+            val t = if (at[i + 1] - at[i] < 1e-6) 0.0 else ((d - at[i]) / (at[i + 1] - at[i])).coerceIn(0.0, 1.0)
+            return LatLng(line[i * 2] + (line[i * 2 + 2] - line[i * 2]) * t, line[i * 2 + 1] + (line[i * 2 + 3] - line[i * 2 + 1]) * t)
+        }
+        fun way(a: LatLng, b: LatLng) = Math.toDegrees(kotlin.math.atan2((b.longitude - a.longitude) * cos(a.latitude * PI / 180), b.latitude - a.latitude)).toFloat()
+        val long = at.last()
+        moved = false
+        val start = m.cameraPosition
+        val pace = long / (long / 45).coerceIn(5.0, 26.0)
+        var bearing = start.bearing.toFloat(); var last = 0L; var walked = 0.0; var spent = 0f
+        fill("walker", one(line[0], line[1]))
+        try {
+            while (true) {
+                val dt = androidx.compose.runtime.withFrameNanos { now -> (if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.05f)).also { last = now } }
+                if (moved || map == null) return false
+                spent += dt
+                // A second and a half to come down to the street, then off.
+                val down = (spent / 1.5f).coerceAtMost(1f).let { it * it * (3 - 2 * it) }
+                if (spent > 1.1f) walked = minOf(long, walked + pace * dt)
+                val here = place(walked); val ahead = place(minOf(long, walked + 45))
+                if (tend.core.cash.metres(here.latitude, here.longitude, ahead.latitude, ahead.longitude) > 6) bearing += Where.turn(bearing, way(here, ahead)) * (1 - kotlin.math.exp(-2.4f * dt))
+                fun mix(a: Double, b: Double) = a + (b - a) * down
+                val from = start.target ?: here
+                m.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(mix(from.latitude, here.latitude), mix(from.longitude, here.longitude)))
+                    .zoom(mix(start.zoom, 17.3)).tilt(mix(start.tilt, 60.0)).bearing((bearing + 360.0) % 360).padding(0.0, top.toDouble(), 0.0, bottom.toDouble()).build()))
+                fill("walker", one(here.latitude, here.longitude))
+                if (walked >= long) return true
+            }
+        } finally { fill("walker", nothing) }
+    }
 
     /** Middle of the visible part. */
     fun middle(): Pair<Double, Double>? {
@@ -160,9 +244,9 @@ class MapControl {
         moved = false
         val bounds = LatLngBounds.Builder().includes(points.map { LatLng(it.first, it.second) }).build()
         m.setPadding(0, 0, 0, 0)
-        val fit = m.getCameraForLatLngBounds(bounds, intArrayOf(side, top + side, side, bottom + side)) ?: return
+        val fit = m.getCameraForLatLngBounds(bounds, intArrayOf(side, top + side, side, bottom + side), 0.0, if (leaning) LEAN else 0.0) ?: return
         val to = CameraPosition.Builder().target(LatLng((points.minOf { it.first } + points.maxOf { it.first }) / 2, (points.minOf { it.second } + points.maxOf { it.second }) / 2))
-            .zoom(minOf(fit.zoom, 16.5)).bearing(0.0).padding(0.0, top.toDouble(), 0.0, bottom.toDouble()).build()
+            .zoom(minOf(fit.zoom, 16.5)).bearing(0.0).tilt(if (leaning) LEAN else 0.0).padding(0.0, top.toDouble(), 0.0, bottom.toDouble()).build()
         if (ms == 0) m.moveCamera(CameraUpdateFactory.newCameraPosition(to)) else m.animateCamera(CameraUpdateFactory.newCameraPosition(to), ms)
     }
 
@@ -180,6 +264,8 @@ class MapControl {
         return p.x < margin || p.x > v.width - margin || p.y < top + margin * 1.4f || p.y > v.height - bottom - margin * 0.4f
     }
 }
+
+private const val LEAN = 55.0
 
 private fun at(lat: Double, lon: Double) = Point.fromLngLat(lon, lat)
 private val nothing = FeatureCollection.fromFeatures(emptyList<Feature>())
@@ -218,8 +304,12 @@ fun CashMap(
     around: CashPlace?,
     towards: CashPlace?,
     calm: Boolean,
+    malls: List<CashMall>,
+    /** Start with the map leaning. */
+    tilted: Boolean,
     modifier: Modifier = Modifier,
     onPick: (String) -> Unit,
+    onMall: (CashMall) -> Unit,
     onEmpty: () -> Unit,
     onHold: (Double, Double) -> Unit,
 ) {
@@ -227,6 +317,7 @@ fun CashMap(
     val density = LocalDensity.current
     val pick by rememberUpdatedState(onPick)
     val empty by rememberUpdatedState(onEmpty)
+    val enter by rememberUpdatedState { id: String -> malls.firstOrNull { "${it.id}" == id }?.let(onMall); Unit }
     val hold by rememberUpdatedState(onHold)
     val touch = with(density) { 22.dp.toPx() }
 
@@ -234,7 +325,7 @@ fun CashMap(
         MapLibre.getInstance(context)
         OfflineManager.getInstance(context).setMaximumAmbientCacheSize(150L * 1024 * 1024, null)
         val options = MapLibreMapOptions.createFromAttributes(context)
-            .compassEnabled(false).logoEnabled(false).attributionEnabled(false).tiltGesturesEnabled(false)
+            .compassEnabled(false).logoEnabled(false).attributionEnabled(false)
             .foregroundLoadColor(MapStyle.land.toArgb())
             .camera(CameraPosition.Builder().target(LatLng(start.first, start.second)).zoom(12.5).build())
         MapView(context, options).apply { onCreate(null) }
@@ -260,10 +351,10 @@ fun CashMap(
             map.uiSettings.isRotateGesturesEnabled = true
             map.uiSettings.isDisableRotateWhenScaling = true
             map.setMinZoomPreference(5.0); map.setMaxZoomPreference(19.0)
-            map.setStyle(Style.Builder().fromJson(MapStyle.json())) { s -> layers(s); control.ready = true }
+            map.setStyle(Style.Builder().fromJson(MapStyle.json())) { s -> layers(s); control.ready = true; if (tilted) control.lean(true, 0) }
             map.addOnCameraMoveStartedListener { why -> if (why == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) control.moved = true }
             map.addOnCameraIdleListener { control.rested++ }
-            map.addOnCameraMoveListener { control.bearing = map.cameraPosition.bearing.toFloat() }
+            map.addOnCameraMoveListener { map.cameraPosition.let { control.bearing = it.bearing.toFloat(); if (it.tilt > 12) control.city(true) else if (it.tilt < 6) control.city(false) } }
             map.addOnMapClickListener { p ->
                 val c = map.projection.toScreenLocation(p)
                 val hits = map.queryRenderedFeatures(RectF(c.x - touch, c.y - touch, c.x + touch, c.y + touch), "tops-pill", "tops-dot", "dots", "clusters")
@@ -277,7 +368,7 @@ fun CashMap(
                     dx * dx + dy * dy
                 }
                 when {
-                    near == null -> empty()
+                    near == null -> map.queryRenderedFeatures(RectF(c.x - 8, c.y - 8, c.x + 8, c.y + 8), "malls").firstOrNull()?.let { enter(it.getStringProperty("id")) } ?: empty()
                     near.hasProperty("point_count") -> {
                         val g = near.geometry() as Point
                         val deeper = map.style?.getSourceAs<GeoJsonSource>("spots")?.getClusterExpansionZoom(near)?.toDouble() ?: (map.cameraPosition.zoom + 2)
@@ -346,9 +437,11 @@ fun CashMap(
     LaunchedEffect(line, look) {
         for (id in listOf("line", "onwards")) control.map?.style?.getLayer(id)?.setProperties(lineColor(look.color.toArgb()))
         listOf("line", "onwards").forEachIndexed { i, id ->
-            control.fill(id, line.getOrNull(i)?.let { l -> FeatureCollection.fromFeature(Feature.fromGeometry(LineString.fromLngLats((l.indices step 2).map { at(l[it], l[it + 1]) }))) } ?: nothing)
+            control.fill(id, line.getOrNull(i)?.takeIf { it.size >= 4 }?.let { l -> FeatureCollection.fromFeature(Feature.fromGeometry(LineString.fromLngLats((l.indices step 2).map { at(l[it], l[it + 1]) }))) } ?: nothing)
         }
     }
+    // Beyond the building, where no machine covers it. Under the pin of a machine inside, the name of the mall would only be in the way.
+    LaunchedEffect(malls, picked?.spot?.id) { control.fill("malls", FeatureCollection.fromFeatures(malls.filter { picked == null || !it.holds(picked.spot.lat, picked.spot.lon) }.map { m -> Feature.fromGeometry(at(m.north, m.lon)).apply { addStringProperty("id", "${m.id}"); addStringProperty("icon", "mall:${m.name}") } })) }
     LaunchedEffect(around) { control.fill("from", around?.let { one(it.lat, it.lon) } ?: nothing) }
     LaunchedEffect(towards) { control.fill("to", towards?.let { one(it.lat, it.lon) } ?: nothing) }
 
@@ -374,7 +467,7 @@ private fun ring(f: Fix): Polygon = Polygon.fromLngLats(listOf((0..48).map { i -
 }))
 
 private fun layers(s: Style) {
-    for (id in listOf("line", "onwards", "near", "me", "tops", "pick", "from", "to")) s.addSource(GeoJsonSource(id))
+    for (id in listOf("line", "onwards", "near", "me", "tops", "pick", "from", "to", "malls", "walker")) s.addSource(GeoJsonSource(id))
     s.addSource(GeoJsonSource("spots", nothing, GeoJsonOptions().withCluster(true).withClusterRadius(48).withClusterMaxZoom(13)
         .withClusterProperty("free", sum(accumulated(), get("free")), get("free"))
         .withClusterProperty("paid", sum(accumulated(), get("paid")), get("paid"))))
@@ -385,6 +478,7 @@ private fun layers(s: Style) {
     s.addLayer(LineLayer("onwards", "onwards").withProperties(lineWidth(4f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND), lineOpacity(0.5f)))
     s.addLayer(LineLayer("line-bed", "line").withProperties(lineColor(Tok.bgTop.toArgb()), lineWidth(10f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND), lineOpacity(0.85f)))
     s.addLayer(LineLayer("line", "line").withProperties(lineColor(Look.FREE.color.toArgb()), lineWidth(5.5f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)))
+    s.addLayer(SymbolLayer("malls", "malls").withProperties(iconImage(get("icon")), iconAnchor(Property.ICON_ANCHOR_BOTTOM), iconAllowOverlap(true), iconIgnorePlacement(true)).apply { minZoom = 14.8f })
     s.addLayer(SymbolLayer("clusters", "spots").withFilter(has("point_count")).withProperties(
         iconImage(concat(literal("c:"), switchCase(toBool(get("free")), literal(Look.FREE.name), toBool(get("paid")), literal(Look.PAID.name), literal(Look.UNKNOWN.name)), literal(":"), text(get("point_count_abbreviated")))),
         iconAllowOverlap(true), iconIgnorePlacement(true)))
@@ -398,4 +492,5 @@ private fun layers(s: Style) {
     s.addLayer(SymbolLayer("from", "from").withProperties(iconImage("from"), iconAllowOverlap(true)))
     s.addLayer(SymbolLayer("to", "to").withProperties(iconImage("to"), iconAllowOverlap(true)))
     s.addLayer(SymbolLayer("pick", "pick").withProperties(iconImage(get("icon")), iconAnchor(Property.ICON_ANCHOR_BOTTOM), iconOffset(arrayOf(0f, MapArt.PIN_FOOT)), iconAllowOverlap(true), iconIgnorePlacement(true)))
+    s.addLayer(SymbolLayer("walker", "walker").withProperties(iconImage("walker"), iconAllowOverlap(true), iconIgnorePlacement(true)))
 }
