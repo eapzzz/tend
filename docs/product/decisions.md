@@ -54,6 +54,9 @@ implementation. Entries are paraphrased; examples elsewhere are synthetic.
 | C44 | A tile and its screen are one object: opening is a morph, closing the same backwards (2026-12-27). | Replaces the first container transform, whose content jumped and blinked. See [mini-apps](../engineering/mini-apps.md#opening-and-closing). |
 | C45 | A machine is marked with the sign of its bank or operator; the ring around it is the fee, a wavy edge means it takes cash in, a plain circle that it only gives it out (2026-12-27). | Replaces the "%" and cash symbols. A sign Tend does not have is a neutral bank symbol. |
 | C46 | ATMs are optional and off by default: one switch over the map. A machine that takes cash in and gives it out is one entry (2026-12-27). | Wpłatomaty stays about deposits: the recommendation, the nearest and the tile never turn into ATMs; the best ATM gets a row of its own. |
+| C47 | The map can stand up: a button tilts it and houses rise with their mapped height, lit from where the sun is now (2026-12-27). | Asked for by the owner. Flat stays the default, because it is quicker to read; the choice is remembered. |
+| C48 | A mall opens as a model with floors, shops and the way to a machine, wherever people mapped its inside (2026-12-27). | Asked for by the owner. The plan is OpenStreetMap's and is called approximate on the screen. Tend says that a floor is unknown rather than guess it; the owner can point it out. |
+| C49 | The model grows out of the building on the map and goes back into it (2026-12-27). | Same rule as C44. Zooming in over a mall enters it, zooming out leaves. The walk through the mall plays only when asked. |
 
 ## Selected engineering defaults
 

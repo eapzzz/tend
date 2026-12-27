@@ -44,7 +44,7 @@ Avoid logging task text, financial payloads, or tokens.
 ## Cash machines
 
 Nothing to configure. The server creates `cash.db` next to `tend.db` when the phone first
-opens Wpłatomaty; it holds public data only, is not in the backups and can be deleted, after
+opens Wpłatomaty; it holds public data only (machines, footpaths, plans of malls), is not in the backups and can be deleted, after
 which it fills itself again in under a minute (checking the positions takes some ten
 minutes more, in the background). It needs outgoing HTTPS to the hosts listed in
 [integrations](../engineering/integrations.md#cash-deposit-machines). To correct a bank rule

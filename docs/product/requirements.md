@@ -69,6 +69,7 @@ transfer, future affordability forecast, or grocery-list module.
 | A04 | Honest data. | Every machine names its source and date. Unknown hours, fees and status are called unknown, estimates of the walk are marked, holidays and Sundays without trade are doubted. |
 | A05 | Data that lasts. | The list refreshes itself; a broken, partial or missing source never removes machines from the phone. Bank rules update apart from machines. |
 | A06 | Works without. | The list stays useful without network, server, map, exact or any location, and says what is missing. |
+| A07 | Find it inside. | In a mall with a mapped inside the app shows the floors, the machines on them and the way from a door to the chosen one, step by step, also by lift only. A shop can be found by name. An unknown floor is called unknown and can be corrected; a mall without a plan works as any other place. |
 
 ## Cross-cutting requirements
 

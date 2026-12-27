@@ -90,11 +90,16 @@ when a second mini-app really needs it.
 
 | Part | Where |
 | --- | --- |
-| Hours, fees, choice, walking graph, with tests | `core` `tend.core.cash` |
-| Sources, checks, merging, changes, footpath tiles, place search | `server` `tend.server.cash` |
+| Hours, fees, choice, walking graph, plan of a mall and the way inside, with tests | `core` `tend.core.cash` |
+| Sources, checks, merging, changes, footpath tiles, plans of malls, place search | `server` `tend.server.cash` |
 | Rules of banks and fees | `server/src/main/resources/cash-rules.json` |
 | Local list, favourites, notes, position, daily job | `android` `cash/` |
 | Map, sheet, details, search, settings | `android` `ui/cash/` |
+| Mall: screen and card (`MallScreen`, `MallCard`), drawing (`MallModel`), camera and springs (`MallScene`), shop search (`MallShops`) | `android` `ui/cash/` |
+
+The mall is drawn on a plain Compose canvas, without a 3D engine: `Eye` in `MallScene.kt`
+projects like MapLibre's camera, which is why the model lies exactly on its building when the
+map turns into it. Keep the two in step when either changes, and check it on a recording.
 
 The signs on the markers (`ui/cash/Brand.kt`, `drawable-nodpi/brand_*.webp`) are trademarks of
 their banks and operators. They are here only to say whose machine it is, are not covered by this

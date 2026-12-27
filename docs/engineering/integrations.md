@@ -111,7 +111,7 @@ stored as a task or synced. Setup: [self-hosting](../operations/self-hosting.md)
 
 ## Cash deposit machines
 
-Serves the mini-app Wpłatomaty (C39–C46). Checked against the live pages on 2026-12-27;
+Serves the mini-app Wpłatomaty (C39–C49). Checked against the live pages on 2026-12-27;
 one load gave 16 639 machines: 10 097 that take cash in and give it out, 83 that only take it
 in, 6 459 that only give it out.
 
@@ -120,7 +120,7 @@ in, 6 459 that only give it out.
 | [mBank machine map](https://www.mbank.pl/placowki-bankomaty/?tab=wplatomaty) | every machine mBank lists: network, device number, position, whether it takes cash in, gives it out or both | the bank prints its own "as of" date; hours are often only "when the building is open" |
 | [Euronet locator](https://euronet.pl/wyszukiwarka/) | the same flags, hours for each weekday | no live status |
 | [Cashline locator](https://www.cashline.pl/znajdz-wplatomat/) | hours, place inside, a working or not flag | the only status any source publishes |
-| OpenStreetMap through Overpass | bank branches and all mapped cash machines (weekly), hours of shops and malls (weekly), footpaths (on demand) | ODbL; credit is shown on the map and in settings |
+| OpenStreetMap through Overpass | bank branches and all mapped cash machines (weekly), hours of shops and malls (weekly), malls mapped room by room (weekly), footpaths and the plan of one mall (on demand) | ODbL; credit is shown on the map and in settings |
 | [State register of addresses](https://www.geoportal.gov.pl) (GUGiK) | where an address really is, to check the positions above | knows about six in seven of the addresses as the lists write them |
 | [Photon](https://photon.komoot.io) | streets and places by name | gets the typed text and the area rounded to about 10 km |
 | [OpenFreeMap](https://openfreemap.org) | vector map tiles, straight to the phone | sees which areas are viewed, like any map |
@@ -192,6 +192,24 @@ a fee. A fee nobody publishes is shown as unknown.
 footpaths of one square of about 4 km, cut from OpenStreetMap, cached for 45 days on the
 server and 60 on the phone. The position is read only while the screen is open and never
 leaves the phone; the server learns the squares.
+
+**Malls** (`Malls.kt`, `core` `Mall.kt`). Once a week the server asks OpenStreetMap for every
+room drawn with `indoor=*` in Poland, joins neighbours into buildings and keeps those with at
+least 12 shops. On 2026-12-27 that gave 106 malls, 100 of them with a machine. The list goes
+along with `GET /api/cash` (`malls`). `GET /api/cash/malls/{id}` returns the plan of one: rooms,
+halls, stairs, escalators, lifts, doors and mapped machines for each floor, in decimetres from
+the middle. The server keeps a plan and draws it anew after 14 days; the phone keeps its own copy.
+Only malls from the list are drawn, so the route cannot be used to query arbitrary areas.
+
+- The floor of a machine comes from the owner's correction, else from the same machine on the
+  plan, else from the note in the lists or the room of its bank or shop. A floor known only from
+  another machine of that operator nearby is called probable. If nothing tells it, the app says
+  so and draws no way to it.
+- The way inside is searched on the phone, on a 1 m grid of the halls, with stairs, escalators
+  in their direction and lifts between floors; "Tylko windą" leaves only lifts.
+- Plans differ a lot. In a check of 12 malls some had a way to every machine and some to none,
+  because halls or stairs are not drawn there. Mapping them in OpenStreetMap fixes it.
+- An older phone ignores `malls`; a newer phone with an older server shows no plans.
 
 ## Android entry points
 
