@@ -263,7 +263,7 @@ class WalkGraph(tiles: List<WalkTile>) {
 }
 
 // Plain growing arrays: a city holds some hundred thousand numbers, too many to box.
-private class Ints { var data = IntArray(16); var size = 0
+internal class Ints { var data = IntArray(16); var size = 0
     fun add(v: Int) { if (size == data.size) data = data.copyOf(size * 2); data[size++] = v }
     fun pop() = data[--size]
     operator fun get(i: Int) = data[i]
@@ -277,7 +277,7 @@ private class Floats64 { var data = DoubleArray(16); var size = 0
     fun toArray() = data.copyOf(size) }
 
 /** Smallest cost first. */
-private class Heap {
+internal class Heap {
     private var node = IntArray(256); private var cost = FloatArray(256)
     var size = 0; private set
     val topCost get() = cost[0]

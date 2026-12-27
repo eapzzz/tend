@@ -70,6 +70,8 @@ data class CashFeed(
     val hasMore: Boolean = false,
     val sources: List<CashSource> = emptyList(),
     val rules: CashRules = CashRules(),
+    /** Malls with a plan of the inside, on the last page. */
+    val malls: List<CashMall> = emptyList(),
 )
 
 @Serializable
