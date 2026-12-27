@@ -10,6 +10,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import tend.core.cash.CashPoint
 
@@ -40,8 +42,11 @@ data class Mark(
     val seenAt: Long? = null,
     /** The machine as the owner last saw it (JSON), to notice when a favourite changes or disappears. */
     val known: String? = null,
+    /** Where the owner says it really stands. Goes before every list. */
+    val lat: Double? = null,
+    val lon: Double? = null,
 ) {
-    val empty get() = !favourite && note.isBlank() && brokenUntil == null && seenAt == null
+    val empty get() = !favourite && note.isBlank() && brokenUntil == null && seenAt == null && lat == null
 }
 
 @Dao
@@ -80,11 +85,14 @@ interface CashDao {
 }
 
 /** A file of its own: opening it costs nothing until the mini-app is used, and clearing it never touches tasks. */
-@Database(entities = [PointRow::class, Mark::class], version = 1, exportSchema = false)
+@Database(entities = [PointRow::class, Mark::class], version = 2, exportSchema = false)
 abstract class CashDatabase : RoomDatabase() {
     abstract fun dao(): CashDao
 
     companion object {
-        fun open(context: Context) = Room.databaseBuilder(context, CashDatabase::class.java, "cash.db").build()
+        private val places = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) { db.execSQL("ALTER TABLE marks ADD COLUMN lat REAL"); db.execSQL("ALTER TABLE marks ADD COLUMN lon REAL") }
+        }
+        fun open(context: Context) = Room.databaseBuilder(context, CashDatabase::class.java, "cash.db").addMigrations(places).build()
     }
 }

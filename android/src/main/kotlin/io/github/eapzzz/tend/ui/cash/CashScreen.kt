@@ -17,6 +17,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -101,6 +102,7 @@ import io.github.eapzzz.tend.ui.Tok
 import io.github.eapzzz.tend.ui.Tones
 import io.github.eapzzz.tend.ui.Ty
 import io.github.eapzzz.tend.ui.draft
+import io.github.eapzzz.tend.ui.grownTitle
 import io.github.eapzzz.tend.ui.mini.MiniHome
 import io.github.eapzzz.tend.ui.mini.MiniNav
 import io.github.eapzzz.tend.ui.mini.MiniSheet
@@ -111,6 +113,7 @@ import io.github.eapzzz.tend.ui.rememberHaptics
 import io.github.eapzzz.tend.ui.segment
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -205,6 +208,12 @@ internal fun CashScreen(nav: MiniNav) {
     var searching by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
     var pricing by remember { mutableStateOf(false) }
+    /** The machine being put in its right place. */
+    var placing by remember { mutableStateOf<Offer?>(null) }
+
+    // Most answers come within a blink; words about waiting would only flash.
+    var late by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(900); late = true }
 
     val shown = remember(picked, answer, spots, marks, amount, points) { picked?.let(state::offerFor) }
     /** The machine the map draws the walk to: the open one, else the recommended one. */
@@ -263,7 +272,7 @@ internal fun CashScreen(nav: MiniNav) {
         else control.show(s.lat, s.lon, if (far) 15.0 else null)
     }
     var line by remember { mutableStateOf(emptyList<DoubleArray>()) }
-    LaunchedEffect(aim?.point?.id, answer.routed, origin, towards) {
+    LaunchedEffect(aim?.point?.let { Triple(it.id, it.lat, it.lon) }, answer.routed, origin, towards) {
         val s = aim?.point
         line = if (s == null || !answer.routed) emptyList() else withContext(Dispatchers.Default) { state.line(s.lat, s.lon) }
     }
@@ -281,11 +290,11 @@ internal fun CashScreen(nav: MiniNav) {
     Box(Modifier.fillMaxSize().background(MapStyle.land)) {
         val start = remember { cash.area }
         if (nav.settled) CashMap(
-            control, start, spots, state.bank(), choice.now.account, answer, shown, line, fix, heading, around, towards, calm, Modifier.fillMaxSize(),
-            onPick = { id -> pick(id) }, onEmpty = { if (picked != null) unpick() else if (sheet.rest != Rest.PEEK) sheet.go(Rest.PEEK) },
-            onHold = { lat, lon -> haptics.long(); lookAround(CashPlace("Punkt na mapie", "", lat, lon)) },
+            control, start, spots, state.bank(), choice.now.account, answer, shown.takeIf { placing == null }, if (placing == null) line else emptyList(), fix, heading, around, towards, calm, Modifier.fillMaxSize(),
+            onPick = { id -> if (placing == null) pick(id) }, onEmpty = { if (placing != null) Unit else if (picked != null) unpick() else if (sheet.rest != Rest.PEEK) sheet.go(Rest.PEEK) },
+            onHold = { lat, lon -> if (placing == null) { haptics.long(); lookAround(CashPlace("Punkt na mapie", "", lat, lon)) } },
         )
-        val veil by animateFloatAsState(if (control.ready) 0f else 1f, tween(350), label = "veil")
+        val veil by animateFloatAsState(if (control.drawn) 0f else 1f, tween(350), label = "veil")
         if (veil > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = veil }.background(MapStyle.land))
         still?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
 
@@ -311,8 +320,10 @@ internal fun CashScreen(nav: MiniNav) {
         }
 
         MiniSheet(sheet, "Lista wpłatomatów", peek = 118.dp + foot, half = 0.45f, top = bar + 120.dp) {
-            AnimatedContent(
-                shown, contentKey = { it?.point?.id }, label = "pane",
+            // The answer rises into the sheet once the screen is in its place.
+            val come by animateFloatAsState(if (nav.arriving) 1f else 0f, if (calm) tween(0) else tween(260, easing = LinearOutSlowInEasing), label = "come")
+            if (nav.arriving) AnimatedContent(
+                shown, modifier = Modifier.graphicsLayer { alpha = come; translationY = (1 - come) * 28.dp.toPx() }, contentKey = { it?.point?.id }, label = "pane",
                 transitionSpec = {
                     if (calm) fadeIn(tween(120)) togetherWith fadeOut(tween(90))
                     else (slideInHorizontally(Motion.spatial()) { if (targetState == null) -it / 8 else it / 8 } + fadeIn(tween(180, 40))) togetherWith fadeOut(tween(90))
@@ -333,6 +344,7 @@ internal fun CashScreen(nav: MiniNav) {
                             durationMin = if (origin != null && around == null && o.minutes <= FAR) (o.minutes + 5 + 4) / 5 * 5 else 15,
                         ))
                     },
+                    onPlace = { placing = o; sheet.go(Rest.PEEK) },
                 ) else {
                     val stage = when {
                         points == null -> Stage.LOADING
@@ -375,8 +387,8 @@ internal fun CashScreen(nav: MiniNav) {
                                     Notice("near_me", "Czasy na oko", "Telefon zna tylko okolicę.", if (access == Access.COARSE) "Włącz dokładną" else null) { askWhere() }
                                 }
                             }
-                            Stage.SEEKING -> item("seeking") { Waiting("Ustalam, gdzie jesteś", "Na zewnątrz pójdzie szybciej. Możesz też wpisać adres albo przytrzymać palec na mapie.") }
-                            Stage.LOADING -> item("loading") { Waiting("Pobieram listę wpłatomatów", "Tylko za pierwszym razem. Potem lista jest w telefonie, także bez internetu.") }
+                            Stage.SEEKING -> if (late) item("seeking") { Waiting("Ustalam, gdzie jesteś", "Na zewnątrz pójdzie szybciej. Możesz też wpisać adres albo przytrzymać palec na mapie.") }
+                            Stage.LOADING -> if (late) item("loading") { Waiting("Pobieram listę wpłatomatów", "Tylko za pierwszym razem. Potem lista jest w telefonie, także bez internetu.") }
                             Stage.WHERE -> item("where") {
                                 Column {
                                     Notice("near_me", if (access == Access.OFF) "Lokalizacja w telefonie jest wyłączona" else "Skąd mam liczyć drogę?", "Pozycji używam tylko, gdy ten ekran jest otwarty. Nie zapisuję jej i nie wysyłam.")
@@ -414,7 +426,8 @@ internal fun CashScreen(nav: MiniNav) {
             }
         }
 
-        // --- over everything: the way home and the search
+        // --- over everything: the way home and the search; they step aside while a place is being corrected
+        AnimatedVisibility(placing == null, enter = fadeIn(), exit = fadeOut(tween(120))) { Box(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(top = bar + 10.dp, start = 12.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             MiniHome(nav)
             Spacer(Modifier.width(8.dp))
@@ -422,7 +435,7 @@ internal fun CashScreen(nav: MiniNav) {
                 val place = towards ?: around
                 Glyph(if (towards != null) "alt_route" else if (around != null) "location_on" else "search", size = 22.dp, tint = if (place != null) Tok.accent else Tok.text2)
                 Spacer(Modifier.width(10.dp))
-                Text(if (towards != null) "Po drodze: ${towards!!.name}" else around?.name ?: "Szukaj miejsca", style = Ty.row, color = if (place != null) Tok.text else Tok.text2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(if (towards != null) "Po drodze: ${towards!!.name}" else around?.name ?: "Szukaj miejsca", style = Ty.row, color = if (place != null) Tok.text else Tok.text2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).grownTitle(null))
                 if (place != null) IconSpot("close", "Wróć do mojej pozycji") { state.around.value = null; state.towards.value = null }
                 IconSpot("tune", "Bank, konto i dane") { settings = true }
             }
@@ -440,8 +453,9 @@ internal fun CashScreen(nav: MiniNav) {
             item { Pill("Całą dobę", selected = filter.always, glyph = "history") { flip { it.copy(always = !it.always) } } }
             item { Pill("Telefonem", selected = filter.phone, glyph = "contactless") { flip { it.copy(phone = !it.phone) } } }
         }
+        } }
         AnimatedVisibility(
-            elsewhere && !searching, Modifier.align(Alignment.TopCenter).padding(top = bar + 118.dp),
+            elsewhere && !searching && placing == null, Modifier.align(Alignment.TopCenter).padding(top = bar + 118.dp),
             enter = slideInVertically(Motion.spatial()) { -it / 2 } + fadeIn(), exit = slideOutVertically(tween(120)) { -it / 2 } + fadeOut(tween(100)),
         ) {
             Row(
@@ -460,6 +474,16 @@ internal fun CashScreen(nav: MiniNav) {
                 state, onClose = { searching = false }, onMachine = { searching = false; pick(it) }, onAround = { searching = false; lookAround(it) },
                 onTowards = { searching = false; state.picked.value = null; state.around.value = null; state.towards.value = it; sheet.go(Rest.HALF) },
             )
+        }
+    }
+    placing?.let { o ->
+        fun done() { placing = null; edges(); control.show(o.point.lat, o.point.lon, 16.0); sheet.go(Rest.HALF) }
+        BackHandler { done() }
+        Placing(o, control, fix, bar, foot, onClose = ::done) { at ->
+            val before = marks[o.point.id]?.let { m -> m.lat?.let { it to m.lon!! } }
+            cash.place(o.together, at); haptics.click()
+            placing = null; edges(); control.show(at.first, at.second, 16.0); sheet.go(Rest.HALF)
+            ui.undoable("Zapamiętałem miejsce") { cash.place(o.together, before) }
         }
     }
     if (settings) CashSettings(state) { settings = false }

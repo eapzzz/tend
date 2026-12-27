@@ -20,8 +20,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
@@ -37,6 +41,7 @@ import tend.core.cash.CashPoint
 import tend.core.cash.CashRules
 import tend.core.cash.CashSource
 import tend.core.cash.WalkTile
+import tend.core.cash.metres
 
 /** One account the owner pays into. */
 @Serializable
@@ -65,9 +70,15 @@ class Cash(private val app: Tend) {
     private val syncing = Mutex()
     private val marking = Mutex()
 
+    val marks: Flow<Map<String, Mark>> by lazy { dao.marks().map { list -> list.associateBy { it.id } } }
+
+    /** As the server lists them. */
     private val _points = MutableStateFlow<List<CashPoint>?>(null)
-    /** Null until the first read of the database. */
-    val points: StateFlow<List<CashPoint>?> = _points
+    /** The same with the owner's corrections of places; null until the first read of the database. */
+    val points: StateFlow<List<CashPoint>?> by lazy {
+        combine(_points, marks.map { m -> m.filterValues { it.lat != null } }.distinctUntilChanged()) { points, moved -> if (moved.isEmpty()) points else points?.map { it.put(moved[it.id]) } }
+            .stateIn(app.scope, SharingStarted.Eagerly, null)
+    }
     private val _rules = MutableStateFlow(CashRules())
     val rules: StateFlow<CashRules> = _rules
     private val _sources = MutableStateFlow<List<CashSource>>(emptyList())
@@ -75,7 +86,6 @@ class Cash(private val app: Tend) {
     private val _choice = MutableStateFlow(read<CashChoice>("choice") ?: CashChoice())
     val choice: StateFlow<CashChoice> = _choice
     val status = MutableStateFlow(CashStatus(at = prefs.getLong("synced", 0).takeIf { it > 0 }))
-    val marks: Flow<Map<String, Mark>> by lazy { dao.marks().map { list -> list.associateBy { it.id } } }
 
     private inline fun <reified T> read(key: String): T? = prefs.getString(key, null)?.let { runCatching { TendJson.decodeFromString<T>(it) }.getOrNull() }
     private inline fun <reified T> write(key: String, value: T) = prefs.edit().putString(key, TendJson.encodeToString(value)).apply()
@@ -85,7 +95,7 @@ class Cash(private val app: Tend) {
         prefs.edit().putLong("opened", System.currentTimeMillis()).apply()
         app.scope.launch {
             load()
-            if (System.currentTimeMillis() - (status.value.at ?: 0) > 6 * HOUR || points.value.isNullOrEmpty()) sync()
+            if (System.currentTimeMillis() - (status.value.at ?: 0) > 6 * HOUR || _points.value.isNullOrEmpty()) sync()
         }
         if (app.settings.server.value != null) WorkManager.getInstance(app).enqueueUniquePeriodicWork(
             WORK, ExistingPeriodicWorkPolicy.KEEP,
@@ -124,7 +134,7 @@ class Cash(private val app: Tend) {
                 since = last.seq
             } while (last.hasMore)
             // A server that lost a source must not take machines this phone still knows.
-            val shrunk = full && rows.size < points.value.orEmpty().size * 0.7 && last.sources.any { it.status == "none" }
+            val shrunk = full && rows.size < _points.value.orEmpty().size * 0.7 && last.sources.any { it.status == "none" }
             if (!shrunk) {
                 withContext(Dispatchers.IO) { dao.apply(full, rows, gone) }
                 prefs.edit().putLong("seq", since).apply()
@@ -174,6 +184,9 @@ class Cash(private val app: Tend) {
     }
 
     fun favourite(point: CashPoint, on: Boolean) = mark(point.id) { it.copy(favourite = on, known = if (on) TendJson.encodeToString(point) else null) }
+
+    /** Machines standing together move together; null puts them back where the lists say. */
+    fun place(points: List<CashPoint>, at: Pair<Double, Double>?) = points.forEach { p -> mark(p.id) { it.copy(lat = at?.first, lon = at?.second) } }
 
     /** Opened its details: goes to the recent ones, and a favourite's changes count as noticed. */
     fun seen(point: CashPoint) = mark(point.id) { it.copy(seenAt = System.currentTimeMillis(), known = if (it.favourite) TendJson.encodeToString(point) else null) }
@@ -230,6 +243,9 @@ class Cash(private val app: Tend) {
             ?.let { runCatching { TendJson.decodeFromString<CashGlance>(it) }.getOrNull() }
     }
 }
+
+/** Far from the correction it is another place: the operator has moved the machine since. */
+private fun CashPoint.put(m: Mark?) = if (m?.lat == null || m.lon == null || metres(lat, lon, m.lat, m.lon) > 3_000) this else copy(lat = m.lat, lon = m.lon, byAddress = false, apart = null)
 
 /** The chosen bank, when the rules know it. */
 fun CashRules.bank(own: Own): CashBank? = banks.firstOrNull { it.id == own.bank } ?: banks.firstOrNull()

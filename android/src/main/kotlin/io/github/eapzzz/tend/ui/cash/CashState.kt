@@ -39,6 +39,7 @@ import tend.core.cash.WalkGraph
 import tend.core.cash.WalkTile
 import tend.core.cash.Want
 import tend.core.cash.Way
+import tend.core.cash.door
 import tend.core.cash.fee
 import tend.core.cash.guess
 import tend.core.cash.localMinutes
@@ -242,6 +243,13 @@ class CashState(val cash: Cash, scope: CoroutineScope) {
         val bank = bank() ?: return null
         val spot = spots.value?.firstOrNull { s -> s.points.any { it.id == id } } ?: cash.points.value?.firstOrNull { it.id == id }?.let { Spot(listOf(it)) } ?: return null
         return offer(Spot(spot.points.filter { it.id == id }), want(bank), ::way).copy(spot = spot)
+    }
+
+    /** The other machines a few steps away or in the same building, nearest first, with the metres between. */
+    fun beside(p: CashPoint): List<Pair<CashPoint, Int>> {
+        val door = p.address.door()
+        return spots.value.orEmpty().flatMap { it.points }.filter { it.id != p.id }.map { it to metres(p.lat, p.lon, it.lat, it.lon).toInt() }
+            .filter { (q, m) -> m <= 30 || m <= 250 && door != null && q.address.door() == door }.sortedBy { it.second }
     }
 
     /** Hides a machine for a day and answers with the next best one, in the same building too. */

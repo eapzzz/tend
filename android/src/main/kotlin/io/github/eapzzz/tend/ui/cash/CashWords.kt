@@ -8,6 +8,7 @@ import io.github.eapzzz.tend.ui.Dates
 import java.time.LocalDate
 import java.util.Locale
 import tend.core.Pl
+import tend.core.cash.BRANCHES
 import tend.core.cash.CashPoint
 import tend.core.cash.CashRules
 import tend.core.cash.Doubt
@@ -97,6 +98,18 @@ internal fun changeWords(was: CashPoint, now: CashPoint?): String? = when {
 }
 
 internal fun CashRules.network(p: CashPoint) = networks[p.network]?.name ?: p.network
+/** The place; for a bank's own machine with the bank, which a list may leave out: "mBank, CH Zmyślone". */
+internal fun CashRules.title(p: CashPoint): String {
+    val name = network(p)
+    val own = p.network in BRANCHES && !p.place.contains(name.substringBefore(' '), ignoreCase = true) && !p.place.contains("mKiosk", ignoreCase = true)
+    return if (p.place.isBlank()) name else if (own) "$name, ${p.place}" else p.place
+}
+
+/** Whose machines stand here and where. A mall has several, and its name alone does not tell them apart. */
+internal fun CashRules.stands(o: Offer) = listOfNotNull(
+    (listOf(o.point) + o.spot.points).map { network(it) }.distinct().filter { it !in title(o.point) }.joinToString(" i ").ifEmpty { null }, o.point.address.ifBlank { o.point.city }, o.point.inside,
+).joinToString(" · ")
+
 internal fun CashPoint.where() = listOf(address, city).filter { it.isNotBlank() }.joinToString(", ")
 
 /** "Pon–Pt" and hours, equal days folded together. */
@@ -134,5 +147,8 @@ internal fun Context.navigate(p: CashPoint): Boolean = go(
 internal fun Context.share(p: CashPoint, network: String) = go(
     Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Wpłatomat $network, ${p.place}\n${p.where()}\nhttps://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}"), null),
 )
+
+/** Looks the place up by name, for comparing with where the lists draw it. */
+internal fun Context.lookUp(p: CashPoint) = browse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode((if (BRANCHES[p.network] == "mbank") "mBank" else p.place) + ", " + p.where()))
 
 internal fun Context.browse(url: String) = go(Intent(Intent.ACTION_VIEW, Uri.parse(url)))

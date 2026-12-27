@@ -52,6 +52,13 @@ sealed interface Route {
     data object Settings : Route
     /** A tool with a screen of its own, see [MiniApps]; [path] is a place inside it. */
     data class Mini(val id: String, val path: String? = null) : Route
+
+    /** Key of the tile in Więcej this screen grows out of, see [Seed]; null for screens opened from inside others. */
+    val seed: String? get() = when (this) {
+        Stats, Wishes, Games, Projects, Settings -> toString()
+        is Mini -> "mini:$id"
+        else -> null
+    }
 }
 
 /** What every screen needs: data, a scope that outlives the screen, navigation, task actions and undo. */
@@ -140,11 +147,11 @@ fun TabHeader(title: String, subtitle: String?, actions: @Composable () -> Unit 
     val ui = LocalUi.current
     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 10.dp)) {
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (ui.stack.isNotEmpty()) Box(Modifier.offset(x = (-4).dp)) { RoundButton("arrow_back", size = 44.dp) { ui.back() } }
+            if (ui.stack.isNotEmpty() || isGrown()) Box(Modifier.offset(x = (-4).dp).grownIcon()) { RoundButton("arrow_back", size = 44.dp) { ui.back() } }
             Spacer(Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
         }
-        Text(title, style = Ty.largeTitle, modifier = Modifier.padding(top = 10.dp))
+        Text(title, style = Ty.largeTitle, modifier = Modifier.padding(top = 10.dp).grownTitle(Ty.largeTitle))
         if (subtitle != null) Text(subtitle, style = Ty.meta, color = Tok.text2, modifier = Modifier.padding(top = 4.dp))
     }
 }

@@ -71,11 +71,7 @@ fun StatsScreen() {
 
     LazyColumn(Modifier.fillMaxSize().background(Ink.night)) {
         item(key = "header") {
-            DetailHeader()
-            Column(Modifier.padding(horizontal = 22.dp)) {
-                Text("Wgląd", style = MaterialTheme.typography.displayMedium)
-                Text("Ostatnie tygodnie w liczbach. Bez celów i ocen.", style = MaterialTheme.typography.bodyLarge, color = Ink.muted)
-            }
+            TabHeader("Wgląd", "Ostatnie tygodnie w liczbach. Bez celów i ocen.")
         }
         item(key = "week") {
             Card(Modifier.padding(top = 16.dp), androidx.compose.ui.graphics.SolidColor(Tok.sheet)) {

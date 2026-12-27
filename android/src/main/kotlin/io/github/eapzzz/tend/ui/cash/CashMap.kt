@@ -108,6 +108,9 @@ class MapControl {
     /** Streets are on screen. */
     var ready by mutableStateOf(false)
         internal set
+    /** Every street in view is painted, or it took too long to wait for. */
+    var drawn by mutableStateOf(false)
+        internal set
     /** The owner moved the map since the app last placed it. */
     var moved by mutableStateOf(false)
         internal set
@@ -229,6 +232,7 @@ fun CashMap(
         owner.lifecycle.addObserver(watch)
         // The engine asks for a picture the first time a machine needs it.
         view.addOnStyleImageMissingListener { id -> art.draw(id)?.let { b -> control.map?.style?.addImage(id, b) } }
+        view.addOnDidFinishRenderingMapListener { whole: Boolean -> if (whole && control.ready) control.drawn = true }
         view.getMapAsync { map ->
             control.map = map; control.view = view
             map.uiSettings.isRotateGesturesEnabled = true
@@ -261,13 +265,14 @@ fun CashMap(
         }
         onDispose {
             owner.lifecycle.removeObserver(watch)
-            control.map = null; control.view = null; control.ready = false
+            control.map = null; control.view = null; control.ready = false; control.drawn = false
             view.onPause(); view.onStop(); view.onDestroy()
         }
     }
     AndroidView({ view }, modifier)
 
     if (!control.ready) return
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(1_500); control.drawn = true }
 
     // The few that carry a time stand apart from the clusters.
     val tops = remember(answer) { (answer.offers.filter { it.usable }.sortedBy { it.cost }.take(4) + listOfNotNull(answer.nearest)).distinctBy { it.spot.id } }
@@ -300,7 +305,7 @@ fun CashMap(
     }
     // The chosen one swells out of its marker into a pin.
     val swell = remember { Animatable(0f) }
-    LaunchedEffect(picked?.let { it.point.id to Look.of(it.fee) }) {
+    LaunchedEffect(picked?.let { Triple(it.point.id, it.point.lat to it.point.lon, Look.of(it.fee)) }) {
         val o = picked
         if (o == null) { swell.animateTo(0f, tween(140)); control.fill("pick", nothing); return@LaunchedEffect }
         control.fill("pick", FeatureCollection.fromFeature(Feature.fromGeometry(at(o.point.lat, o.point.lon)).apply { addStringProperty("icon", "pin:${Look.of(o.fee).name}") }))

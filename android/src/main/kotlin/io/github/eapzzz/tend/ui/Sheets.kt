@@ -92,7 +92,7 @@ fun SheetTitle(title: String, onClose: () -> Unit) {
 
 /** A tonal icon button; squares its corners a little while pressed, as expressive buttons do. */
 @Composable
-fun RoundButton(glyph: String, size: Dp = 40.dp, bg: Color = Tok.control, tint: Color = Tok.text, onClick: () -> Unit) {
+fun RoundButton(glyph: String, size: Dp = 40.dp, bg: Color = Tok.control, tint: Color = Tok.text, label: String? = null, onClick: () -> Unit) {
     val haptics = rememberHaptics()
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -101,7 +101,7 @@ fun RoundButton(glyph: String, size: Dp = 40.dp, bg: Color = Tok.control, tint: 
         Modifier.size(size).clip(RoundedCornerShape(corner)).background(bg)
             .clickable(source, ripple()) { haptics.tick(); onClick() },
         contentAlignment = Alignment.Center,
-    ) { Glyph(glyph, size = size * 0.55f, tint = tint) }
+    ) { Glyph(glyph, size = size * 0.55f, tint = tint, contentDescription = label) }
 }
 
 /** Round buttons on a coloured header (✕, ···, palette). */

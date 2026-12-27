@@ -3,6 +3,7 @@
 package io.github.eapzzz.tend.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -52,6 +53,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -101,6 +103,7 @@ import io.github.eapzzz.tend.data.Entry
 import io.github.eapzzz.tend.ui.mini.MiniApps
 import io.github.eapzzz.tend.ui.mini.MiniHost
 import java.time.LocalDate
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import tend.core.Game
@@ -201,6 +204,9 @@ fun Shell(app: Tend, asked: MutableStateFlow<String?>) {
     // A mini-app lies over everything else; what it was opened from waits below untouched.
     val mini = ui.stack.lastOrNull() as? Route.Mini
     val top = ui.stack.lastOrNull { it !is Route.Mini }
+    // Więcej's screens are their tiles grown up, see Growth; whatever opens from inside a screen slides in over it.
+    val base = ui.stack.firstOrNull { it !is Route.Mini }?.takeIf { it.seed != null }
+    val over = top.takeIf { it != base }
     var covered by remember { mutableStateOf(false) }
     val calm = app.settings.ui.collectAsStateWithLifecycle().value.reducedMotion // LocalUi is not provided yet here
     reducedMotionFlag = calm
@@ -256,47 +262,40 @@ fun Shell(app: Tend, asked: MutableStateFlow<String?>) {
                     alpha = if (covered) 0f else 1f
                 }.then(if (covered) Modifier.clearAndSetSemantics {} else Modifier),
             ) {
-                // Fade through between tabs, as Material navigates between peers.
-                AnimatedContent(
-                    targetState = tab,
-                    transitionSpec = {
-                        if (calm) fadeIn(tween(120)) togetherWith fadeOut(tween(120))
-                        else (fadeIn(tween(210, delayMillis = 90)) + scaleIn(tween(210, delayMillis = 90), initialScale = 0.94f)) togetherWith fadeOut(tween(90))
-                    },
-                    label = "tab",
-                ) { t ->
-                    when (t) {
-                        Tab.TASKS -> TasksHub(tasksState, onSearch = { searching = true })
-                        Tab.PLAN -> PlanScreen(tasksState)
-                        Tab.RHYTHMS -> RhythmsScreen()
-                        Tab.MORE -> MoreScreen(onSearch = { searching = true })
+                // Gone before the next screen comes into view, so two texts never lie on each other.
+                val under by animateFloatAsState(if (over == null) 1f else 0f, if (over == null) tween(210, 90) else tween(90), label = "under")
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = under }) {
+                    // Fade through between tabs, as Material navigates between peers.
+                    AnimatedContent(
+                        targetState = tab,
+                        modifier = Modifier.graphicsLayer { val g = Seeds.away.values.maxByOrNull { it.progress }; alpha = if (g == null) 1f else if (g.resting) 0f else 1f - 0.5f * g.progress },
+                        transitionSpec = {
+                            if (calm) fadeIn(tween(120)) togetherWith fadeOut(tween(120))
+                            else (fadeIn(tween(210, delayMillis = 90)) + scaleIn(tween(210, delayMillis = 90), initialScale = 0.94f)) togetherWith fadeOut(tween(90))
+                        },
+                        label = "tab",
+                    ) { t ->
+                        when (t) {
+                            Tab.TASKS -> TasksHub(tasksState, onSearch = { searching = true })
+                            Tab.PLAN -> PlanScreen(tasksState)
+                            Tab.RHYTHMS -> RhythmsScreen()
+                            Tab.MORE -> MoreScreen(onSearch = { searching = true })
+                        }
                     }
+                    GrownRoute(base, home = tab == Tab.MORE, back = over == null, onBack = { ui.back() }) { Screen(it) }
                 }
                 // Shared axis between a screen and what it opens.
                 AnimatedContent(
-                    targetState = top,
+                    targetState = over,
+                    modifier = Modifier.fillMaxSize(),
                     transitionSpec = {
-                        val forward = (targetState != null && initialState == null) || ui.stack.size > 1 && targetState != null
-                        if (calm) fadeIn(tween(120)) togetherWith fadeOut(tween(120))
-                        else if (forward) (slideInHorizontally(Motion.spatial()) { it / 3 } + fadeIn(tween(200, 60))) togetherWith (slideOutHorizontally(Motion.spatial()) { -it / 6 } + fadeOut(tween(120)))
-                        else (slideInHorizontally(Motion.spatial()) { -it / 6 } + fadeIn(tween(200, 60))) togetherWith (slideOutHorizontally(Motion.spatial()) { it / 3 } + fadeOut(tween(120)))
+                        val forward = targetState != null && (initialState == null || ui.stack.size > 1)
+                        val side = if (forward) 1 else -1
+                        if (calm) fadeIn(tween(120)) togetherWith fadeOut(tween(120)) using null
+                        else (slideInHorizontally(Motion.spatial()) { side * it / 8 } + fadeIn(tween(210, 90))) togetherWith (slideOutHorizontally(Motion.spatial()) { -side * it / 8 } + fadeOut(tween(90))) using null
                     },
                     label = "route",
-                ) { r ->
-                    if (r != null) Box(Modifier.fillMaxSize().background(Tok.bgTop)) {
-                        when (r) {
-                            Route.Stats -> StatsScreen()
-                            Route.Wishes -> WishScreen()
-                            Route.Games -> GamesScreen()
-                            Route.Projects -> ProjectsScreen()
-                            Route.Settings -> SettingsScreen()
-                            is Route.Project -> ProjectScreen(r.id)
-                            is Route.Rhythm -> RhythmScreen(r.id)
-                            is Route.Game -> GameScreen(r.id)
-                            is Route.Mini -> Unit
-                        }
-                    }
-                }
+                ) { r -> Box(Modifier.fillMaxSize().then(if (r == null) Modifier else Modifier.background(Tok.bgTop))) { if (r != null) Screen(r) } }
 
                 AnimatedVisibility(
                     keepsDock(top), Modifier.align(Alignment.BottomCenter),
@@ -329,7 +328,7 @@ fun Shell(app: Tend, asked: MutableStateFlow<String?>) {
 
             mini?.let { m ->
                 val app = MiniApps.of(m.id) ?: return@let
-                key(m.id) { MiniHost(app, m.path, { Origins.rects["mini:${m.id}"] }, onCover = { covered = it }) { covered = false; ui.stack.remove(ui.stack.lastOrNull { it is Route.Mini && it.id == m.id }) } }
+                key(m.id) { MiniHost(app, m.path, onCover = { covered = it }) { covered = false; ui.stack.remove(ui.stack.lastOrNull { it is Route.Mini && it.id == m.id }) } }
             }
             LaunchedEffect(mini == null) { if (mini == null) covered = false }
 
@@ -396,6 +395,37 @@ fun Shell(app: Tend, asked: MutableStateFlow<String?>) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun Screen(r: Route) = when (r) {
+    Route.Stats -> StatsScreen()
+    Route.Wishes -> WishScreen()
+    Route.Games -> GamesScreen()
+    Route.Projects -> ProjectsScreen()
+    Route.Settings -> SettingsScreen()
+    is Route.Project -> ProjectScreen(r.id)
+    is Route.Rhythm -> RhythmScreen(r.id)
+    is Route.Game -> GameScreen(r.id)
+    is Route.Mini -> Unit
+}
+
+/** [route] growing out of its tile; stays until it has shrunk back after it left the stack. */
+@Composable
+private fun GrownRoute(route: Route?, home: Boolean, back: Boolean, onBack: () -> Unit, screen: @Composable (Route) -> Unit) {
+    var last by remember { mutableStateOf(route) }
+    LaunchedEffect(route) { if (route != null) last = route }
+    val r = route ?: last ?: return
+    key(r) {
+        val growth = remember { Growth(r.seed!!) }
+        val scope = rememberCoroutineScope()
+        LaunchedEffect(route != null) { if (route != null) growth.grow() else { growth.shrink(home); growth.gone(); last = null } }
+        DisposableEffect(Unit) { onDispose { growth.gone() } }
+        PredictiveBackHandler(route != null && back) { held ->
+            try { held.collect { growth.loosen(); growth.lean(it.progress) }; onBack() } catch (e: CancellationException) { scope.launch { growth.grow() }; throw e }
+        }
+        Grow(growth) { screen(r) }
     }
 }
 

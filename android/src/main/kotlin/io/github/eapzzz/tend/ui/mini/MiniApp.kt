@@ -1,23 +1,8 @@
 package io.github.eapzzz.tend.ui.mini
 
 import androidx.activity.compose.PredictiveBackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -26,27 +11,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
 import io.github.eapzzz.tend.Tend
-import io.github.eapzzz.tend.ui.Glyph
-import io.github.eapzzz.tend.ui.Motion
+import io.github.eapzzz.tend.ui.Grow
+import io.github.eapzzz.tend.ui.Growth
+import io.github.eapzzz.tend.ui.RoundButton
 import io.github.eapzzz.tend.ui.Tok
 import io.github.eapzzz.tend.ui.Tones
-import io.github.eapzzz.tend.ui.Ty
 import io.github.eapzzz.tend.ui.cash.CashApp
-import io.github.eapzzz.tend.ui.growFrom
-import io.github.eapzzz.tend.ui.reducedMotionFlag
-import io.github.eapzzz.tend.ui.rememberHaptics
+import io.github.eapzzz.tend.ui.grownIcon
 import kotlin.coroutines.cancellation.CancellationException
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -83,6 +62,9 @@ object MiniApps {
 class MiniNav internal constructor(path: String?) {
     /** What a link asked to see inside, e.g. a machine's id; the screen shows it and clears it. */
     var path by mutableStateOf(path)
+    /** The screen is as good as in its place: what is ready may come in now, without costing the movement a frame. */
+    var arriving by mutableStateOf(false)
+        internal set
     /** The opening animation is over: the time to start anything heavy. */
     var settled by mutableStateOf(false)
         internal set
@@ -102,62 +84,34 @@ class MiniNav internal constructor(path: String?) {
  * everything below, so the shell can stop drawing that.
  */
 @Composable
-fun MiniHost(app: MiniApp, path: String?, origin: () -> Rect?, onCover: (Boolean) -> Unit, onClosed: () -> Unit) {
-    val open = remember { Animatable(if (reducedMotionFlag) 1f else 0f) }
+fun MiniHost(app: MiniApp, path: String?, onCover: (Boolean) -> Unit, onClosed: () -> Unit) {
+    val growth = remember { Growth("mini:${app.id}") }
     val scope = rememberCoroutineScope()
     val nav = remember { MiniNav(path) }
     LaunchedEffect(path) { if (path != null) nav.path = path }
-    LaunchedEffect(Unit) { open.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = 300f)); nav.settled = true; onCover(true) }
-    // Set while the screen is transformed; at rest it is drawn plainly, straight to the display.
-    var loose by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { snapshotFlow { growth.progress }.first { it > 0.94f }; nav.arriving = true }
+    LaunchedEffect(Unit) { growth.grow(); nav.settled = true; onCover(true) }
     suspend fun loosen() {
         if (nav.leaving) return
         nav.leaving = true
         withTimeoutOrNull(160) { nav.freeze() }
-        onCover(false); loose = true
+        onCover(false); growth.loosen()
     }
-    fun close() {
-        scope.launch {
-            loosen()
-            if (!reducedMotionFlag) open.animateTo(0f, spring(dampingRatio = 1f, stiffness = 420f))
-            onClosed()
-        }
-    }
+    fun close() { scope.launch { loosen(); growth.shrink(); growth.gone(); onClosed() } }
     nav.onClose = ::close
     PredictiveBackHandler { held ->
         try {
-            held.collect { scope.launch { loosen() }; if (!reducedMotionFlag) open.snapTo(1f - 0.16f * it.progress) }
+            held.collect { scope.launch { loosen() }; growth.lean(it.progress) }
             close()
         } catch (e: CancellationException) {
-            scope.launch { open.animateTo(1f, Motion.spatial()); loose = false; nav.leaving = false; onCover(true) }
+            scope.launch { growth.grow(); nav.leaving = false; onCover(true) }
             throw e
         }
     }
-    val still = nav.settled && !loose
-    Box(
-        Modifier.fillMaxSize().then(if (still) Modifier else Modifier.growFrom(origin, { open.value }, app.hue, endCorner = if (nav.leaving) 32.dp else 0.dp)).background(Tok.bgTop)
-            // Nothing below may be touched through it.
-            .clickable(interactionSource = null, indication = null) {},
-    ) { app.screen(nav) }
+    // Nothing below may be touched through it.
+    Grow(growth, Modifier.clickable(interactionSource = null, indication = null) {}) { app.screen(nav) }
 }
 
-/**
- * The way back to Tend, the same in every mini-app: a floating pill in the top left corner. It
- * says where it leads for a moment, then folds into a round button out of the way.
- */
+/** The way back to Tend, the same in every mini-app: a round button in the top left corner. */
 @Composable
-fun MiniHome(nav: MiniNav, modifier: Modifier = Modifier) {
-    val haptics = rememberHaptics()
-    var named by remember { mutableStateOf(true) }
-    LaunchedEffect(nav.settled) { if (nav.settled) { delay(2_200); named = false } }
-    Row(
-        modifier.height(52.dp).widthIn(min = 52.dp).clip(CircleShape).background(Tok.control)
-            .clickable { haptics.tick(); nav.close() }.semantics { contentDescription = "Wróć do Tend" }.padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Glyph("arrow_back", size = 24.dp, tint = Tok.text)
-        AnimatedVisibility(named, enter = expandHorizontally(Motion.spatial()) + fadeIn(), exit = shrinkHorizontally(Motion.spatial()) + fadeOut()) {
-            Text("Tend", style = Ty.chip, color = Tok.text, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp, end = 4.dp))
-        }
-    }
-}
+fun MiniHome(nav: MiniNav, modifier: Modifier = Modifier) = Box(modifier.grownIcon()) { RoundButton("arrow_back", size = 52.dp, label = "Wróć do Tend") { nav.close() } }

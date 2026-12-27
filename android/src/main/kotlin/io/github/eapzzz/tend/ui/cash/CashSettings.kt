@@ -106,7 +106,7 @@ internal fun CashSettings(state: CashState, onDismiss: () -> Unit) {
                 ) { if (!status.running) ui.launch { ui.toast(if (cash.sync(ask = true)) "Lista jest aktualna" else cash.status.value.error ?: "Nie udało się odświeżyć") } }
             }
             Text(
-                "Pozycja zostaje w telefonie. Twój serwer dostaje tylko numer kwadratu mapy (ok. 4 km), z którego wysyła ulice. Nazwy wpisane w szukaniu przekazuje wyszukiwarce Photon. Obraz mapy pochodzi z openfreemap.org, więc ten serwis widzi, które okolice oglądasz. Ulubione, notatki i kwoty nie opuszczają telefonu.",
+                "Pozycja zostaje w telefonie. Twój serwer dostaje tylko numer kwadratu mapy (ok. 4 km), z którego wysyła ulice. Nazwy wpisane w szukaniu przekazuje wyszukiwarce Photon. Obraz mapy pochodzi z openfreemap.org, więc ten serwis widzi, które okolice oglądasz. Ulubione, notatki, poprawione miejsca i kwoty nie opuszczają telefonu.",
                 style = Ty.footnote, color = Tok.text3, modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 14.dp),
             )
         }

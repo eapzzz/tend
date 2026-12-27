@@ -121,8 +121,8 @@ internal fun Hero(
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 if (title != null) Text(title, style = Ty.footnote, color = ink.copy(alpha = 0.75f), maxLines = 1)
-                Text(o.point.place.ifBlank { rules.network(o.point) }, style = Ty.navTitle.copy(lineHeight = 25.sp), color = ink, maxLines = if (onOpen == null) 4 else 2, overflow = TextOverflow.Ellipsis)
-                Text(o.point.address.ifBlank { o.point.city }, style = Ty.meta, color = ink.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(rules.title(o.point), style = Ty.navTitle.copy(lineHeight = 25.sp), color = ink, maxLines = if (onOpen == null) 4 else 2, overflow = TextOverflow.Ellipsis)
+                Text(rules.stands(o), style = Ty.meta, color = ink.copy(alpha = 0.8f), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Box(
                 // Takes room only as it appears; at rest the whole width belongs to the name.
@@ -138,6 +138,8 @@ internal fun Hero(
             Fact(look.glyph, feeWords(o.fee, amount), if (look == Look.FREE) Tones.on(look.color) else ink, if (look == Look.FREE) look.color else chip)
             val worry = openWorry(o, now)
             Fact(if (worry) "schedule" else if (o.state.open == Open.UNKNOWN) "help" else "check_circle", openWords(o, now), if (worry) Tones.on(Look.PAID.color) else ink, if (worry) Look.PAID.color else chip)
+            // Half the machines take only the card itself; better to know it at home.
+            if (!o.point.phone) Fact("credit_card", "Weź kartę", ink, chip)
             if (o.point.apart != null) Fact("help", "Miejsce niepewne", ink, chip)
             if (o.point.out) Fact("report", "Operator zgłasza awarię", Tok.danger, Tok.dangerContainer)
         }
@@ -180,10 +182,10 @@ internal fun OfferRow(o: Offer, rules: CashRules, now: Long, amount: Long?, extr
         Column(Modifier.weight(1f)) {
             if (label != null) Text(label, style = Ty.footnote, color = Tok.accent)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(o.point.place.ifBlank { rules.network(o.point) }, style = Ty.rowStrong, color = if (faded) Tok.text3 else Tok.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(rules.title(o.point), style = Ty.rowStrong, color = if (faded) Tok.text3 else Tok.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (o.favourite) Glyph("star", Modifier.padding(start = 4.dp), size = 16.dp, tint = Look.PAID.color, contentDescription = "Ulubiony")
             }
-            Text(o.point.address.ifBlank { o.point.city }, style = Ty.footnote, color = if (faded) Tok.text3 else Tok.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(rules.stands(o), style = Ty.footnote, color = if (faded) Tok.text3 else Tok.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 if (o.avoided) "Ukryty, bo nie działał" else if (o.point.out) "Operator zgłasza awarię" else feeWords(o.fee, amount) + " · " + openWords(o, now),
                 style = Ty.footnote, color = if (faded) Tok.text3 else if (openWorry(o, now)) Look.PAID.color else if (look == Look.FREE) look.color else Tok.text2, maxLines = 2,
