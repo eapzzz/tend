@@ -63,6 +63,12 @@ emulator with the live lists, in the shrunk release build too. Unverified: the P
 compass, real GPS), whether the machines are really there and accept a deposit on the spot,
 and how long the public pages keep their shape.
 
+0.8.1 (2026-12-27): tiles morph into their screens (`ui/Growth.kt`, C44),
+machines stand where OpenStreetMap has their branch (`server` `Branches.kt`, C43), the owner can
+correct a place (`ui/cash/CashPlacing.kt`, `cash.db` version 2), rules version 2 say that Euronet
+takes no BLIK deposit for mBank. The phone and the server can be updated in either order, but the
+places and the BLIK rule need the server. Unverified: the morph on the Pixel at 120 Hz.
+
 ## Facts to preserve
 
 - Tend replaces Todoist for one person; tasks are recreated manually.

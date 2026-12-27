@@ -111,7 +111,7 @@ stored as a task or synced. Setup: [self-hosting](../operations/self-hosting.md)
 
 ## Cash deposit machines
 
-Serves the mini-app Wpłatomaty (C39–C44). Checked against the live pages on 2026-12-26;
+Serves the mini-app Wpłatomaty (C39–C43). Checked against the live pages on 2026-12-26;
 one load gave 9 693 machines, 5 953 of them confirmed for mBank.
 
 | Source | Gives | Limits |
@@ -119,7 +119,7 @@ one load gave 9 693 machines, 5 953 of them confirmed for mBank.
 | [mBank machine map](https://www.mbank.pl/placowki-bankomaty/?tab=wplatomaty) | every machine mBank lists: network, device number, position | the bank prints its own "as of" date; hours are often only "when the building is open" |
 | [Euronet locator](https://euronet.pl/wyszukiwarka/) | deposit flag, hours for each weekday | no live status |
 | [Cashline locator](https://www.cashline.pl/znajdz-wplatomat/) | hours, place inside, a working or not flag | the only status any source publishes |
-| OpenStreetMap through Overpass | hours of shops and malls (weekly), footpaths (on demand) | ODbL; credit is shown on the map and in settings |
+| OpenStreetMap through Overpass | bank branches and numbered machines (weekly), hours of shops and malls (weekly), footpaths (on demand) | ODbL; credit is shown on the map and in settings |
 | [State register of addresses](https://www.geoportal.gov.pl) (GUGiK) | where an address really is, to check the positions above | knows about six in seven of the addresses as the lists write them |
 | [Photon](https://photon.komoot.io) | streets and places by name | gets the typed text and the area rounded to about 10 km |
 | [OpenFreeMap](https://openfreemap.org) | vector map tiles, straight to the phone | sees which areas are viewed, like any map |
@@ -138,7 +138,9 @@ set, merge, compare, number the changes.
   unless the two previous days agreed on the smaller number. The last good set stays and
   the source shows as stale. A changed page fails to parse and counts the same way.
 - One machine is one operator device number (`itcard:RNET2242`). Several at one address stay
-  several; the phone shows them as one place. The operator's hours win over the bank's.
+  several; the phone shows them as one place only when they stand within 30 m of each other and
+  belong to the same operator or bank. A bank's kiosk and another operator's machine in one
+  mall are two entries, and the details name what stands next to it. The operator's hours win over the bank's.
 - A machine that disappears is removed only when it is still missing from a good load at
   least 12 hours after it was first missed.
 - Positions are checked. Some machines are drawn kilometres away from their own address,
@@ -150,12 +152,26 @@ set, merge, compare, number the changes.
   marked as doubtful and loses to a surer one: at that distance either of the two can be wrong.
   On 2026-12-26: 9693 machines, 8225 with an address the register knows, 97 % of those within
   250 m of it, 35 moved, 43 doubtful. OpenStreetMap has all 35 addresses where they were moved to.
+- When two lists draw one machine more than 100 m apart, the one nearer to the registered
+  address wins.
+- An address is only a building, and a mall is a big one. So a machine that stands in a bank's
+  branch takes the place where OpenStreetMap has that branch (`Branches.kt`): first by the
+  machine's own number, else the branch of the same bank at the same address, else the nearest
+  one within 60 m. The floor comes along when it is mapped. mBank's machines always stand in a
+  branch; for other networks the name of the place has to say so.
+  On 2026-12-27: 1 566 machines moved more than 5 m, 554 more than 20 m, 80 more than 100 m.
 - Shops without hours are matched to OpenStreetMap by name within 250 m and marked so.
 
 **Sync:** `GET /api/cash?since=<n>` answers with machines changed after change `n`, ids that
 are gone, sources with dates, and the rules. The phone asks at most every six hours when the
 mini-app opens and once a day in the background, for two weeks after its last use. It keeps
 its list when the server is unreachable or lost a source.
+
+**Corrections.** No open source has every branch right: some stand at the wrong entrance of
+the right address in all of them. "Popraw miejsce na mapie" lets the owner put the pin where the
+machine is. It stays on the phone and survives every refresh; it is ignored only when the lists
+put the machine more than 3 km away. A branch added to OpenStreetMap comes in with the weekly
+load. Google's places are not used: they need a billed key and may not be kept in such a list.
 
 **Rules** live apart from the machines in `cash-rules.json`: which network each bank
 accepts, how sure that is, and the fee for each account. A newer file at

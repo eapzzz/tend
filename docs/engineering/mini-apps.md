@@ -30,7 +30,7 @@ Nothing else has to change. The entry alone gives it:
 | A deep link | `mini/<id>` or `mini/<id>/<path>`, through `Ui.openLink`, the intent extra `show`, or `Task.link`. |
 | A launcher shortcut | When `shortcut` is set. |
 | A task that leads back | A draft with `link = "mini/<id>/<path>"` shows "Pokaż w: <title>" in the task editor. |
-| Opening and closing | `MiniHost`: grows out of its tile, hides the dock and the +, shrinks back with predictive back. |
+| Opening and closing | `MiniHost`: the tile itself becomes the screen, hides the dock and the +, and turns back with predictive back. See [below](#opening-and-closing). |
 
 If the glyph is new, add it to `scripts/build_icons.py` and run the script.
 
@@ -38,10 +38,12 @@ If the glyph is new, add it to `scripts/build_icons.py` and run the script.
 
 - **Draw edge to edge**, also behind the system bars; insets are the screen's own work.
 - **Show `MiniHome(nav)` in the top left corner.** It is the one way back to Tend, the same
-  everywhere. It also counts as the only place where a mini-app may name Tend.
+  everywhere, and the tile's icon lands exactly there. A mini-app names Tend nowhere else.
 - **Back closes your own levels first.** Add a `BackHandler` for each open level. With none
   enabled, the frame closes the mini-app. Więcej stays below, so its scroll survives.
-- **Start heavy work when `nav.settled` is true**, after the opening animation.
+- **Start heavy work when `nav.settled` is true**, after the opening animation. Content that
+  is ready earlier may come in from `nav.arriving`, when the screen has all but arrived;
+  composing it sooner costs frames in the middle of the movement.
 - **Nothing before the first opening.** No work in `Tend.onCreate`. `line` may read only
   what is already stored in preferences: no sensors, network or database. Data that needs a
   home gets a lazy property on `Tend`, its own file (`cash.db`, not `tend.db`) and, if it
@@ -54,6 +56,25 @@ If the glyph is new, add it to `scripts/build_icons.py` and run the script.
 - Colours, shapes, type, springs and haptics come from `Tok`, `Tones`, `Ty`, `Motion` and
   `rememberHaptics`. Respect `reducedMotion()`.
 - No task, reminder or notification without the owner tapping for it.
+
+## Opening and closing
+
+Every tile in Więcej and its screen are one object (`ui/Growth.kt`), built-in screens and
+mini-apps alike:
+
+- A tile registers its look and the place of its icon, name and line as a `Seed`
+  (`Modifier.grows` in `ui/MoreScreen.kt`). Its place in the grid stays empty meanwhile.
+- `Growth` holds one number from 0 to 1. The card grows into the screen, the icon's shape
+  rounds off into the back button and its symbol turns into the arrow, the name travels to
+  the title. The rest of the screen appears once the tile's own words are gone.
+- The screen marks its two landing points with `Modifier.grownIcon()` and
+  `Modifier.grownTitle(style)`. `TabHeader` and `MiniHome` already do. A screen without them
+  still opens; its icon and name just fade.
+- Closing runs the same film backwards, faster. Without a tile on screen, or with reduced
+  motion, there is only a short fade or nothing.
+
+Check a change here frame by frame on a recording: a dropped or empty frame is hard to
+name but easy to feel.
 
 ## Shared parts
 

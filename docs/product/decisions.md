@@ -50,6 +50,8 @@ implementation. Entries are paraphrased; examples elsewhere are synthetic.
 | C40 | Only machines confirmed for the chosen bank are shown; unconfirmed ones sit behind a switch and an unpublished fee is called unknown. | No invented data, no old lists presented as fresh. |
 | C41 | The location is read only while the mini-app is open, never stored, and never sent to anybody, the owner's server included. | Shapes D12. |
 | C42 | A mini-app never adds tasks, reminders or notifications by itself. | "Wpłać gotówkę" goes through quick add with a link back to the machine. |
+| C43 | A machine is shown where it stands, within a few metres, and different operators' machines are never one entry (2026-12-27). | The owner walks there. Places come from sources, never from the code; what no source has right the owner corrects on the map. |
+| C44 | A tile and its screen are one object: opening is a morph, closing the same backwards (2026-12-27). | Replaces the first container transform, whose content jumped and blinked. See [mini-apps](../engineering/mini-apps.md#opening-and-closing). |
 
 ## Selected engineering defaults
 
@@ -70,7 +72,7 @@ Revisable with evidence; record the reason when changing one.
 | D11 | Maps: MapLibre Native (OpenGL build) with OpenFreeMap vector tiles and a style made from Tend's colours. | Native, no key, no billing, no WebView. Costs about 12 MB of APK, arm64 only in release. |
 | D12 | Walking times: the server cuts OpenStreetMap footpaths into 4 km squares, the phone routes on them. | A public router would learn the owner's position and forbids real use; an own router means gigabytes in the homelab. One run gives times to every machine and works offline. |
 | D13 | Machine lists: the server reads the public pages of mBank, Euronet and Cashline once a day, keeps the last good set of each and sends the phone numbered changes. | See [integrations](../engineering/integrations.md#cash-deposit-machines). No paid API. |
-| D14 | The recommendation counts everything in minutes of walking: 1 zł of fee is 2 minutes; a doubtful holiday or night 20, a Sunday without trade 8, unknown hours 4. | Explainable in one sentence on the card. The weights live in `core` `Pick.kt`. |
+| D14 | The recommendation counts everything in minutes of walking: 1 zł of fee is 1 minute (2 until 2026-12-27; 5 zł is little for a few hundred); a doubtful holiday or night 20, a Sunday without trade 8, unknown hours 4. | Explainable in one sentence on the card. The weights live in `core` `Pick.kt`. |
 
 ## Superseded
 

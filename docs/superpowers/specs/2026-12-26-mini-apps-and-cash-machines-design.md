@@ -66,11 +66,11 @@ class MiniApp(
 
 - **Więcej** lists the built-in tiles and the registry together, two per row. With an odd
   count the last tile spans the row in a lower, wide form.
-- **Opening** is a container transform out of the tile. The dock and the + leave. Inside,
-  the mini-app draws edge to edge, also behind the system bars.
-- **Back to Tend** is one component, `MiniHome`: a floating pill in the top left corner
-  with an arrow and the word "Tend". It shows the word on entry, then rests as a round
-  button. System back closes the mini-app's own levels first, then shrinks the
+- **Opening**: the tile becomes the screen (2026-12-27, C44; before, a plain container
+  transform). Its icon turns into the back button and its name leaves. The dock and the +
+  leave. Inside, the mini-app draws edge to edge, also behind the system bars.
+- **Back to Tend** is one component, `MiniHome`: a round button with an
+  arrow in the top left corner, where the tile's icon lands. System back closes the mini-app's own levels first, then shrinks the
   screen back into its tile, following the finger with predictive back. Więcej is kept
   below, so its scroll position survives.
 - **Search** finds a mini-app by its words. **Deep link**: `mini/<id>[/<path>]`, used by the
@@ -112,7 +112,9 @@ consent. Its machines come from mBank's list and are as fresh as that list.
 - **Position.** Checked once against the state register of addresses; a machine drawn more
   than 2 km from its own address is put at the address, one 600 m to 2 km off is marked as
   doubtful. A shop of the same name at the drawn place, or the same address there in another
-  part of the town, settles it for the list.
+  part of the town, settles it for the list. Since 2026-12-27 a machine in a bank's branch
+  stands where OpenStreetMap has that branch, with its floor, and the owner can correct a
+  place on the map (C43, [details](../../engineering/integrations.md#cash-deposit-machines)).
 - **Delta.** Each change gets a growing number; the phone asks for everything after the
   last number it has. Deleted machines are sent as ids.
 - **Storage.** Its own SQLite file, outside the personal backups: it can be rebuilt.
@@ -145,7 +147,7 @@ whose hours nobody gives.
 
 ## 6. Choosing
 
-Every option costs minutes: the walk, plus 2 minutes for each złoty of the fee, plus a few
+Every option costs minutes: the walk, plus a minute for each złoty of the fee (2 until 2026-12-27), plus a few
 for things that may go wrong (unknown fee, unsure hours, closing soon after arrival). A
 doubtful holiday costs 20, so a machine open for sure wins unless the other is much closer.
 A favourite gets a small bonus. Closed on arrival and reported as broken never win. The
@@ -153,8 +155,9 @@ screen always offers the truly nearest machine too, and says in one sentence why
 picked: "2 min dalej niż najbliższy, ale oszczędzasz 2 zł prowizji". When the recommended
 one takes a fee, the best free one within 20 more minutes gets its own row.
 
-Machines within 30 m, or with the same address within 250 m, or with the same name within
-100 m, are one place on the map and in the list, with each machine in the details.
+Machines of one operator or bank within 30 m are one place on the map and in the list, with
+each machine in the details. Until 2026-12-27 the same address or name was enough, which hid a
+bank's kiosk behind another operator's machine in the same mall.
 
 Times appear in two steps: at once from the straight line, marked "ok." and an estimate,
 then replaced by the route. The order changes once, when the routes are ready, and never
