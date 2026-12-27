@@ -52,6 +52,8 @@ implementation. Entries are paraphrased; examples elsewhere are synthetic.
 | C42 | A mini-app never adds tasks, reminders or notifications by itself. | "Wpłać gotówkę" goes through quick add with a link back to the machine. |
 | C43 | A machine is shown where it stands, within a few metres, and different operators' machines are never one entry (2026-12-27). | The owner walks there. Places come from sources, never from the code; what no source has right the owner corrects on the map. |
 | C44 | A tile and its screen are one object: opening is a morph, closing the same backwards (2026-12-27). | Replaces the first container transform, whose content jumped and blinked. See [mini-apps](../engineering/mini-apps.md#opening-and-closing). |
+| C45 | A machine is marked with the sign of its bank or operator; the ring around it is the fee, a wavy edge means it takes cash in, a plain circle that it only gives it out (2026-12-27). | Replaces the "%" and cash symbols. A sign Tend does not have is a neutral bank symbol. |
+| C46 | ATMs are optional and off by default: one switch over the map. A machine that takes cash in and gives it out is one entry (2026-12-27). | Wpłatomaty stays about deposits: the recommendation, the nearest and the tile never turn into ATMs; the best ATM gets a row of its own. |
 
 ## Selected engineering defaults
 

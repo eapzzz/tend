@@ -96,5 +96,10 @@ when a second mini-app really needs it.
 | Local list, favourites, notes, position, daily job | `android` `cash/` |
 | Map, sheet, details, search, settings | `android` `ui/cash/` |
 
+The signs on the markers (`ui/cash/Brand.kt`, `drawable-nodpi/brand_*.webp`) are trademarks of
+their banks and operators. They are here only to say whose machine it is, are not covered by this
+repository's license, and mean no connection with those companies. Take a new one from the
+operator's own site, as a 192 px square that survives being cut to a circle.
+
 Sources and synchronization are described in [integrations](integrations.md#cash-deposit-machines);
 the reasoning is in the [design](../superpowers/specs/2026-12-26-mini-apps-and-cash-machines-design.md).

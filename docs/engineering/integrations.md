@@ -111,15 +111,16 @@ stored as a task or synced. Setup: [self-hosting](../operations/self-hosting.md)
 
 ## Cash deposit machines
 
-Serves the mini-app Wpłatomaty (C39–C43). Checked against the live pages on 2026-12-26;
-one load gave 9 693 machines, 5 953 of them confirmed for mBank.
+Serves the mini-app Wpłatomaty (C39–C46). Checked against the live pages on 2026-12-27;
+one load gave 16 639 machines: 10 097 that take cash in and give it out, 83 that only take it
+in, 6 459 that only give it out.
 
 | Source | Gives | Limits |
 | --- | --- | --- |
-| [mBank machine map](https://www.mbank.pl/placowki-bankomaty/?tab=wplatomaty) | every machine mBank lists: network, device number, position | the bank prints its own "as of" date; hours are often only "when the building is open" |
-| [Euronet locator](https://euronet.pl/wyszukiwarka/) | deposit flag, hours for each weekday | no live status |
+| [mBank machine map](https://www.mbank.pl/placowki-bankomaty/?tab=wplatomaty) | every machine mBank lists: network, device number, position, whether it takes cash in, gives it out or both | the bank prints its own "as of" date; hours are often only "when the building is open" |
+| [Euronet locator](https://euronet.pl/wyszukiwarka/) | the same flags, hours for each weekday | no live status |
 | [Cashline locator](https://www.cashline.pl/znajdz-wplatomat/) | hours, place inside, a working or not flag | the only status any source publishes |
-| OpenStreetMap through Overpass | bank branches and numbered machines (weekly), hours of shops and malls (weekly), footpaths (on demand) | ODbL; credit is shown on the map and in settings |
+| OpenStreetMap through Overpass | bank branches and all mapped cash machines (weekly), hours of shops and malls (weekly), footpaths (on demand) | ODbL; credit is shown on the map and in settings |
 | [State register of addresses](https://www.geoportal.gov.pl) (GUGiK) | where an address really is, to check the positions above | knows about six in seven of the addresses as the lists write them |
 | [Photon](https://photon.komoot.io) | streets and places by name | gets the typed text and the area rounded to about 10 km |
 | [OpenFreeMap](https://openfreemap.org) | vector map tiles, straight to the phone | sees which areas are viewed, like any map |
@@ -141,6 +142,10 @@ set, merge, compare, number the changes.
   several; the phone shows them as one place only when they stand within 30 m of each other and
   belong to the same operator or bank. A bank's kiosk and another operator's machine in one
   mall are two entries, and the details name what stands next to it. The operator's hours win over the bank's.
+- Nobody publishes an open list of the machines of PKO BP, Bank Pekao and Bank Millennium, so
+  those come from OpenStreetMap, without an address and mostly without hours. It knows about
+  half of them. One within 100 m of a listed machine of the same bank is taken for that machine
+  and left out.
 - A machine that disappears is removed only when it is still missing from a good load at
   least 12 hours after it was first missed.
 - Positions are checked. Some machines are drawn kilometres away from their own address,
@@ -167,6 +172,9 @@ are gone, sources with dates, and the rules. The phone asks at most every six ho
 mini-app opens and once a day in the background, for two weeks after its last use. It keeps
 its list when the server is unreachable or lost a source.
 
+Since 0.9 the phone asks with `&atms=1`. Without it the server leaves out machines that only
+give cash, because an older phone would take them for deposit machines.
+
 **Corrections.** No open source has every branch right: some stand at the wrong entrance of
 the right address in all of them. "Popraw miejsce na mapie" lets the owner put the pin where the
 machine is. It stays on the phone and survives every refresh; it is ignored only when the lists
@@ -174,7 +182,8 @@ put the machine more than 3 km away. A branch added to OpenStreetMap comes in wi
 load. Google's places are not used: they need a billed key and may not be kept in such a list.
 
 **Rules** live apart from the machines in `cash-rules.json`: which network each bank
-accepts, how sure that is, and the fee for each account. A newer file at
+accepts for a deposit, what a withdrawal costs (`withdraws`, where "*" is every other network), how
+sure that is, and the fee for each account; `freeFrom` is the amount from which it costs nothing. A newer file at
 `/data/cash-rules.json` wins without a new image. The server compares the newest tariff on
 mBank's page with the one the rules came from and marks them as outdated; it never guesses
 a fee. A fee nobody publishes is shown as unknown.

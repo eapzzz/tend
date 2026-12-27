@@ -65,7 +65,7 @@ transfer, future affordability forecast, or grocery-list module.
 | --- | --- | --- |
 | A01 | Room for more tools. | A new mini-app needs its own files and one entry in the list; the tile, search, deep link, shortcut and way back follow from it. |
 | A02 | Out of the way. | A mini-app costs nothing at Tend's normal start: no map engine, database, location or network before it is opened. Returning leaves Więcej as it was. |
-| A03 | Where to pay in cash. | For the chosen bank and account the screen names the best machine with the walk, fee and opening on arrival, says why it is not simply the nearest, always shows the nearest, and starts walking navigation to its exact position. |
+| A03 | Where to pay in cash. | For the chosen bank and account the screen names the best machine with the walk, fee and opening on arrival, says why it is not simply the nearest, always shows the nearest, and starts walking navigation to its exact position. ATMs can be added to the map and the list without changing that answer. |
 | A04 | Honest data. | Every machine names its source and date. Unknown hours, fees and status are called unknown, estimates of the walk are marked, holidays and Sundays without trade are doubted. |
 | A05 | Data that lasts. | The list refreshes itself; a broken, partial or missing source never removes machines from the phone. Bank rules update apart from machines. |
 | A06 | Works without. | The list stays useful without network, server, map, exact or any location, and says what is missing. |

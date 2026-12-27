@@ -69,6 +69,14 @@ correct a place (`ui/cash/CashPlacing.kt`, `cash.db` version 2), rules version 2
 takes no BLIK deposit for mBank. The phone and the server can be updated in either order, but the
 places and the BLIK rule need the server. Unverified: the morph on the Pixel at 120 Hz.
 
+0.9 (2026-12-27): markers carry the sign of the bank or operator (C45,
+`ui/cash/Brand.kt`, `MapArt.kt`), the pin of the chosen machine is one drop-shaped outline, ATMs
+can be switched on (C46), different brands on one spot stand side by side (`core` `crowds`).
+`cash.db` is version 3 and loads its list anew once; rules version 3 know withdrawals from mBank.
+The phone and the server can be updated in either order, but ATMs need the server. Checked on an
+emulator with the live lists, also as an update over an older version. Unverified: withdrawal fees
+of banks other than mBank (shown as unknown) and how complete OpenStreetMap is in small towns.
+
 ## Facts to preserve
 
 - Tend replaces Todoist for one person; tasks are recreated manually.
