@@ -421,7 +421,7 @@ class MallWalk(val plan: MallPlan) {
     fun to(place: MallSpot, stairs: Boolean = true): Reach? {
         val goal = ends(place).ifEmpty { return null }
         val size = w * h
-        val cost = FloatArray(size * levels.size) { Float.MAX_VALUE }
+        val cost = FloatArray(size * levels.size) { Float.POSITIVE_INFINITY }
         val next = IntArray(size * levels.size) { -1 }
         // Two links may share both landings. Keep the actual permitted one, including direction.
         val used = HashMap<Int, Joint>()
@@ -455,7 +455,7 @@ class MallWalk(val plan: MallPlan) {
     private fun squeeze(wall: Float) = if (wall < 1.5f) 8f else if (wall < 3.5f) 1f + (3.5f - wall) * 0.35f else 1f
 
     inner class Reach internal constructor(private val place: MallSpot, private val cost: FloatArray, private val next: IntArray, private val used: Map<Int, Joint>) {
-        private fun best(from: MallSpot): Int? = ends(from).filter { cost[it] < Float.MAX_VALUE }.minByOrNull { cost[it] }
+        private fun best(from: MallSpot): Int? = ends(from).filter { cost[it] < Float.POSITIVE_INFINITY }.minByOrNull { cost[it] }
 
         fun seconds(from: MallSpot): Int? = from(from)?.seconds
 

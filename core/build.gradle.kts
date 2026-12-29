@@ -7,8 +7,8 @@ plugins {
 
 kotlin {
     jvm { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
-    // The web app (stage 4) consumes this as a JS module; browser() and @JsExport arrive with it.
-    js { nodejs(); binaries.library() }
+    // web/ imports the library distribution; Bridge.kt is its surface.
+    js { nodejs(); useEsModules(); binaries.library() }
 
     sourceSets {
         commonMain.dependencies {

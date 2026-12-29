@@ -46,6 +46,10 @@ UI = [
     "my_location", "near_me", "navigation", "local_atm", "share", "contactless", "location_on", "location_off",
     "wifi_off", "report", "open_in_new", "alt_route", "verified", "refresh", "percent", "dialpad",
     "escalator", "elevator", "stairs", "turn_left", "turn_right", "door_open", "layers", "view_in_ar", "wc", "accessible", "trip_origin", "explore",
+    # The browser companion.
+    "keyboard", "keyboard_command_key", "select_all", "close_fullscreen", "open_in_full", "left_panel_close", "left_panel_open",
+    "login", "colorize", "star", "image", "search_off", "calendar_view_day", "redo", "archive", "unarchive", "bar_chart",
+    "trophy", "videogame_asset", "shopping_cart_checkout", "trending_up", "savings", "sync_problem", "install_desktop", "mouse",
 ]
 
 
