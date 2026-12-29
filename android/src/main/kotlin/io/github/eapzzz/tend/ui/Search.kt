@@ -98,7 +98,7 @@ fun SearchScreen(onClose: () -> Unit, onTask: (Entry<Task>) -> Unit, onRoute: (R
                     modifier = Modifier.weight(1f).focusRequester(focus),
                     decorationBox = { inner -> Box { if (query.isEmpty()) Text("Zadania, rytmy, zakupy…", style = Ty.row, color = Tok.text3); inner() } },
                 )
-                if (query.isNotEmpty()) Box(Modifier.size(28.dp).clip(CircleShape).clickable { query = "" }, contentAlignment = Alignment.Center) {
+                if (query.isNotEmpty()) Box(Modifier.size(28.dp).clip(CircleShape).clickable(onClickLabel = "Wyczyść") { query = "" }, contentAlignment = Alignment.Center) {
                     Glyph("close", size = 18.dp, tint = Tok.text3)
                 }
             }
@@ -110,8 +110,10 @@ fun SearchScreen(onClose: () -> Unit, onTask: (Entry<Task>) -> Unit, onRoute: (R
                 when (h) {
                     is Hit.TaskHit -> {
                         val t = h.e.value
+                        // A series shows the day it opens at, not the day it began.
+                        val day = remember(h.e, tasks, done) { ui.repo.occurrence(h.e).value.plannedDate }
                         val when_ = listOfNotNull(
-                            t.plannedDate?.let { Dates.parse(it) }?.let { Dates.short(it) } ?: "Inbox",
+                            day?.let { Dates.parse(it) }?.let { Dates.short(it) } ?: "Inbox",
                             t.plannedTime, t.repeat?.let { repeatLabel(it) },
                         ).joinToString(" · ")
                         Row2(t.icon ?: look.glyph(t) ?: "circle", null, taskColor(look, t), when_, t.title, t.completedAt != null) { onTask(h.e) }

@@ -150,7 +150,7 @@ fun WhatNowScreen(onClose: () -> Unit) {
                     Text("Co teraz?", style = Ty.largeTitle)
                     Text(room.text ?: "Do końca dnia nic już nie goni", style = Ty.meta, color = Tok.text2)
                 }
-                RoundButton("close", size = 48.dp, onClick = onClose)
+                RoundButton("close", size = 48.dp, label = "Zamknij", onClick = onClose)
             }
             if (pile.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { EmptyState("coffee", "Nic nie czeka", "Możesz spokojnie nic nie robić.") }

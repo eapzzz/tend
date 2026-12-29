@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.eapzzz.tend.cash.Mark
 import io.github.eapzzz.tend.ui.CardGroup
 import io.github.eapzzz.tend.ui.CardRow
@@ -64,7 +65,8 @@ internal fun Details(
     val cash = state.cash
     val p = o.point
     val bank = state.bank()
-    val account = cash.choice.value.now.account
+    val choice by cash.choice.collectAsStateWithLifecycle()
+    val account = choice.now.account
     LaunchedEffect(p.id) { cash.seen(p) }
     // Lowered, the sheet has room for the first card only.
     val list = rememberLazyListState()

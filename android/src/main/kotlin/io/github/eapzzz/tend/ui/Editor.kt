@@ -54,12 +54,15 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -98,6 +101,7 @@ import tend.core.Freq
 import tend.core.IconCatalog
 import tend.core.IconCategory
 import tend.core.Palette
+import tend.core.Pl
 import tend.core.Repeat
 import tend.core.Scope
 import tend.core.Task
@@ -114,7 +118,7 @@ private val days3 = listOf("pon", "wt", "śr", "czw", "pt", "sob", "nd")
 private fun dateLong(d: LocalDate) = "${days3[d.dayOfWeek.value - 1]}, ${d.dayOfMonth} ${months3[d.monthValue - 1]} ${d.year}"
 private fun relative(d: LocalDate, today: LocalDate): String {
     val n = ChronoUnit.DAYS.between(today, d)
-    return when (n) { 0L -> "Dziś"; 1L -> "Jutro"; -1L -> "Wczoraj"; in 2..Long.MAX_VALUE -> "Za ${tend.core.Pl.days(n)}"; else -> "${tend.core.Pl.days(-n)} temu" }
+    return when (n) { 0L -> "Dziś"; 1L -> "Jutro"; -1L -> "Wczoraj"; in 2..Long.MAX_VALUE -> "Za ${Pl.days(n)}"; else -> "${Pl.days(-n)} temu" }
 }
 
 private fun nextQuarter(): Int = LocalTime.now().let { ((it.hour * 60 + it.minute) / 15 + 1) * 15 }.coerceAtMost(23 * 60 + 45)
@@ -145,6 +149,9 @@ fun Editor(target: EditTarget, onClose: () -> Unit) {
     var sheet by remember { mutableStateOf<String?>(null) }
     var askScope by remember { mutableStateOf<String?>(null) }
     var confirmDiscard by remember { mutableStateOf(false) }
+    /** A step typed but not confirmed yet; it counts when the editor closes. */
+    var step by remember { mutableStateOf("") }
+    var closed by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val look = remember(tasks, done, projects) { TaskLookup(tasks, done, projects) }
     val color = Palette.key(task.color)?.let { Tok.palette(it) } ?: look.project(task)?.let { hueOf(it).color } ?: Tok.accent
@@ -155,37 +162,53 @@ fun Editor(target: EditTarget, onClose: () -> Unit) {
     val past = date != null && (date < today || date == today && start != null && start + (task.durationMin ?: 0) <= LocalTime.now().let { it.hour * 60 + it.minute })
     val glyph = task.icon ?: IconCatalog.guess(task.title) ?: if (isNew && task.title.isBlank()) "edit_note" else "circle"
 
+    fun finish() { closed = true; onClose() }
+
+    /** The task as it would be saved: with the step still being typed, and never without a name. */
+    fun edited(): Task = task.copy(
+        title = task.title.trim().ifEmpty { before?.title.orEmpty() },
+        checklist = task.checklist.filter { it.title.isNotBlank() } + listOfNotNull(step.trim().ifEmpty { null }?.let { Check(UUID.randomUUID().toString(), it) }),
+    )
+
     fun save(scope: Scope = Scope.THIS) {
-        val t = task.copy(title = task.title.trim())
+        val t = edited()
         ui.launch { if (isNew) ui.repo.saveTask(id, t) else ui.repo.saveEdit(id, before!!, t, scope) }
     }
 
     fun close() {
+        if (closed) return
+        val now = edited()
         if (isNew) {
-            if (task.title.isNotBlank()) confirmDiscard = true else onClose()
+            if (now.title.isNotBlank()) confirmDiscard = true else finish()
             return
         }
-        if (task != before && task.title.isNotBlank()) {
-            val sid = before?.seriesId
-            if (sid != null && task.repeat != before.repeat) {
-                if (task.repeat != null) { askScope = "repeat"; return }
+        if (now != before) {
+            val sid = before!!.seriesId
+            // A tick alone is about this one day, so it asks nothing.
+            if (sid != null && now.copy(completedAt = before.completedAt) != before) {
+                if (now.repeat == before.repeat) { askScope = "save"; return }
+                if (now.repeat != null) { askScope = "repeat"; return }
                 // "Raz": the series ends with this day, which stays as a single task.
-                ui.launch { ui.repo.endSeries(sid, before.occurrenceDate ?: before.plannedDate!!); ui.repo.saveEdit(id, before, task, Scope.THIS) }
+                ui.launch { ui.repo.endSeries(sid, before.occurrenceDate ?: before.plannedDate!!); ui.repo.saveEdit(id, before, now, Scope.THIS) }
                 ui.toast("Seria kończy się na tym dniu")
-                onClose(); return
+                finish(); return
             }
-            if (sid != null) { askScope = "save"; return }
             save()
         }
-        onClose()
+        finish()
     }
 
     fun create() {
-        if (task.title.isBlank()) return
+        if (closed || task.title.isBlank()) return
         haptics.complete()
         save()
         ui.toast("Dodane: ${task.title.trim()}")
-        onClose()
+        finish()
+    }
+
+    // A tapped notification or widget takes the editor away without asking; what was typed is kept.
+    DisposableEffect(Unit) {
+        onDispose { if (!closed && (if (isNew) edited().title.isNotBlank() else edited() != before)) save() }
     }
 
     androidx.activity.compose.BackHandler { close() }
@@ -193,17 +216,17 @@ fun Editor(target: EditTarget, onClose: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(Tok.sheet)) {
         // ------------------------------------------------ header
-        val expanded = scroll.value < 60
+        val expanded by remember { derivedStateOf { scroll.value < 60 } }
         Box(Modifier.fillMaxWidth().background(header)) {
             Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    GlassCircle("close", tint = ink) { close() }
+                    GlassCircle("close", tint = ink, label = "Zamknij") { close() }
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         androidx.compose.animation.AnimatedVisibility(!expanded, enter = fadeIn(), exit = fadeOut()) {
                             Text(task.title.ifBlank { "Nowe zadanie" }, style = Ty.navTitle, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp))
                         }
                     }
-                    if (!isNew) GlassCircle("more_vert", tint = ink) { sheet = "more" } else Spacer(Modifier.size(44.dp))
+                    if (!isNew) GlassCircle("more_vert", tint = ink, label = "Więcej") { sheet = "more" } else Spacer(Modifier.size(44.dp))
                 }
                 AnimatedVisibility(expanded, enter = expandVertically(Motion.spatial()) + fadeIn(Motion.effect()), exit = shrinkVertically(Motion.spatial()) + fadeOut(Motion.fastEffect())) {
                     HeaderBody(
@@ -220,8 +243,9 @@ fun Editor(target: EditTarget, onClose: () -> Unit) {
         // ------------------------------------------------ body
         DetailsStep(
             task, look, look.children[id].orEmpty(), today, prefs.energyOn, isNew, scroll, Modifier.weight(1f),
-            onTask = { task = it }, onSheet = { sheet = it }, onLink = { close(); ui.openLink(it) },
-            onDelete = { if (before?.seriesId != null) askScope = "delete" else { ui.launch { ui.repo.deleteTask(Entry(id, 0, before!!)) }; ui.undoable("Usunięte: ${before!!.title}") { ui.repo.restoreTask(Entry(id, 0, before)) }; onClose() } },
+            step, onStep = { step = it },
+            onTask = { task = it }, onSheet = { sheet = it }, onLink = { close(); if (closed) ui.openLink(it) },
+            onDelete = { if (before?.seriesId != null) askScope = "delete" else { ui.launch { ui.repo.deleteTask(Entry(id, 0, before!!)) }; ui.undoable("Usunięte: ${before!!.title}") { ui.repo.restoreTask(Entry(id, 0, before)) }; finish() } },
         )
         if (isNew) Box(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp)) {
             PrimaryButton("Utwórz zadanie", enabled = task.title.isNotBlank(), glyph = "add_task") { create() }
@@ -229,10 +253,10 @@ fun Editor(target: EditTarget, onClose: () -> Unit) {
     }
 
     when (sheet) {
-        "date" -> DatePickSheet("Data", date, allowNone = true, onDismiss = { sheet = null }) { d -> task = task.copy(plannedDate = d?.toString(), plannedTime = if (d == null) null else task.plannedTime); sheet = null }
+        "date" -> DatePickSheet("Data", date, allowNone = true, onDismiss = { sheet = null }) { d -> task = if (d == null) task.dateless() else task.copy(plannedDate = d.toString()); sheet = null }
         "deadline" -> DatePickSheet("Termin", Dates.parse(task.deadline), allowNone = true, onDismiss = { sheet = null }) { d -> task = task.copy(deadline = d?.toString()); sheet = null }
         "time" -> TimeSheet(task, onDismiss = { sheet = null }) { task = it }
-        "repeat" -> RepeatSheet(task.repeat, date ?: today, onDismiss = { sheet = null }) { r -> task = task.copy(repeat = r) }
+        "repeat" -> RepeatSheet(task.repeat, Dates.parse(before?.occurrenceDate) ?: date ?: today, onDismiss = { sheet = null }) { r -> task = task.copy(repeat = r, plannedDate = task.plannedDate ?: if (r != null) today.toString() else null) }
         "alerts" -> AlertsSheet(task.alerts ?: prefs.defaultAlerts, onDismiss = { sheet = null }) { task = task.copy(alerts = it) }
         "style" -> StyleSheet(task, tasks + done, onDismiss = { sheet = null }) { task = it }
         "project" -> ProjectPickerSheet(task.projectId, onDismiss = { sheet = null }) { p -> task = task.copy(projectId = p); sheet = null }
@@ -242,10 +266,16 @@ fun Editor(target: EditTarget, onClose: () -> Unit) {
             SheetTitle("Zadanie") { sheet = null }
             CardGroup {
                 CardRow("content_copy".takeIf { IconCatalog.codepoint(it) != null } ?: "add", "Duplikuj", chevron = false, divider = true, onClick = {
-                    ui.launch { ui.repo.saveTask(UUID.randomUUID().toString(), task.copy(completedAt = null, createdAt = System.currentTimeMillis(), seriesId = null, occurrenceDate = null)) }
+                    val copy = edited().let { t ->
+                        t.copy(
+                            completedAt = null, createdAt = System.currentTimeMillis(), seriesId = null, occurrenceDate = null,
+                            repeat = t.repeat.takeIf { before?.seriesId == null }, checklist = t.checklist.map { it.copy(id = UUID.randomUUID().toString(), done = false) },
+                        )
+                    }
+                    ui.launch { ui.repo.saveTask(UUID.randomUUID().toString(), copy) }
                     ui.toast("Zduplikowane"); sheet = null
                 })
-                CardRow("inbox", "Przenieś do Inboxu", chevron = false, onClick = { task = task.copy(plannedDate = null, plannedTime = null); sheet = null })
+                CardRow("inbox", "Przenieś do Inboxu", chevron = false, onClick = { task = task.dateless(); sheet = null })
             }
         }
     }
@@ -256,16 +286,19 @@ fun Editor(target: EditTarget, onClose: () -> Unit) {
         ) { scope ->
             if (what == "delete") ui.launch { ui.repo.deleteScoped(Entry(id, 0, before!!), scope) } else save(scope)
             askScope = null
-            onClose()
+            finish()
         }
     }
     if (confirmDiscard) FloatingSheet({ confirmDiscard = false }) {
         Text("Odrzucić zmiany?", style = Ty.rowStrong, modifier = Modifier.padding(bottom = 14.dp))
-        PrimaryButton("Odrzuć", color = Tok.danger) { confirmDiscard = false; onClose() }
+        PrimaryButton("Odrzuć", color = Tok.danger) { confirmDiscard = false; finish() }
         Spacer(Modifier.height(8.dp))
         PrimaryButton("Wróć do edycji", color = Tok.control) { confirmDiscard = false }
     }
 }
+
+/** Back to the Inbox. A rule needs a day to start from; an occurrence only shows its series' rule. */
+private fun Task.dateless() = copy(plannedDate = null, plannedTime = null, repeat = repeat.takeIf { seriesId != null })
 
 @Composable
 private fun HeaderBody(
@@ -348,7 +381,8 @@ private fun durationChip(m: Int) = when {
     m == 0 -> "Chwila"
     m < 60 -> "$m min"
     m % 60 == 0 -> "${m / 60} godz."
-    else -> "${m / 60},5 godz."
+    m % 60 == 30 -> "${m / 60},5 godz."
+    else -> durationLabel(m)
 }
 
 /** The "Godzina" wheel and "Czas trwania" chips. */
@@ -399,10 +433,11 @@ internal fun TimeWheel(startMin: Int, len: Int, onChange: (Int) -> Unit) {
     val state = rememberLazyListState(initialFirstVisibleItemIndex = (startMin / 5).coerceIn(0, 287))
     val fling = rememberSnapFlingBehavior(state)
     var centre by remember { mutableIntStateOf(startMin / 5) }
+    val change by rememberUpdatedState(onChange)
     LaunchedEffect(state) {
         snapshotFlow { state.firstVisibleItemIndex + if (state.firstVisibleItemScrollOffset > rowPx / 2) 1 else 0 }
             .distinctUntilChanged().collect { i ->
-                if (i != centre) { centre = i; haptics.tick(); onChange(i * 5) }
+                if (i != centre) { centre = i; haptics.tick(); change(i * 5) }
             }
     }
     Box(Modifier.fillMaxWidth().height(rowH * 5), contentAlignment = Alignment.Center) {
@@ -427,7 +462,7 @@ internal fun TimeWheel(startMin: Int, len: Int, onChange: (Int) -> Unit) {
 @Composable
 private fun DetailsStep(
     task: Task, look: TaskLookup, children: List<Entry<Task>>, today: LocalDate, energyOn: Boolean, isNew: Boolean, scroll: androidx.compose.foundation.ScrollState, modifier: Modifier,
-    onTask: (Task) -> Unit, onSheet: (String) -> Unit, onLink: (String) -> Unit, onDelete: () -> Unit,
+    step: String, onStep: (String) -> Unit, onTask: (Task) -> Unit, onSheet: (String) -> Unit, onLink: (String) -> Unit, onDelete: () -> Unit,
 ) {
     val ui = LocalUi.current
     val haptics = rememberHaptics()
@@ -451,7 +486,7 @@ private fun DetailsStep(
             )
             task.repeat?.let { r -> CardRow("repeat", repeatLabel(r), repeatDetail(r, d ?: today), divider = true, onClick = { onSheet("repeat") }) }
             val alerts = task.alerts
-            CardRow(if (alerts?.isEmpty() == true) "notifications_off" else "notifications", alerts?.let { if (it.isEmpty()) "Bez przypomnień" else tend.core.Pl.plural(it.size.toLong(), "przypomnienie", "przypomnienia", "przypomnień").let { w -> "${it.size} $w" } } ?: "Domyślne przypomnienia", glyphTint = Tok.text2, onClick = { onSheet("alerts") })
+            CardRow(if (alerts?.isEmpty() == true) "notifications_off" else "notifications", alerts?.let { if (it.isEmpty()) "Bez przypomnień" else Pl.plural(it.size.toLong(), "przypomnienie", "przypomnienia", "przypomnień").let { w -> "${it.size} $w" } } ?: "Domyślne przypomnienia", glyphTint = Tok.text2, onClick = { onSheet("alerts") })
         }
         Row(Modifier.padding(top = 14.dp).horizontalScrollRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (task.repeat == null) Chip("repeat", "Powtarzaj") { onSheet("repeat") }
@@ -487,19 +522,18 @@ private fun DetailsStep(
                 }
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 1.dp, color = Tok.divider)
             }
-            var newCheck by remember { mutableStateOf("") }
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Glyph("check_box_outline_blank", size = 24.dp, tint = Tok.text3)
                 Spacer(Modifier.width(20.dp))
                 BasicTextField(
-                    newCheck, { newCheck = it },
+                    step, onStep,
                     textStyle = Ty.row.copy(color = Tok.text), cursorBrush = SolidColor(Tok.accent), singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = {
-                        if (newCheck.isNotBlank()) { onTask(task.copy(checklist = task.checklist + Check(UUID.randomUUID().toString(), newCheck.trim()))); newCheck = "" }
+                        if (step.isNotBlank()) { onTask(task.copy(checklist = task.checklist + Check(UUID.randomUUID().toString(), step.trim()))); onStep("") }
                     }),
                     modifier = Modifier.weight(1f).padding(vertical = 16.dp),
-                    decorationBox = { inner -> Box { if (newCheck.isEmpty()) Text("Dodaj podzadanie", style = Ty.row, color = Tok.text3); inner() } },
+                    decorationBox = { inner -> Box { if (step.isEmpty()) Text("Dodaj podzadanie", style = Ty.row, color = Tok.text3); inner() } },
                 )
             }
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 1.dp, color = Tok.divider)
@@ -538,9 +572,9 @@ private fun Chip(glyph: String, label: String, onClick: () -> Unit) {
 
 private val weekdaysFull = listOf("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela")
 fun repeatLabel(r: Repeat): String = when (r.freq) {
-    Freq.DAILY -> if (r.every == 1) "Codziennie" else "Co ${r.every} dni"
-    Freq.WEEKLY -> if (r.every == 1) "Co tydzień" else "Co ${r.every} tygodnie"
-    Freq.MONTHLY -> if (r.every == 1) "Co miesiąc" else "Co ${r.every} miesiące"
+    Freq.DAILY -> if (r.every == 1) "Codziennie" else "Co ${Pl.days(r.every.toLong())}"
+    Freq.WEEKLY -> if (r.every == 1) "Co tydzień" else "Co ${Pl.weeks(r.every.toLong())}"
+    Freq.MONTHLY -> if (r.every == 1) "Co miesiąc" else "Co ${Pl.months(r.every.toLong())}"
 } + if (r.afterDone) " od zrobienia" else ""
 
 private fun repeatDetail(r: Repeat, start: LocalDate): String = when (r.freq) {
@@ -560,9 +594,9 @@ fun DatePickSheet(title: String, initial: LocalDate?, allowNone: Boolean, onDism
     FloatingSheet(onDismiss) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("${Dates.month(month.monthValue).replaceFirstChar { it.uppercase() }} ${month.year}", style = Ty.navTitle, modifier = Modifier.weight(1f))
-            RoundButton("chevron_left") { month = month.minusMonths(1) }
+            RoundButton("chevron_left", label = "Poprzedni miesiąc") { month = month.minusMonths(1) }
             Spacer(Modifier.width(6.dp))
-            RoundButton("chevron_right") { month = month.plusMonths(1) }
+            RoundButton("chevron_right", label = "Następny miesiąc") { month = month.plusMonths(1) }
             Spacer(Modifier.width(6.dp))
             Text("Dziś", style = Ty.chip, color = Tok.onAccentContainer, modifier = Modifier.clip(CircleShape).background(Tok.accentContainer).clickable { onPick(today) }.padding(horizontal = 14.dp, vertical = 8.dp))
         }
@@ -619,7 +653,7 @@ private fun RepeatSheet(current: Repeat?, start: LocalDate, onDismiss: () -> Uni
             options.forEach { (label, f) ->
                 val sel = r?.freq == f
                 val bg by animateColorAsState(if (sel) Tok.accent else Color.Transparent, label = "freq")
-                Box(Modifier.weight(1f).fillMaxSize().clip(CircleShape).background(bg).clickable { set(f?.let { Repeat(it, weekdays = if (it == Freq.WEEKLY) listOf(start.dayOfWeek.value) else emptyList()) }) }, contentAlignment = Alignment.Center) {
+                Box(Modifier.weight(1f).fillMaxSize().clip(CircleShape).background(bg).clickable { set(f?.let { Repeat(it) }) }, contentAlignment = Alignment.Center) {
                     Text(label, style = Ty.chip.copy(fontSize = 13.5.sp), color = if (sel) Tok.onAccent else Tok.text2, maxLines = 1)
                 }
             }
@@ -629,20 +663,23 @@ private fun RepeatSheet(current: Repeat?, start: LocalDate, onDismiss: () -> Uni
             Spacer(Modifier.height(16.dp))
             CardGroup {
                 CardRow(null, "Co ile", null, chevron = false, divider = true, trailing = {
-                    RoundButton("remove") { if (cur.every > 1) set(cur.copy(every = cur.every - 1)) }
+                    RoundButton("remove", label = "Krótszy odstęp") { if (cur.every > 1) set(cur.copy(every = cur.every - 1)) }
                     Text("${cur.every}", style = Ty.rowStrong, modifier = Modifier.width(36.dp), textAlign = TextAlign.Center)
-                    RoundButton("add") { set(cur.copy(every = (cur.every + 1).coerceAtMost(30))) }
+                    RoundButton("add", label = "Dłuższy odstęp") { set(cur.copy(every = (cur.every + 1).coerceAtMost(30))) }
                 })
-                CardRow(null, "Licz od zrobienia", null, chevron = false, trailing = { TendSwitch(cur.afterDone) { set(cur.copy(afterDone = it)) } })
+                CardRow(null, "Licz od zrobienia", null, chevron = false, onClick = { set(cur.copy(afterDone = !cur.afterDone)) }, trailing = { TendSwitch(cur.afterDone) { set(cur.copy(afterDone = it)) } })
             }
             if (cur.freq == Freq.WEEKLY && !cur.afterDone) {
                 Spacer(Modifier.height(14.dp))
+                // No days written down means the day it starts on, and then the rule follows the date.
+                val own = listOf(start.dayOfWeek.value)
+                val chosen = cur.weekdays.ifEmpty { own }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     (1..7).forEach { wd ->
-                        val on = wd in cur.weekdays
+                        val on = wd in chosen
                         Box(
                             Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(if (on) 22.dp else 12.dp)).background(if (on) Tok.accent else Tok.card)
-                                .clickable { val next = if (on) cur.weekdays - wd else cur.weekdays + wd; if (next.isNotEmpty()) set(cur.copy(weekdays = next.sorted())) },
+                                .clickable { val next = (if (on) chosen - wd else chosen + wd).sorted(); if (next.isNotEmpty()) set(cur.copy(weekdays = next.takeIf { it != own }.orEmpty())) },
                             contentAlignment = Alignment.Center,
                         ) { Text(days3[wd - 1], style = Ty.chip.copy(fontSize = 13.sp), color = if (on) Tok.onAccent else Tok.text2) }
                     }
@@ -677,8 +714,9 @@ private fun AlertsSheet(current: List<Alert>, onDismiss: () -> Unit, onSet: (Lis
         SheetTitle("Przypomnienia", onDismiss)
         CardGroup {
             alertPresets.forEachIndexed { i, (a, label) ->
-                CardRow("notifications", label, null, glyphTint = Tok.text2, chevron = false, divider = i < alertPresets.lastIndex, trailing = {
-                    TendSwitch(a in list) { on -> list = if (on) list + a else list - a; onSet(list) }
+                val flip = { list = if (a in list) list - a else list + a; onSet(list) }
+                CardRow("notifications", label, null, glyphTint = Tok.text2, chevron = false, divider = i < alertPresets.lastIndex, onClick = flip, trailing = {
+                    TendSwitch(a in list) { flip() }
                 })
             }
         }
@@ -692,7 +730,7 @@ private fun EnergySheet(current: Int?, onDismiss: () -> Unit, onPick: (Int?) -> 
     FloatingSheet(onDismiss) {
         SheetTitle("Energia", onDismiss)
         CardGroup {
-            listOf<Pair<Int?, String>>(-1 to "Relaks — oddaje energię", 0 to "Neutralne", 1 to "Lekki wysiłek", 2 to "Wysiłek", 3 to "Duży wysiłek", null to "Bez oceny").forEachIndexed { i, (v, label) ->
+            listOf<Pair<Int?, String>>(-1 to "Relaks, oddaje energię", 0 to "Neutralne", 1 to "Lekki wysiłek", 2 to "Wysiłek", 3 to "Duży wysiłek", null to "Bez oceny").forEachIndexed { i, (v, label) ->
                 CardRow(if (v == -1) "self_improvement" else if (v == null) "remove" else "local_fire_department", label, null, glyphTint = if (v == current) Tok.accent else Tok.text2, chevron = false, divider = i < 5, onClick = { onPick(v) })
             }
         }

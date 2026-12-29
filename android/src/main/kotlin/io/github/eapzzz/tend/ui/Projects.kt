@@ -64,11 +64,12 @@ fun ProjectsScreen() {
     val projects by ui.repo.projects.collectAsStateWithLifecycle()
     val tasks by ui.repo.tasks.collectAsStateWithLifecycle()
     val done by ui.repo.doneTasks.collectAsStateWithLifecycle()
+    val stored by ui.repo.stored.collectAsStateWithLifecycle()
     var creating by remember { mutableStateOf(false) }
     val active = projects.filter { !it.value.archived }.sortedBy { it.value.order }
-    val openBy = tasks.filter { it.value.parentId == null }.groupBy { it.value.projectId }
-    val doneBy = done.filter { it.value.parentId == null }.groupBy { it.value.projectId }
     val today = Dates.today()
+    val openBy = remember(tasks, stored, today) { ui.repo.expand(tasks, stored, today, today).filter { it.value.parentId == null }.groupBy { it.value.projectId } }
+    val doneBy = remember(done) { done.filter { it.value.parentId == null }.groupBy { it.value.projectId } }
     val opened = remember { System.currentTimeMillis() }
     val archived = projects.filter { it.value.archived }.sortedBy { it.value.name }
     var showArchived by rememberSaveable { mutableStateOf(false) }
@@ -155,7 +156,8 @@ fun ProjectScreen(id: String) {
     val tasks by ui.repo.tasks.collectAsStateWithLifecycle()
     val done by ui.repo.doneTasks.collectAsStateWithLifecycle()
     val projects by ui.repo.projects.collectAsStateWithLifecycle()
-    val project = projects.firstOrNull { it.id == id } ?: return
+    val stored by ui.repo.stored.collectAsStateWithLifecycle()
+    val project = projects.firstOrNull { it.id == id } ?: return Gone(Route.Project(id))
     val look = remember(tasks, done, projects) { TaskLookup(tasks, done, projects) }
     val hue = hueOf(project)
     val ink = Tones.onContainer(hue.color)
@@ -166,7 +168,10 @@ fun ProjectScreen(id: String) {
     val opened = remember { System.currentTimeMillis() }
 
     val order = remember(today) { TaskOrder.by(today.toKotlinLocalDate()) }
-    val mine = tasks.filter { it.value.projectId == id && it.value.parentId == null }.sortedWith { a, b -> order.compare(a.value, b.value) }
+    // As everywhere: of a series only today's occurrence.
+    val mine = remember(tasks, stored, id, today) {
+        ui.repo.expand(tasks, stored, today, today).filter { it.value.projectId == id && it.value.parentId == null }.sortedWith { a, b -> order.compare(a.value, b.value) }
+    }
     val finished = done.filter { it.value.projectId == id && it.value.parentId == null }
     val (dated, loose) = mine.partition { it.value.plannedDate != null }
     val total = mine.size + finished.size
@@ -176,9 +181,9 @@ fun ProjectScreen(id: String) {
             item(key = "header") {
                 Column(Modifier.fillMaxWidth().background(Tones.container(hue.color)).statusBarsPadding().padding(bottom = 48.dp)) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
-                        GlassCircle("arrow_back", tint = ink) { ui.back() }
+                        GlassCircle("arrow_back", tint = ink, label = "Wstecz") { ui.back() }
                         Spacer(Modifier.weight(1f))
-                        GlassCircle("edit", tint = ink) { editing = true }
+                        GlassCircle("edit", tint = ink, label = "Edytuj projekt") { editing = true }
                     }
                     Row(Modifier.padding(horizontal = 22.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).padding(end = 16.dp)) {
@@ -271,7 +276,9 @@ fun ProjectEditSheet(existing: Entry<Project>?, onDismiss: () -> Unit, onSaved: 
             BigButton(if (existing == null) "Utwórz" else "Zapisz", enabled = name.isNotBlank(), color = hue.color, onColor = hue.color.onTone) {
                 haptics.confirm()
                 val value = (existing?.value ?: Project(name = "", order = projects.size)).copy(name = name.trim(), emoji = emoji, hue = hueName)
-                ui.launch { onSaved(ui.repo.saveProject(existing?.id, value)) }
+                val same = if (existing == null) ui.repo.projectNamed(name) else null
+                if (same != null) { ui.toast("Ten projekt już jest: ${same.value.name}"); onSaved(same.id) }
+                else ui.launch { onSaved(ui.repo.saveProject(existing?.id, value)) }
                 onDismiss()
             }
         }
@@ -286,7 +293,9 @@ fun TagSheet(tags: List<String>, look: TaskLookup, onDismiss: () -> Unit, onChan
     var text by remember { mutableStateOf("") }
     val known = remember(look) { look.byId.values.flatMap { it.value.tags }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key } }
     fun set(next: List<String>) { current = next; onChange(next) }
-    FloatingSheet(onDismiss) {
+    fun add() { val t = text.trim(); if (t.isNotEmpty() && t !in current) { haptics.confirm(); set(current + t) }; text = "" }
+    // A tag typed but not confirmed still counts.
+    FloatingSheet({ add(); onDismiss() }) {
         Text("Tagi", style = Ty.navTitle)
         Text("Np. @szybkie, @telefon, @na-mieście. Przy dodawaniu wystarczy wpisać @tag.", style = Ty.footnote, color = Tok.text2)
         Spacer(Modifier.height(14.dp))
@@ -300,7 +309,7 @@ fun TagSheet(tags: List<String>, look: TaskLookup, onDismiss: () -> Unit, onChan
                 text, { text = it.replace(" ", "-").removePrefix("@") }, singleLine = true,
                 textStyle = Ty.row.copy(color = Tok.text), cursorBrush = SolidColor(Tok.accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (text.isNotBlank() && text !in current) { haptics.confirm(); set(current + text.trim()) }; text = "" }),
+                keyboardActions = KeyboardActions(onDone = { add() }),
                 modifier = Modifier.fillMaxWidth(),
             )
         }

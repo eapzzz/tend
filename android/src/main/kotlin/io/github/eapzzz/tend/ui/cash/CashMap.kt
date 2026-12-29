@@ -238,15 +238,15 @@ class MapControl {
     }
 
     /** Fits all [points] into the visible part, never closer than a street view. */
-    fun frame(points: List<Pair<Double, Double>>, ms: Int = 800, side: Int = 0) {
+    fun frame(points: List<Pair<Double, Double>>, ms: Int = 800, side: Int = 0, lean: Boolean = leaning) {
         val m = map ?: return
         if (points.size < 2) { points.firstOrNull()?.let { show(it.first, it.second, 15.0, ms) }; return }
         moved = false
         val bounds = LatLngBounds.Builder().includes(points.map { LatLng(it.first, it.second) }).build()
         m.setPadding(0, 0, 0, 0)
-        val fit = m.getCameraForLatLngBounds(bounds, intArrayOf(side, top + side, side, bottom + side), 0.0, if (leaning) LEAN else 0.0) ?: return
+        val fit = m.getCameraForLatLngBounds(bounds, intArrayOf(side, top + side, side, bottom + side), 0.0, if (lean) LEAN else 0.0) ?: return
         val to = CameraPosition.Builder().target(LatLng((points.minOf { it.first } + points.maxOf { it.first }) / 2, (points.minOf { it.second } + points.maxOf { it.second }) / 2))
-            .zoom(minOf(fit.zoom, 16.5)).bearing(0.0).tilt(if (leaning) LEAN else 0.0).padding(0.0, top.toDouble(), 0.0, bottom.toDouble()).build()
+            .zoom(minOf(fit.zoom, 16.5)).bearing(0.0).tilt(if (lean) LEAN else 0.0).padding(0.0, top.toDouble(), 0.0, bottom.toDouble()).build()
         if (ms == 0) m.moveCamera(CameraUpdateFactory.newCameraPosition(to)) else m.animateCamera(CameraUpdateFactory.newCameraPosition(to), ms)
     }
 

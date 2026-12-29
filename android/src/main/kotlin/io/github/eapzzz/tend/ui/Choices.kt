@@ -173,7 +173,7 @@ fun QuickChangeSheet(e: Entry<Task>, onDismiss: () -> Unit) {
         val close = LocalSheetClose.current
         Row(Modifier.padding(horizontal = pad), verticalAlignment = Alignment.CenterVertically) {
             Text(t.title, style = Ty.navTitle, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 12.dp))
-            RoundButton("edit_note") { onDismiss(); ui.openTask(e.copy(value = t)) }
+            RoundButton("edit_note", label = "Otwórz zadanie") { onDismiss(); ui.openTask(e.copy(value = t)) }
         }
         Column(Modifier.padding(horizontal = pad - 8.dp)) { SectionLabel("Kiedy") }
         DayChoices(Dates.parse(t.plannedDate), "Bez dnia".takeIf { t.seriesId == null }, pad, onCalendar = { picking = "day" }) { d ->

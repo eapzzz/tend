@@ -218,7 +218,7 @@ fun SettingsScreen() {
                 Group {
                     GroupSwitch("Wibracje", prefs.haptics, icon = Icons.Rounded.Vibration, iconHue = Hue.of("periwinkle")) { v -> set { it.copy(haptics = v) } }
                     GroupDivider()
-                    GroupSwitch("Małe celebracje", prefs.celebrate, sub = "Iskry przy odhaczaniu i karta „Dzień ogarnięty”", icon = Icons.Rounded.Celebration, iconHue = Hue.of("coral")) { v -> set { it.copy(celebrate = v) } }
+                    GroupSwitch("Małe celebracje", prefs.celebrate, sub = "Iskry przy odhaczaniu", icon = Icons.Rounded.Celebration, iconHue = Hue.of("coral")) { v -> set { it.copy(celebrate = v) } }
                     GroupDivider()
                     GroupSwitch("Ogranicz animacje", prefs.reducedMotion, sub = "Same przenikania, bez sprężyn i iskier", icon = Icons.Rounded.Animation, iconHue = Hue.of("slate")) { v -> set { it.copy(reducedMotion = v) } }
                 }

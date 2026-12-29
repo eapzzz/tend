@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,8 +52,9 @@ private val dayNamesPlural = listOf("poniedziałki", "wtorki", "środy", "czwart
 fun StatsScreen() {
     val ui = LocalUi.current
     val tasks by ui.repo.tasks.collectAsStateWithLifecycle()
-    // shortcut: done list is the 200 most recent, enough for 8 weeks of one person; query by date if that ever cuts off.
+    // shortcut: done list is the 1000 most recent, enough for 8 weeks of one person; query by date if that ever cuts off.
     val done by ui.repo.doneTasks.collectAsStateWithLifecycle()
+    val stored by ui.repo.stored.collectAsStateWithLifecycle()
     val projects by ui.repo.projects.collectAsStateWithLifecycle()
     val rhythms by ui.repo.rhythms.collectAsStateWithLifecycle()
     val events by ui.repo.events.collectAsStateWithLifecycle()
@@ -68,6 +70,7 @@ fun StatsScreen() {
     val weekday = remember(doneDays) { IntArray(7).also { a -> doneDays.filter { it >= thisWeek.minusWeeks(8) }.forEach { a[it.dayOfWeek.value - 1]++ } } }
     val rhythmsWeek = events.count { day(it.value.at) >= thisWeek }
     val month = today.minusDays(30)
+    val openBy = remember(tasks, stored, today) { ui.repo.expand(tasks, stored, today, today).filter { it.value.parentId == null }.groupingBy { it.value.projectId }.eachCount() }
 
     LazyColumn(Modifier.fillMaxSize().background(Ink.night)) {
         item(key = "header") {
@@ -96,11 +99,11 @@ fun StatsScreen() {
                 Bars(weeks.map { it.second }, weeks.mapIndexed { i, w -> "${w.first.dayOfMonth}" + if (i == 0 || weeks[i - 1].first.monthValue != w.first.monthValue) "\n${Dates.monthShort(w.first.monthValue)}" else "" }, highlight = weeks.lastIndex, Modifier.fillMaxWidth().height(150.dp))
             }
         }
-        if (doneDays.isNotEmpty()) item(key = "weekday") {
+        if (weekday.any { it > 0 }) item(key = "weekday") {
             val best = weekday.indices.maxBy { weekday[it] }
             Card(Modifier.padding(top = 10.dp)) {
                 Text("Kiedy kończysz najwięcej", style = MaterialTheme.typography.titleSmall, color = Ink.muted)
-                Text("Najczęściej w ${dayNamesPlural[best]}", style = MaterialTheme.typography.headlineSmall)
+                Text("Najczęściej ${if (best == 1) "we" else "w"} ${dayNamesPlural[best]}", style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.height(14.dp))
                 Bars(weekday.toList(), listOf("pn", "wt", "śr", "cz", "pt", "sb", "nd"), highlight = best, Modifier.fillMaxWidth().height(90.dp), color = Hue.of("periwinkle").color)
             }
@@ -111,7 +114,7 @@ fun StatsScreen() {
             SectionTitle("Projekty", Modifier.padding(horizontal = 22.dp))
             Column(Modifier.padding(horizontal = 16.dp).clip(MaterialTheme.shapes.large).background(Ink.surface1).padding(vertical = 6.dp)) {
                 live.map { p ->
-                    val open = tasks.count { it.value.projectId == p.id && it.value.parentId == null }
+                    val open = openBy[p.id] ?: 0
                     val recent = done.count { it.value.projectId == p.id && (it.value.completedAt?.let(::day) ?: LocalDate.MIN) >= month }
                     Triple(p, open, recent)
                 }.sortedByDescending { it.second + it.third }.forEach { (p, open, recent) ->
@@ -167,8 +170,8 @@ fun StatsScreen() {
             val finished = games.count { it.value.status == GameStatus.COMPLETED && it.value.finishedAt?.let { f -> day(f).year == year } == true }
             val playing = games.count { it.value.status == GameStatus.PLAYING }
             SectionTitle("Reszta", Modifier.padding(horizontal = 22.dp))
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Tile("🛍️", "Zakupy", Modifier.weight(1f), Hue.of("mint")) {
+            Row(Modifier.padding(horizontal = 16.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Tile("🛍️", "Zakupy", Modifier.weight(1f).fillMaxHeight(), Hue.of("mint")) {
                     if (usable == null) Text("Brak salda", style = MaterialTheme.typography.titleMedium, color = Ink.muted)
                     else {
                         Text("$affordable w zasięgu", style = MaterialTheme.typography.titleLarge)
@@ -182,13 +185,13 @@ fun StatsScreen() {
                         }
                     }
                 }
-                Tile("🎮", "Gry", Modifier.weight(1f), Hue.of("lilac")) {
+                Tile("🎮", "Gry", Modifier.weight(1f).fillMaxHeight(), Hue.of("lilac")) {
                     Text("$finished ${Pl.plural(finished.toLong(), "ukończona", "ukończone", "ukończonych")} w $year", style = MaterialTheme.typography.titleLarge)
                     Spacer(Modifier.height(8.dp))
                     Text(if (playing > 0) "W trakcie: $playing" else "Teraz nic nie grasz", style = MaterialTheme.typography.bodySmall, color = Ink.muted)
                 }
             }
-            Spacer(Modifier.height(40.dp))
+            Spacer(Modifier.height(CapsuleClearance))
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
     }
@@ -235,7 +238,7 @@ private fun Bars(values: List<Int>, labels: List<String>, highlight: Int, modifi
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text(labels[i], style = MaterialTheme.typography.labelSmall, color = if (i == highlight) Ink.text else Ink.faint, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(labels[i], style = MaterialTheme.typography.labelSmall, color = if (i == highlight) Ink.text else Ink.faint, minLines = if (labels.any { '\n' in it }) 2 else 1, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
     }

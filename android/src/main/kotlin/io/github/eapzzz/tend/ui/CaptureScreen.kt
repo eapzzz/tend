@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.eapzzz.tend.Tend
 import kotlinx.coroutines.launch
 import tend.core.Task
@@ -26,7 +27,8 @@ import tend.core.Task
 @Composable
 fun CaptureScreen(app: Tend, start: Task, onDone: () -> Unit) {
     val ui = remember { Ui(app, null) }
-    reducedMotionFlag = app.settings.ui.value.reducedMotion
+    val device by app.settings.ui.collectAsStateWithLifecycle()
+    reducedMotionFlag = device.reducedMotion
     val scope = rememberCoroutineScope()
     val shown = remember { Animatable(0f) }
     var full by remember { mutableStateOf<Task?>(null) }

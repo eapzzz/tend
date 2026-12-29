@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Search
@@ -45,6 +46,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -241,16 +243,20 @@ private fun AddGameSheet(existing: List<Entry<Game>>, onDismiss: () -> Unit) {
     var term by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<SteamApp>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
+    var offline by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf(GameStatus.QUEUED) }
     LaunchedEffect(term) {
+        searching = false
+        offline = false
         if (term.trim().length < 2) { results = emptyList(); return@LaunchedEffect }
         delay(350) // wait for typing to pause
         searching = true
-        results = Web.steam(term)
+        val found = Web.steam(term)
+        results = found.orEmpty()
+        offline = found == null
         searching = false
     }
     fun add(title: String, steamId: Long?) {
-        if (steamId != null && existing.any { it.value.steamAppId == steamId }) { ui.toast("$title już jest na liście"); return }
         haptics.confirm()
         ui.launch { ui.repo.saveGame(null, Game(title.trim(), System.currentTimeMillis(), steamAppId = steamId).withStatus(status)) }
         ui.toast(if (status == GameStatus.PLAYING) "Miłej gry: $title" else "W kolejce: $title")
@@ -268,19 +274,24 @@ private fun AddGameSheet(existing: List<Entry<Game>>, onDismiss: () -> Unit) {
             Pill("Gram teraz", selected = status == GameStatus.PLAYING, glyph = "sports_esports") { status = GameStatus.PLAYING }
         }
         results.take(6).forEach { app ->
+            val have = existing.any { it.value.steamAppId == app.id }
             Row(
-                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { add(app.name, app.id) }.padding(vertical = 6.dp, horizontal = 4.dp),
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(enabled = !have) { add(app.name, app.id) }.padding(vertical = 6.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AsyncImage(Steam.header(app.id), null, contentScale = ContentScale.Crop, modifier = Modifier.width(96.dp).height(45.dp).clip(RoundedCornerShape(8.dp)).background(Ink.surface2))
                 Spacer(Modifier.width(12.dp))
-                Text(app.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Icon(Icons.Rounded.Add, "Dodaj", tint = Ink.muted)
+                Column(Modifier.weight(1f)) {
+                    Text(app.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (have) Text("już jest na liście", style = MaterialTheme.typography.bodySmall, color = Ink.muted)
+                }
+                Icon(if (have) Icons.Rounded.Check else Icons.Rounded.Add, if (have) null else "Dodaj", tint = Ink.muted)
             }
         }
+        if (offline) Text("Steam nie odpowiada. Możesz dodać grę bez niego.", style = MaterialTheme.typography.bodySmall, color = Ink.muted, modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
         if (term.isNotBlank()) GroupRow("Dodaj „${term.trim()}” bez Steama", emoji = "✍️", chevron = false, onClick = { add(term, null) })
         else Text(
-            "Okładkę, grafikę i link do sklepu pobiorę ze Steama. Czasy przejścia z HowLongToBeat jeszcze nie działają.",
+            "Okładkę, grafikę i link do sklepu pobiorę ze Steama.",
             style = MaterialTheme.typography.bodySmall, color = Ink.faint,
         )
     }
@@ -323,20 +334,22 @@ fun GameScreen(id: String) {
     val haptics = rememberHaptics()
     val context = LocalContext.current
     val games by ui.repo.games.collectAsStateWithLifecycle()
-    val e = games.firstOrNull { it.id == id } ?: run { ui.back(); return }
+    val e = games.firstOrNull { it.id == id } ?: return Gone(Route.Game(id))
     val latest by rememberUpdatedState(e)
     val g = e.value
     val hue = Hue.auto(e.id)
     var leftOff by remember(id) { mutableStateOf(g.leftOff.orEmpty()) }
     var note by remember(id) { mutableStateOf(g.note.orEmpty()) }
     var burst by remember { mutableIntStateOf(0) }
-    // Typing saves itself shortly after you pause.
-    LaunchedEffect(leftOff, note) {
-        delay(700)
+    var gone by remember { mutableStateOf(false) }
+    fun keepNotes() {
         val cur = latest.value
-        if (leftOff.trim() != cur.leftOff.orEmpty() || note.trim() != cur.note.orEmpty())
-            ui.repo.saveGame(id, cur.copy(leftOff = leftOff.trim().ifBlank { null }, note = note.trim().ifBlank { null }))
+        if (!gone && (leftOff.trim() != cur.leftOff.orEmpty() || note.trim() != cur.note.orEmpty()))
+            ui.launch { ui.repo.saveGame(id, cur.copy(leftOff = leftOff.trim().ifBlank { null }, note = note.trim().ifBlank { null })) }
     }
+    // Typing saves itself shortly after you pause, and at once when you leave.
+    LaunchedEffect(leftOff, note) { delay(700); keepNotes() }
+    DisposableEffect(id) { onDispose { keepNotes() } }
     fun save(change: (Game) -> Game) = ui.launch { ui.repo.saveGame(id, change(latest.value)) }
 
     LazyColumn(Modifier.fillMaxSize().background(Ink.night)) {
@@ -410,6 +423,7 @@ fun GameScreen(id: String) {
                 SoftField(note, { note = it }, "Z kim grać, jakie mody, co sprawdzić…", singleLine = false, accent = hue.color)
                 Spacer(Modifier.height(18.dp))
                 Pill("Usuń z listy", icon = Icons.Rounded.DeleteOutline) {
+                    gone = true
                     ui.launch {
                         ui.repo.deleteGame(e)
                         ui.undoable("Usunięto: ${g.title}") { ui.repo.saveGame(id, g) }

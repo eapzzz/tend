@@ -107,7 +107,7 @@ fun RhythmsScreen() {
                 due > 0 -> "$due ${Pl.plural(due.toLong(), "rzecz", "rzeczy", "rzeczy")} po zwykłym czasie"
                 else -> "Wszystko w swoim rytmie"
             }) {
-                RoundButton("add", size = 44.dp, bg = Tok.accentContainer, tint = Tok.onAccentContainer) { adding = true }
+                RoundButton("add", label = "Nowy rytm", size = 44.dp, bg = Tok.accentContainer, tint = Tok.onAccentContainer) { adding = true }
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -241,7 +241,7 @@ fun RhythmEditSheet(existing: Entry<Rhythm>?, onDismiss: () -> Unit) {
             }
         }
         Text(
-            "Bez powiadomień. Rytm pojawi się po prostu w sekcji „Na radarze”.",
+            "Bez powiadomień. Rytm pojawi się po prostu w planie dnia.",
             style = MaterialTheme.typography.bodySmall, color = Ink.faint, modifier = Modifier.padding(top = 6.dp),
         )
         Spacer(Modifier.height(20.dp))

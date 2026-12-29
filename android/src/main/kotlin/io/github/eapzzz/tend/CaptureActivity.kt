@@ -40,6 +40,13 @@ class CaptureActivity : ComponentActivity() {
         }
     }
 
+    /** Something new was shared while the panel still lay open underneath. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        recreate()
+    }
+
     /** A share's first line is the thought; the rest and links are its notes. */
     private fun start(i: Intent): Task {
         val text = (i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT) ?: i.getCharSequenceExtra(Intent.EXTRA_TEXT))?.toString()?.trim().orEmpty().take(MAX_TEXT)

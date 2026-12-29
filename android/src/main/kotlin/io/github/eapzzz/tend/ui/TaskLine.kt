@@ -97,6 +97,12 @@ class TaskLookup(tasks: List<Entry<Task>>, done: List<Entry<Task>>, projects: Li
     fun glyph(t: Task): String? = t.icon ?: if (t.emoji == null) IconCatalog.guess(t.title) else null
 }
 
+/** For widgets and notifications, which know no projects: a task with no colour takes its project's. Only to draw, never to save. */
+fun List<Entry<Task>>.coloured(projects: List<Entry<Project>>): List<Entry<Task>> {
+    val look = TaskLookup(emptyList(), emptyList(), projects)
+    return map { e -> look.hue(e.value).takeIf { it != Hue.neutral }?.let { e.copy(value = e.value.copy(color = it.name)) } ?: e }
+}
+
 fun hueOf(p: Entry<Project>): Hue = p.value.hue?.let { Hue.of(it) } ?: Hue.auto(p.id)
 
 fun durationLabel(min: Int): String = when {
@@ -238,7 +244,7 @@ fun SwipeRow(shape: Shape, modifier: Modifier = Modifier, onRight: () -> Unit, o
                                 offset.animateTo(width.toFloat(), tween(180))
                                 right()
                                 // Normally the row is gone by now; if it stays (undone, still listed), bring it back.
-                                delay(500); offset.snapTo(0f)
+                                delay(500); offset.animateTo(0f, Motion.spatial())
                             } else {
                                 if (v < -threshold()) left()
                                 offset.animateTo(0f, Motion.fastSpatial())

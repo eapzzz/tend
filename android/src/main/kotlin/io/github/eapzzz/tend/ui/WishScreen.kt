@@ -253,10 +253,12 @@ private fun WishSheet(existing: Entry<Wish>?, balance: BalanceSnapshot?, onClose
     var fetching by remember { mutableStateOf(false) }
     var fetchNote by remember { mutableStateOf<String?>(null) }
     val hue = Hue.of(hueName)
-    val priceMinor = parsePriceMinor(price)
+    val priceMinor = parsePriceMinor(price)?.takeIf { it > 0 }
 
+    /** An address typed without "https://" is still an address. */
+    fun address() = link.trim().let { if (it.isEmpty() || "://" in it) it else "https://$it" }
     fun build() = (w0 ?: Wish(title = "", createdAt = System.currentTimeMillis())).copy(
-        title = title.trim(), priceMinor = priceMinor, currency = currency, link = link.trim().ifBlank { null },
+        title = title.trim().ifEmpty { w0?.title.orEmpty() }, priceMinor = priceMinor, currency = currency, link = address().ifEmpty { null },
         imageUrl = image, emoji = emoji, hue = hueName, note = note.trim().ifBlank { null },
     )
 
@@ -270,8 +272,8 @@ private fun WishSheet(existing: Entry<Wish>?, balance: BalanceSnapshot?, onClose
             if (p == null) { fetchNote = "Sklep nie oddał danych. Wpisz je ręcznie."; return@launch }
             if (title.isBlank()) p.title?.let { title = cleanTitle(it) }
             if (image == null) image = p.imageUrl
-            if (price.isBlank()) p.priceMinor?.let { price = priceText(it) }
-            p.currency?.let { currency = it }
+            // The currency belongs to the page's price, not to one typed by hand.
+            if (price.isBlank()) p.priceMinor?.let { price = priceText(it); currency = p.currency ?: currency }
             val got = listOfNotNull(p.title?.let { "nazwę" }, p.imageUrl?.let { "zdjęcie" }, p.priceMinor?.let { "cenę" })
             fetchNote = if (got.isEmpty()) "Ta strona nie podaje danych produktu. Wpisz je ręcznie." else "Pobrano ${got.joinToString(", ")}."
             if (got.isNotEmpty()) haptics.confirm()
@@ -314,7 +316,7 @@ private fun WishSheet(existing: Entry<Wish>?, balance: BalanceSnapshot?, onClose
                         val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.trim().orEmpty()
                         if (text.startsWith("http")) { link = text; fetch(text) } else fetchNote = "W schowku nie ma linku."
                     }
-                    else -> Pill("Pobierz", hue = hue) { fetch(link) }
+                    else -> Pill("Pobierz", hue = hue) { fetch(address()) }
                 }
             },
         )
@@ -349,7 +351,7 @@ private fun WishSheet(existing: Entry<Wish>?, balance: BalanceSnapshot?, onClose
         SoftField(note, { note = it }, "Rozmiar, kolor, alternatywy…", singleLine = false, accent = hue.color)
 
         Spacer(Modifier.height(20.dp))
-        BigButton(if (existing == null) "Dodaj do listy" else "Zapisz", Modifier.fillMaxWidth(), enabled = title.isNotBlank(), color = hue.color, onColor = Tok.onAccent) {
+        BigButton(if (existing == null) "Dodaj do listy" else "Zapisz", Modifier.fillMaxWidth(), enabled = title.isNotBlank(), color = hue.color, onColor = hue.color.onTone) {
             haptics.confirm()
             ui.launch { ui.repo.saveWish(existing?.id, build()) }
             onClose()
@@ -370,7 +372,7 @@ private fun WishSheet(existing: Entry<Wish>?, balance: BalanceSnapshot?, onClose
                     onClose()
                 }
                 if (link.isNotBlank()) Pill("Otwórz sklep", icon = Icons.Rounded.OpenInNew) {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.trim()))) }
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address()))) }
                 }
                 Pill("Usuń", icon = Icons.Rounded.DeleteOutline) {
                     ui.launch {

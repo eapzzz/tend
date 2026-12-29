@@ -8,7 +8,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.lifecycle.lifecycleScope
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.eapzzz.tend.ui.Shell
@@ -40,7 +39,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         val app = application as Tend
-        if (app.settings.server.value != null) lifecycleScope.launch { app.sync.sync() }
+        if (app.settings.server.value != null) app.scope.launch { app.sync.sync() }
     }
 
     companion object {

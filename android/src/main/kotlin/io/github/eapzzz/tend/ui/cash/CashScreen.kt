@@ -318,7 +318,11 @@ internal fun CashScreen(nav: MiniNav) {
     fun stopFlight() {
         flying?.cancel()
         sheet.go(Rest.HALF)
-        control.lean(choice.tilted, if (calm) 0 else 500)
+        // Back to the whole walk instead of the middle of a street.
+        val s = shown?.point; val o = origin
+        edges()
+        if (s != null && o != null) control.frame(listOf(o.lat to o.lon, s.lat to s.lon), if (calm) 0 else 800, with(density) { 68.dp.roundToPx() }, choice.tilted)
+        else control.lean(choice.tilted, if (calm) 0 else 500)
     }
     /** The owner looks at another area than the one the list is about. */
     val elsewhere = remember(control.rested, control.moved, origin) {

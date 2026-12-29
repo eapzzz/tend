@@ -42,7 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.eapzzz.tend.data.Entry
-import java.time.LocalTime
+import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.delay
 import tend.core.Task
 
@@ -58,11 +59,15 @@ fun FocusScreen(entry: Entry<Task>, onClose: () -> Unit) {
     val done by ui.repo.doneTasks.collectAsStateWithLifecycle()
     val projects by ui.repo.projects.collectAsStateWithLifecycle()
     val look = remember(tasks, done, projects) { TaskLookup(tasks, done, projects) }
-    val t = (tasks + done).firstOrNull { it.id == entry.id }?.value ?: entry.value
+    val current = (tasks + done).filter { it.id == entry.id }.maxByOrNull { it.updatedAt } ?: entry
+    val t = current.value
     val color = taskColor(look, t)
     val start = Dates.minutesOf(t.plannedTime ?: "00:00") * 60
     val end = start + (t.durationMin ?: 0) * 60
-    val nowSec by produceState(LocalTime.now().toSecondOfDay()) { while (true) { delay(1000); value = LocalTime.now().toSecondOfDay() } }
+    // Counted from the task's own midnight, so a late evening can run past it.
+    val midnight = (Dates.parse(t.plannedDate) ?: Dates.today()).atStartOfDay()
+    fun clock() = ChronoUnit.SECONDS.between(midnight, LocalDateTime.now()).toInt()
+    val nowSec by produceState(clock(), midnight) { while (true) { value = clock(); delay(1000) } }
     val left = (end - nowSec).coerceAtLeast(0)
     val progress = if (end > start) ((nowSec - start).toFloat() / (end - start)).coerceIn(0f, 1f) else 1f
     var panel by remember { mutableStateOf<String?>(null) }
@@ -77,7 +82,7 @@ fun FocusScreen(entry: Entry<Task>, onClose: () -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Fokus", style = Ty.navTitle, color = ink, modifier = Modifier.weight(1f).padding(start = 6.dp))
-                GlassCircle("close", 44.dp, tint = ink) { onClose() }
+                GlassCircle("close", 44.dp, tint = ink, label = "Zamknij") { onClose() }
             }
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 // A wavy ring that fills to the end of the task, around a slowly turning cookie with the icon.
@@ -115,8 +120,7 @@ fun FocusScreen(entry: Entry<Task>, onClose: () -> Unit) {
                     )
                 }
                 CheckRing(color, t.completedAt != null, 26.dp) { d ->
-                    val e = (tasks + done).firstOrNull { it.id == entry.id } ?: entry
-                    ui.launch { ui.repo.setDone(e, d) }
+                    ui.launch { ui.repo.setDone(current, d) }
                     if (d) haptics.complete()
                 }
             }
@@ -145,8 +149,7 @@ fun FocusScreen(entry: Entry<Task>, onClose: () -> Unit) {
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
                         haptics.tick()
-                        val e = (tasks + done).firstOrNull { it.id == entry.id } ?: entry
-                        ui.launch { ui.repo.saveTask(e.id, e.value.copy(checklist = e.value.checklist.map { if (it.id == c.id) it.copy(done = !it.done) else it })) }
+                        ui.launch { ui.repo.saveTask(current.id, t.copy(checklist = t.checklist.map { if (it.id == c.id) it.copy(done = !it.done) else it })) }
                     }.padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

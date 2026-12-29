@@ -7,6 +7,7 @@ import androidx.glance.appwidget.updateAll
 import io.github.eapzzz.tend.Tend
 import io.github.eapzzz.tend.data.Entry
 import io.github.eapzzz.tend.data.blocks
+import io.github.eapzzz.tend.ui.coloured
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.delay
@@ -41,7 +42,7 @@ object Widgets {
         val today = LocalDate.now()
         val time = LocalTime.now()
         val (entries, prefs) = app.repo.planNow(today, today)
-        val all = entries + app.settings.feed.value.blocks(prefs.school)
+        val all = entries.coloured(app.repo.projectsNow()) + app.settings.feed.value.blocks(prefs.school)
         val byId = all.associateBy { it.id }
         val glance = NextUp.glance(all.map { it.id to it.value }, today.toKotlinLocalDate(), time.hour * 60 + time.minute)
         val ui = app.settings.ui.value

@@ -1,6 +1,7 @@
 package io.github.eapzzz.tend.notify
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -18,6 +19,7 @@ import io.github.eapzzz.tend.MainActivity
 import io.github.eapzzz.tend.R
 import io.github.eapzzz.tend.Tend
 import io.github.eapzzz.tend.data.blocks
+import io.github.eapzzz.tend.ui.coloured
 import io.github.eapzzz.tend.widget.Widgets
 import java.time.LocalDate
 import kotlinx.coroutines.launch
@@ -43,6 +45,7 @@ import tend.core.Task
  * what came due since the last run, shows or clears the running task, and sets one exact alarm
  * for the next moment that matters. Any change to the tasks simply runs it again.
  */
+@SuppressLint("MissingPermission") // every notification asks allowed() first
 object Reminders {
     private const val ALERTS = "alerts"
     private const val LIVE = "live"
@@ -83,13 +86,17 @@ object Reminders {
         val today = LocalDate.now()
         val (entries, shared) = app.repo.planNow(today.minusDays(1), today.plusDays(2))
         val feed = app.settings.feed.value
-        val plan = (entries + feed.blocks(shared.school)).map { it.id to it.value }
+        val plan = (entries.coloured(app.repo.projectsNow()) + feed.blocks(shared.school)).map { it.id to it.value }
         val device = app.settings.ui.value
         val sp = app.getSharedPreferences("reminders", Context.MODE_PRIVATE)
         // Catch up on alerts missed while the phone slept or the app was updated, but not old ones.
         val last = sp.getLong("last", now).coerceIn(now - 10 * 60_000L, now)
         val until = now + 5_000L
         if (device.alerts) Alerts.upcoming(plan, shared.defaultAlerts, zone, last, until).filter { !it.boundary }.forEach { post(app, it) }
+        // Finished, deleted or missed elsewhere: its alert has nothing left to say.
+        val open = plan.mapTo(HashSet()) { "alert:${it.first}" }
+        val nm = app.getSystemService(NotificationManager::class.java)
+        nm.activeNotifications.mapNotNull { it.tag }.filter { it.startsWith("alert:") && it !in open }.forEach { nm.cancel(it, 0) }
         val notes = notes(app, entries.map { it.value }, shared, feed, today, zone)
         notes.lastOrNull { it.first in (last + 1)..until }?.let { (_, note) -> note()?.let { note(app, it) } }
         sp.edit().putLong("last", until).apply()

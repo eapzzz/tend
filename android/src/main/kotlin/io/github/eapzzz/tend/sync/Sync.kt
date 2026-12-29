@@ -15,6 +15,9 @@ import io.github.eapzzz.tend.data.Repo
 import io.github.eapzzz.tend.data.ServerConfig
 import io.github.eapzzz.tend.data.Settings
 import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.ConnectException
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,15 +45,26 @@ class SyncClient(private val repo: Repo, private val settings: Settings) {
     suspend fun sync(): Result<Unit> = lock.withLock {
         val server = settings.server.value ?: return Result.failure(IllegalStateException("Brak serwera w ustawieniach"))
         settings.status.value = settings.status.value.copy(running = true)
-        val result = withContext(Dispatchers.IO) { runCatching { push(server); pull(server); fetchBalance(server); fetchDay(server) } }
-        val now = System.currentTimeMillis()
-        if (result.isSuccess) settings.markSynced(now)
-        settings.status.value = settings.status.value.copy(
-            running = false,
-            lastSuccess = if (result.isSuccess) now else settings.status.value.lastSuccess,
-            error = result.exceptionOrNull()?.let { it.message ?: it::class.simpleName },
-        )
-        result
+        try {
+            val result = withContext(Dispatchers.IO) { runCatching { push(server); pull(server); fetchBalance(server); fetchDay(server) } }
+            val now = System.currentTimeMillis()
+            if (result.isSuccess) settings.markSynced(now)
+            settings.status.value = settings.status.value.copy(
+                lastSuccess = if (result.isSuccess) now else settings.status.value.lastSuccess,
+                error = result.exceptionOrNull()?.let(::words),
+            )
+            result
+        } finally {
+            // Also when Android stops the sync halfway.
+            settings.status.value = settings.status.value.copy(running = false)
+        }
+    }
+
+    /** What went wrong, for the owner; the network's own messages are in English. */
+    private fun words(e: Throwable): String = when (e) {
+        is UnknownHostException, is ConnectException -> "Nie widzę serwera. Sprawdź internet i adres."
+        is InterruptedIOException -> "Serwer nie odpowiada."
+        else -> e.message ?: e::class.simpleName.orEmpty()
     }
 
     private suspend fun push(server: ServerConfig) {
@@ -107,11 +121,11 @@ class SyncClient(private val repo: Repo, private val settings: Settings) {
             if (json != null) post(json.toRequestBody("application/json".toMediaType()))
         }.build()
         http.newCall(req).execute().use { res ->
-            if (res.code == 401 || res.code == 403) throw IOException("Brak dostępu (${res.code}) — sprawdź token Cloudflare Access")
+            if (res.code == 401 || res.code == 403) throw IOException("Brak dostępu (${res.code}). Sprawdź token Cloudflare Access.")
             if (!res.isSuccessful) throw IOException("Serwer odpowiedział ${res.code}")
             val type = res.header("Content-Type").orEmpty()
             // Cloudflare's login page instead of JSON means the service token was not accepted.
-            if (!type.contains("json")) throw IOException("Nieoczekiwana odpowiedź — czy token Access jest poprawny?")
+            if (!type.contains("json")) throw IOException("Nieoczekiwana odpowiedź. Czy token Access jest poprawny?")
             return res.body.string()
         }
     }

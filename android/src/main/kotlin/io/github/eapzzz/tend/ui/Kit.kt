@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -106,10 +107,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.temporal.TemporalAdjusters
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.flow.first
@@ -514,63 +513,41 @@ private val monthsNom = listOf("styczeń", "luty", "marzec", "kwiecień", "maj",
 private val weekLetters = listOf("pn", "wt", "śr", "cz", "pt", "sb", "nd")
 
 /**
- * Date chooser used for plans and deadlines: quick choices first (that is what you pick 90% of
- * the time), then a swipeable month with dots on days that already have something.
+ * Chooses a day that has already been: the recent ones first, then a swipeable month with dots
+ * on [busy] days.
  */
 @Composable
-fun DateSheet(
-    title: String,
-    initial: LocalDate?,
-    busy: Map<LocalDate, Int> = emptyMap(),
-    allowNone: Boolean = true,
-    accent: Color = Ink.marigold,
-    onDismiss: () -> Unit,
-    onPick: (LocalDate?) -> Unit,
-) {
+fun PastDaySheet(title: String, busy: Map<LocalDate, Int>, accent: Color, onDismiss: () -> Unit, onPick: (LocalDate) -> Unit) {
     val haptics = rememberHaptics()
     val today = Dates.today()
+    fun pick(d: LocalDate) { haptics.confirm(); onPick(d); onDismiss() }
     TendSheet(onDismiss) {
         Text(title, style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(14.dp))
-        val saturday = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY))
-        val monday = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY))
-        val quick = listOfNotNull(
-            Triple("☀️", "Dziś", today),
-            Triple("🌅", "Jutro", today.plusDays(1)),
-            Triple("🛋️", if (today.dayOfWeek >= DayOfWeek.SATURDAY) "Ten weekend" else "Weekend", saturday),
-            Triple("📅", "Przyszły tydzień", monday),
-        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            quick.forEach { (e, label, d) ->
-                val on = d == initial
+            listOf("Dziś" to 0L, "Wczoraj" to 1L, "Przedwczoraj" to 2L, "Tydzień temu" to 7L).forEach { (label, ago) ->
+                val d = today.minusDays(ago)
                 Column(
-                    Modifier.weight(1f).clip(MaterialTheme.shapes.medium).background(if (on) accent.copy(alpha = 0.22f) else Ink.surface2)
-                        .pressable { haptics.confirm(); onPick(d); onDismiss() }.padding(vertical = 12.dp),
+                    Modifier.weight(1f).clip(MaterialTheme.shapes.medium).background(Ink.surface2).pressable { pick(d) }.padding(vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(e, fontSize = 22.sp)
-                    Spacer(Modifier.height(4.dp))
-                    Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1)
+                    Text(label, style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp), textAlign = TextAlign.Center, maxLines = 1, autoSize = TextAutoSize.StepBased(8.sp, 11.5.sp))
+                    Spacer(Modifier.height(2.dp))
                     Text(Dates.dayShort(d), style = MaterialTheme.typography.labelSmall, color = Ink.muted)
                 }
             }
         }
         Spacer(Modifier.height(16.dp))
-        MonthCalendar(initial ?: today, initial, busy, accent) { haptics.confirm(); onPick(it); onDismiss() }
-        if (allowNone && initial != null) {
-            Spacer(Modifier.height(12.dp))
-            Pill("Bez daty", icon = Icons.Rounded.Check.takeIf { false }, onClick = { haptics.tick(); onPick(null); onDismiss() })
-        }
+        MonthCalendar(today, busy, accent) { pick(it) }
     }
 }
 
 @Composable
-fun MonthCalendar(start: LocalDate, selected: LocalDate?, busy: Map<LocalDate, Int>, accent: Color, onPick: (LocalDate) -> Unit) {
-    val origin = remember { YearMonth.from(start) }
-    val pager = rememberPagerState(initialPage = 120) { 240 }
+private fun MonthCalendar(today: LocalDate, busy: Map<LocalDate, Int>, accent: Color, onPick: (LocalDate) -> Unit) {
+    val origin = remember { YearMonth.from(today) }
+    val pager = rememberPagerState(initialPage = 120) { 121 }
     val scope = rememberCoroutineScope()
     val month = origin.plusMonths((pager.currentPage - 120).toLong())
-    val today = Dates.today()
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("${monthsNom[month.monthValue - 1].replaceFirstChar { it.uppercase() }} ${month.year}", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(start = 4.dp))
         IconButton(onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }) { Icon(Icons.Rounded.ChevronLeft, "Poprzedni miesiąc", tint = Ink.muted) }
@@ -592,23 +569,21 @@ fun MonthCalendar(start: LocalDate, selected: LocalDate?, busy: Map<LocalDate, I
                         Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp), contentAlignment = Alignment.Center) {
                             if (dayNum in 1..ym.lengthOfMonth()) {
                                 val d = ym.atDay(dayNum)
-                                val on = d == selected
-                                val past = d.isBefore(today)
+                                val ahead = d.isAfter(today)
                                 Box(
                                     Modifier.fillMaxWidth().aspectRatio(1f).clip(CircleShape)
-                                        .background(if (on) accent else Color.Transparent)
-                                        .then(if (d == today && !on) Modifier.border(1.5.dp, accent.copy(alpha = 0.7f), CircleShape) else Modifier)
-                                        .clickable { onPick(d) },
+                                        .then(if (d == today) Modifier.border(1.5.dp, accent.copy(alpha = 0.7f), CircleShape) else Modifier)
+                                        .clickable(enabled = !ahead) { onPick(d) },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
                                         "$dayNum",
                                         style = MaterialTheme.typography.bodyLarge,
-                                        color = when { on -> Ink.night; past -> Ink.faint; else -> Ink.text },
+                                        color = if (ahead) Ink.faint.copy(alpha = 0.5f) else Ink.text,
                                     )
                                     val n = busy[d] ?: 0
-                                    if (n > 0 && !on) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        repeat(minOf(n, 3)) { Box(Modifier.size(3.5.dp).clip(CircleShape).background(Ink.muted)) }
+                                    if (n > 0) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        repeat(minOf(n, 3)) { Box(Modifier.size(3.5.dp).clip(CircleShape).background(accent)) }
                                     }
                                 }
                             }

@@ -6,6 +6,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -43,6 +47,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
 import java.time.LocalDate
@@ -57,7 +62,7 @@ fun RhythmScreen(id: String) {
     val haptics = rememberHaptics()
     val rhythms by ui.repo.rhythms.collectAsStateWithLifecycle()
     val allEvents by ui.repo.events.collectAsStateWithLifecycle()
-    val r = rhythms.firstOrNull { it.id == id } ?: run { ui.back(); return }
+    val r = rhythms.firstOrNull { it.id == id } ?: return Gone(Route.Rhythm(id))
     val events = allEvents.filter { it.value.rhythmId == id }.sortedByDescending { it.value.at }
     val zone = ZoneId.systemDefault()
     val s = remember(events) { Rhythms.summarize(events.map { it.value.at }) }
@@ -85,7 +90,7 @@ fun RhythmScreen(id: String) {
             item(key = "head") {
                 DetailHeader { RoundIcon(Icons.Rounded.Edit, "Edytuj", bg = Ink.surface2.copy(alpha = 0.7f)) { editing = true } }
                 Column(Modifier.padding(horizontal = 22.dp)) {
-                    EmojiTile(r.value.emoji, hue, 72.dp)
+                    EmojiTile(r.value.emoji, hue, 72.dp, name = r.value.name)
                     Spacer(Modifier.height(14.dp))
                     Text(r.value.name, style = MaterialTheme.typography.headlineLarge)
                     Row(verticalAlignment = Alignment.Bottom) {
@@ -95,12 +100,12 @@ fun RhythmScreen(id: String) {
                     Spacer(Modifier.height(16.dp))
                     Box(contentAlignment = Alignment.Center) {
                         Burst(burst, hue.color, Modifier.fillMaxWidth().height(80.dp))
-                        BigButton("Zrobione dziś", Modifier.fillMaxWidth(), color = hue.color, onColor = Tok.onAccent) { log(LocalDate.now(), "Zapisano") }
+                        BigButton("Zrobione dziś", Modifier.fillMaxWidth(), color = hue.color, onColor = hue.color.onTone) { log(LocalDate.now(), "Zapisano") }
                     }
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Pill("Wczoraj", emoji = "↩️") { log(LocalDate.now().minusDays(1), "Wczoraj") }
-                        Pill("Inny dzień", emoji = "📅") { picking = true }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Pill("Wczoraj") { log(LocalDate.now().minusDays(1), "Wczoraj") }
+                        Pill("Inny dzień") { picking = true }
                         Pill("Na dziś", icon = Icons.Rounded.EventAvailable) {
                             ui.launch { ui.repo.planRhythm(r, LocalDate.now()) }
                             ui.toast("Dodano do planu na dziś. Odhaczenie zapisze rytm.")
@@ -109,10 +114,10 @@ fun RhythmScreen(id: String) {
                 }
             }
             item(key = "stats") {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 18.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Stat("Razem", "${s.count}", Pl.plural(s.count.toLong(), "raz", "razy", "razy"), hue, Modifier.weight(1f))
-                    Stat("Zwykle", s.typicalDays?.let { if (it.first == it.last) "${it.first}" else "${it.first}–${it.last}" } ?: "—", "dni przerwy", hue, Modifier.weight(1f))
-                    Stat("Najdłużej", gaps.maxOrNull()?.toString() ?: "—", "dni przerwy", hue, Modifier.weight(1f))
+                    Stat("Zwykle", s.typicalDays?.let { if (it.first == it.last) "${it.first}" else "${it.first}–${it.last}" } ?: "—", if (s.typicalDays?.last == 1) "dzień przerwy" else "dni przerwy", hue, Modifier.weight(1f))
+                    Stat("Najdłużej", gaps.maxOrNull()?.toString() ?: "—", if (gaps.maxOrNull() == 1) "dzień przerwy" else "dni przerwy", hue, Modifier.weight(1f))
                 }
             }
             item(key = "heat") {
@@ -161,16 +166,16 @@ fun RhythmScreen(id: String) {
         }
     }
     if (editing) RhythmEditSheet(r, onDismiss = { editing = false })
-    if (picking) DateSheet("Kiedy to było?", null, allowNone = false, accent = hue.color, onDismiss = { picking = false }) { d ->
-        d?.let { log(it, Dates.short(it).replaceFirstChar { c -> c.uppercase() }) }
+    if (picking) PastDaySheet("Kiedy to było?", days.groupingBy { it }.eachCount(), hue.color, onDismiss = { picking = false }) { d ->
+        log(d, Dates.short(d).replaceFirstChar { c -> c.uppercase() })
     }
 }
 
 @Composable
 fun Stat(label: String, value: String, unit: String, hue: Hue, modifier: Modifier = Modifier) {
-    Column(modifier.clip(MaterialTheme.shapes.large).background(Ink.surface1).padding(14.dp)) {
+    Column(modifier.fillMaxHeight().clip(MaterialTheme.shapes.large).background(Ink.surface1).padding(14.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = Ink.muted)
-        Text(value, style = MaterialTheme.typography.displaySmall, color = hue.color)
+        Text(value, style = MaterialTheme.typography.displaySmall, color = hue.color, maxLines = 1, autoSize = TextAutoSize.StepBased(16.sp, MaterialTheme.typography.displaySmall.fontSize))
         Text(unit, style = MaterialTheme.typography.bodySmall, color = Ink.faint)
     }
 }
@@ -224,14 +229,15 @@ private fun GapBars(gaps: List<Int>, typical: IntRange?, hue: Hue) {
                     drawRect(hue.color.copy(alpha = 0.12f), Offset(0f, top), Size(size.width, (bottom - top).coerceAtLeast(2f)))
                 }
                 val slot = size.width / gaps.size
+                val wide = minOf(slot * 0.6f, 32.dp.toPx())
                 gaps.forEachIndexed { i, g ->
                     val h = size.height * (g / max).coerceAtLeast(0.03f)
-                    drawRoundRect(hue.color.copy(alpha = if (i == gaps.lastIndex) 1f else 0.6f), Offset(i * slot + slot * 0.2f, size.height - h), Size(slot * 0.6f, h), CornerRadius(slot * 0.3f))
+                    drawRoundRect(hue.color.copy(alpha = if (i == gaps.lastIndex) 1f else 0.6f), Offset(i * slot + (slot - wide) / 2, size.height - h), Size(wide, h), CornerRadius(wide / 2))
                 }
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                listOfNotNull("najkrócej ${gaps.min()} ${Pl.plural(gaps.min().toLong(), "dzień", "dni", "dni")}", "najdłużej ${gaps.max()} dni", typical?.let { "pas = zwykle" }).joinToString(", "),
+                listOfNotNull("najkrócej ${Pl.days(gaps.min().toLong())}", "najdłużej ${Pl.days(gaps.max().toLong())}", typical?.let { "pas = zwykle" }).joinToString(", "),
                 style = MaterialTheme.typography.bodySmall, color = Ink.muted,
             )
         }

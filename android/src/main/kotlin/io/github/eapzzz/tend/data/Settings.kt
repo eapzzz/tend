@@ -34,7 +34,7 @@ data class Prefs(
     val keepManualSchool: Boolean = false,
     val haptics: Boolean = true,
     val reducedMotion: Boolean = false,
-    /** The small burst and "day done" card. */
+    /** The small burst when something gets done. */
     val celebrate: Boolean = true,
     val startTab: String = "TASKS",
     val showDoneInPlan: Boolean = true,

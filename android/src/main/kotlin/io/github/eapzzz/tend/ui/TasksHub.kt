@@ -123,7 +123,7 @@ fun TasksHub(state: TasksState, onSearch: () -> Unit) {
                     )
                 }
             }
-            RoundButton("search", size = 48.dp, onClick = onSearch)
+            RoundButton("search", size = 48.dp, label = "Szukaj", onClick = onSearch)
         }
         LazyRow(Modifier.padding(top = 14.dp, bottom = 14.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(HubView.entries, key = { it.name }) { v ->

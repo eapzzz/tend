@@ -21,8 +21,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,7 +93,8 @@ class Ui(val app: Tend, private val snackbar: SnackbarHostState?) {
     }
 
     /** Marks a task done and offers to take it back. */
-    fun finish(e: Entry<Task>) {
+    fun finish(shown: Entry<Task>) {
+        val e = repo.occurrence(shown)
         launch { repo.setDone(e, true) }
         undoable("Zrobione: ${e.value.title}") { repo.setDone(e.copy(value = e.value.copy(completedAt = 1)), false) }
     }
@@ -132,6 +135,13 @@ class Ui(val app: Tend, private val snackbar: SnackbarHostState?) {
 
 val LocalUi = staticCompositionLocalOf<Ui> { error("Ui not provided") }
 
+/** Shown by a detail screen whose record is gone: it leaves by itself, once, and takes no other screen with it. */
+@Composable
+fun Gone(route: Route) {
+    val ui = LocalUi.current
+    LaunchedEffect(route) { ui.stack.remove(route) }
+}
+
 /** Space under lists so the last row clears the floating capsule. */
 val CapsuleClearance = 112.dp
 
@@ -147,7 +157,7 @@ fun TabHeader(title: String, subtitle: String?, actions: @Composable () -> Unit 
     val ui = LocalUi.current
     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 10.dp)) {
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (ui.stack.isNotEmpty() || isGrown()) Box(Modifier.offset(x = (-4).dp).grownIcon()) { RoundButton("arrow_back", size = 44.dp) { ui.back() } }
+            if (ui.stack.isNotEmpty() || isGrown()) Box(Modifier.offset(x = (-4).dp).grownIcon()) { RoundButton("arrow_back", size = 44.dp, label = "Wstecz") { ui.back() } }
             Spacer(Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
         }
@@ -164,7 +174,7 @@ fun DetailHeader(title: String? = null, actions: @Composable () -> Unit = {}) {
         Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RoundButton("arrow_back", size = 44.dp) { ui.back() }
+        RoundButton("arrow_back", size = 44.dp, label = "Wstecz") { ui.back() }
         if (title != null) Text(title, style = Ty.navTitle, modifier = Modifier.weight(1f).padding(start = 14.dp))
         else Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
@@ -178,7 +188,13 @@ object Dates {
     private val monthsGen = listOf("stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia")
     private val monthsNom = listOf("styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień")
 
-    fun today(): LocalDate = LocalDate.now()
+    private val turn = mutableStateOf(LocalDate.now())
+
+    /** Today; read while composing, it also redraws the screen when a new day begins. */
+    fun today(): LocalDate { turn.value; return LocalDate.now() }
+
+    /** Tells the screens that the day may have changed; returns the day they were showing. */
+    fun turnPage(): LocalDate = turn.value.also { turn.value = LocalDate.now() }
 
     /** "dziś", "jutro", "pt 11 gru", "12 mar 2027". */
     fun short(d: LocalDate, today: LocalDate = today()): String = when (d) {

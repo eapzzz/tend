@@ -96,14 +96,20 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.eapzzz.tend.MainActivity
 import io.github.eapzzz.tend.Tend
 import io.github.eapzzz.tend.data.Entry
 import io.github.eapzzz.tend.ui.mini.MiniApps
 import io.github.eapzzz.tend.ui.mini.MiniHost
+import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import tend.core.Game
@@ -229,9 +235,20 @@ fun Shell(app: Tend, asked: MutableStateFlow<String?>) {
         adding = d
         shellScope.launch { popping.snapTo(0f); popping.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 480f)) }
     }
-    ui.openTask = { e -> if (School.isBlock(e.id)) school = Dates.parse(e.value.plannedDate) else openEditor(EditTarget.Existing(e)) }
+    ui.openTask = { e -> if (School.isBlock(e.id)) school = Dates.parse(e.value.plannedDate) else openEditor(EditTarget.Existing(ui.repo.occurrence(e))) }
     ui.focus = { focusing = it }
     ui.whatNow = { choosing = true }
+    // The app often lies open or in the background overnight; whoever looked at today wakes up on the new one.
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                val was = Dates.turnPage()
+                if (tasksState.day == was) tasksState.day = Dates.today()
+                delay(Duration.between(LocalDateTime.now(), LocalDate.now().plusDays(1).atStartOfDay()).toMillis() + 500)
+            }
+        }
+    }
     val recede = opening.value
     val show by asked.collectAsStateWithLifecycle()
     LaunchedEffect(show) {
@@ -379,7 +396,7 @@ fun Shell(app: Tend, asked: MutableStateFlow<String?>) {
 
             school?.let { d -> SchoolSheet(d) { school = null } }
 
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (mini != null) 10.dp else 96.dp)) { data ->
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (mini != null) 10.dp else if (choosing) 146.dp else 96.dp)) { data ->
                 Row(
                     Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.inverseSurface)
                         .padding(start = 18.dp, end = 6.dp).height(52.dp),

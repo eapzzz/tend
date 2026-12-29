@@ -85,7 +85,7 @@ fun SheetTitle(title: String, onClose: () -> Unit) {
     val close = LocalSheetClose.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = Ty.navTitle, modifier = Modifier.weight(1f))
-        RoundButton("close") { close(); onClose() }
+        RoundButton("close", label = "Zamknij") { close(); onClose() }
     }
     Spacer(Modifier.height(16.dp))
 }
@@ -106,12 +106,12 @@ fun RoundButton(glyph: String, size: Dp = 40.dp, bg: Color = Tok.control, tint: 
 
 /** Round buttons on a coloured header (✕, ···, palette). */
 @Composable
-fun GlassCircle(glyph: String, size: Dp = 44.dp, modifier: Modifier = Modifier, tint: Color = Color.White, onClick: () -> Unit) {
+fun GlassCircle(glyph: String, size: Dp = 44.dp, modifier: Modifier = Modifier, tint: Color = Color.White, label: String? = null, onClick: () -> Unit) {
     val haptics = rememberHaptics()
     Box(
         modifier.size(size).clip(CircleShape).background(tint.copy(alpha = 0.16f)).clickable { haptics.tick(); onClick() },
         contentAlignment = Alignment.Center,
-    ) { Glyph(glyph, size = size * 0.52f, tint = tint) }
+    ) { Glyph(glyph, size = size * 0.52f, tint = tint, contentDescription = label) }
 }
 
 /** The big filled button ("Dalej", "Utwórz zadanie"); its corners tighten under the finger. */

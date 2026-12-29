@@ -29,12 +29,13 @@ object Web {
         }.getOrNull()
     }
 
-    suspend fun steam(term: String): List<SteamApp> = withContext(Dispatchers.IO) {
+    /** Null when Steam did not answer, so the screen can say so instead of showing no games. */
+    suspend fun steam(term: String): List<SteamApp>? = withContext(Dispatchers.IO) {
         if (term.isBlank()) return@withContext emptyList()
         runCatching {
             http.newCall(Request.Builder().url(Steam.searchUrl(term.trim())).header("User-Agent", UA).build()).execute().use { res ->
-                if (res.isSuccessful) Steam.parseSearch(res.body.string()) else emptyList()
+                if (res.isSuccessful) Steam.parseSearch(res.body.string()) else null
             }
-        }.getOrDefault(emptyList())
+        }.getOrNull()
     }
 }

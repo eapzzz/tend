@@ -48,7 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.eapzzz.tend.ui.mini.MiniApps
 import java.time.ZoneId
 import tend.core.GameStatus
-import tend.core.coverage
+import tend.core.Pl
 
 /** Więcej: the parts of Tend that are not daily planning, as big tonal cards with a live line each. */
 @Composable
@@ -59,9 +59,11 @@ fun MoreScreen(onSearch: () -> Unit = {}) {
     val projects by ui.repo.projects.collectAsStateWithLifecycle()
     val done by ui.repo.doneTasks.collectAsStateWithLifecycle()
     val balance by ui.app.sync.balance.collectAsStateWithLifecycle()
-    val weekStart = remember { Dates.today().minusDays((Dates.today().dayOfWeek.value - 1).toLong()).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() }
+    val today = Dates.today()
+    val weekStart = today.minusDays((today.dayOfWeek.value - 1).toLong()).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
-    val affordable = wishes.count { coverage(it.value.priceMinor, balance?.balanceMinor)?.affordable == true }
+    val affordable = usableBalance(balance).let { b -> wishes.count { coverageFor(it.value, b)?.affordable == true } }
+    val queued = games.count { it.value.status == GameStatus.QUEUED }
     val playing = games.filter { it.value.status == GameStatus.PLAYING }
     val doneThisWeek = done.count { (it.value.completedAt ?: 0) >= weekStart }
     val activeProjects = projects.count { !it.value.archived }
@@ -84,9 +86,9 @@ fun MoreScreen(onSearch: () -> Unit = {}) {
         Spacer(Modifier.height(18.dp))
         val tiles = listOf(
             Tile("Zakupy", "shopping_bag", MaterialShapes.Cookie9Sided, Hue.of("coral").color, when { wishes.isEmpty() -> "Lista życzeń"; affordable > 0 -> "Stać cię na $affordable z ${wishes.size}"; else -> "${wishes.size} na liście" }, Route.Wishes),
-            Tile("Gry", "sports_esports", MaterialShapes.Clover4Leaf, Hue.of("deepblue").color, playing.firstOrNull()?.let { "Grasz: ${it.value.title}" } ?: if (games.isEmpty()) "Co grasz i co czeka" else "${games.count { it.value.status == GameStatus.QUEUED }} czeka", Route.Games),
-            Tile("Wgląd", "insights", MaterialShapes.Sunny, Hue.of("leaf").color, if (doneThisWeek == 0) "Jak ci idzie" else "$doneThisWeek zrobione w tym tygodniu", Route.Stats),
-            Tile("Projekty", "folder", MaterialShapes.Pentagon, Hue.of("marigold").color, if (activeProjects == 0) "Długie plany" else tend.core.Pl.plural(activeProjects.toLong(), "projekt", "projekty", "projektów").let { "$activeProjects $it" }, Route.Projects),
+            Tile("Gry", "sports_esports", MaterialShapes.Clover4Leaf, Hue.of("deepblue").color, playing.firstOrNull()?.let { "Grasz: ${it.value.title}" } ?: if (games.isEmpty()) "Co grasz i co czeka" else "$queued ${Pl.plural(queued.toLong(), "czeka", "czekają", "czeka")}", Route.Games),
+            Tile("Wgląd", "insights", MaterialShapes.Sunny, Hue.of("leaf").color, if (doneThisWeek == 0) "Jak ci idzie" else "$doneThisWeek ${Pl.plural(doneThisWeek.toLong(), "zrobione", "zrobione", "zrobionych")} w tym tygodniu", Route.Stats),
+            Tile("Projekty", "folder", MaterialShapes.Pentagon, Hue.of("marigold").color, if (activeProjects == 0) "Długie plany" else Pl.plural(activeProjects.toLong(), "projekt", "projekty", "projektów").let { "$activeProjects $it" }, Route.Projects),
         ) + MiniApps.all.map { Tile(it.title, it.glyph, it.shape, it.hue, it.line(ui.app), Route.Mini(it.id)) }
         tiles.chunked(2).forEachIndexed { row, pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

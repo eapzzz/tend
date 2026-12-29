@@ -128,6 +128,7 @@ import androidx.graphics.shapes.Morph
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.eapzzz.tend.data.Entry
 import io.github.eapzzz.tend.data.blocks
+import io.github.eapzzz.tend.data.newest
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -148,6 +149,7 @@ import kotlinx.datetime.toKotlinTimeZone
 import tend.core.Day
 import tend.core.DayFeed
 import tend.core.Freq
+import tend.core.Pl
 import tend.core.Repeat
 import tend.core.Rhythm
 import tend.core.Rhythms
@@ -227,6 +229,22 @@ fun rememberNow(): Int {
     return v
 }
 
+/** Everything with a place between [from] and [to]: open tasks, occurrences of series, finished ones and school. */
+@Composable
+private fun rememberShown(from: LocalDate, to: LocalDate): List<Entry<Task>> {
+    val ui = LocalUi.current
+    val tasks by ui.repo.tasks.collectAsStateWithLifecycle()
+    val done by ui.repo.doneTasks.collectAsStateWithLifecycle()
+    val stored by ui.repo.stored.collectAsStateWithLifecycle()
+    val feed by ui.app.settings.feed.collectAsStateWithLifecycle()
+    val shared by ui.repo.prefs.collectAsStateWithLifecycle()
+    return remember(tasks, done, stored, from, to, feed, shared.school) {
+        (ui.repo.expand(tasks, stored, from, to) + done.filter { it.value.parentId == null }).newest() + feed.blocks(shared.school)
+    }
+}
+
+private fun List<Entry<Task>>.byDay(): Map<LocalDate?, List<Entry<Task>>> = filter { it.value.parentId == null }.groupBy { Dates.parse(it.value.plannedDate) }
+
 /**
  * The day: a big date and the week on the background, and the timeline on a sheet that can be
  * pulled down to reveal the week. The day opens with the wake-up and closes with the bedtime.
@@ -234,20 +252,14 @@ fun rememberNow(): Int {
 @Composable
 fun PlanScreen(state: TasksState) {
     val ui = LocalUi.current
-    val tasks by ui.repo.tasks.collectAsStateWithLifecycle()
-    val done by ui.repo.doneTasks.collectAsStateWithLifecycle()
     val projects by ui.repo.projects.collectAsStateWithLifecycle()
-    val stored by ui.repo.stored.collectAsStateWithLifecycle()
     val feed by ui.app.settings.feed.collectAsStateWithLifecycle()
-    val shared by ui.repo.prefs.collectAsStateWithLifecycle()
     val today = Dates.today()
     val day = state.day
     val weekStart = day.minusDays((day.dayOfWeek.value - 1).toLong())
-    val shown = remember(tasks, done, stored, weekStart, feed, shared.school) {
-        ui.repo.expand(tasks, stored, weekStart.minusDays(7), weekStart.plusDays(13)) + done.filter { it.value.parentId == null } + feed.blocks(shared.school)
-    }
+    val shown = rememberShown(weekStart.minusDays(7), weekStart.plusDays(13))
     val look = remember(shown, projects) { TaskLookup(shown, emptyList(), projects) }
-    val byDay = remember(shown) { shown.filter { it.value.parentId == null }.groupBy { Dates.parse(it.value.plannedDate) } }
+    val byDay = remember(shown) { shown.byDay() }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val pull = remember { Animatable(0f) }
@@ -269,7 +281,7 @@ fun PlanScreen(state: TasksState) {
                 val full = constraints.maxHeight.toFloat()
                 // The week grid sits behind the sheet and shows as the sheet slides down.
                 val reveal = if (state.week) 1f else (pull.value / full).coerceIn(0f, 1f)
-                if (reveal > 0f) WeekGrid(weekStart, today, byDay, look, Modifier.graphicsLayer { alpha = (reveal * 3f).coerceAtMost(1f) }) { e ->
+                if (reveal > 0f) WeekGrid(weekStart, today, byDay, look, Modifier.turnsWeek(day) { state.day = it }.graphicsLayer { alpha = (reveal * 3f).coerceAtMost(1f) }) { e ->
                     state.day = Dates.parse(e.value.plannedDate) ?: day
                     ui.openTask(e)
                 }
@@ -336,7 +348,8 @@ fun PlanScreen(state: TasksState) {
                     enter = fadeIn(tween(200, 150)) + slideInVertically(Motion.spatial()) { it / 2 },
                     exit = fadeOut(tween(120)) + slideOutVertically(tween(200)) { it / 2 },
                 ) {
-                    WeekCard(byDay[today].orEmpty(), look, onOpen = ui.openTask) { setWeek(false) }
+                    // Its own day: the week on screen may be months away.
+                    WeekCard(rememberShown(today, today).byDay()[today].orEmpty(), look, onOpen = ui.openTask) { setWeek(false) }
                 }
             }
         }
@@ -442,13 +455,18 @@ private fun PlanHeader(
         WeekStrip(day, today, week, byDay, look) { haptics.tick(); onPick(it) }
         Spacer(Modifier.height(if (week) 12.dp else 16.dp))
     }
-    if (month) MonthSheet(day, byDay, look, onDismiss = { month = false }) { onPick(it); month = false }
+    if (month) MonthSheet(day, look, onDismiss = { month = false }) { onPick(it); month = false }
+}
+
+/** A swipe sideways turns to the same day of the next or the previous week. */
+private fun Modifier.turnsWeek(day: LocalDate, onPick: (LocalDate) -> Unit) = pointerInput(day) {
+    var drag = 0f
+    detectHorizontalDragGestures(onDragStart = { drag = 0f }, onDragEnd = { if (abs(drag) > 60f) onPick(day.plusWeeks(if (drag < 0) 1 else -1)) }) { _, dx -> drag += dx }
 }
 
 @Composable
 private fun WeekStrip(day: LocalDate, today: LocalDate, week: Boolean, byDay: Map<LocalDate?, List<Entry<Task>>>, look: TaskLookup, onPick: (LocalDate) -> Unit) {
     val start = day.minusDays((day.dayOfWeek.value - 1).toLong())
-    var drag by remember { mutableFloatStateOf(0f) }
     AnimatedContent(
         start,
         transitionSpec = {
@@ -457,12 +475,7 @@ private fun WeekStrip(day: LocalDate, today: LocalDate, week: Boolean, byDay: Ma
                 (slideOutHorizontally(tween(180)) { if (forward) -it / 2 else it / 2 } + fadeOut(tween(120)))
         },
         label = "week",
-        modifier = Modifier.pointerInput(day) {
-            detectHorizontalDragGestures(onDragEnd = {
-                if (abs(drag) > 60f) onPick(day.plusWeeks(if (drag < 0) 1 else -1))
-                drag = 0f
-            }) { _, dx -> drag += dx }
-        },
+        modifier = Modifier.turnsWeek(day, onPick),
     ) { s ->
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
             for (i in 0 until 7) {
@@ -517,12 +530,13 @@ private fun DayDots(list: List<Entry<Task>>, look: TaskLookup) {
 // ------------------------------------------------------------------ timeline
 
 @Composable
-private fun DayTimeline(d: LocalDate, today: LocalDate, dayList: List<Entry<Task>>, all: List<Entry<Task>>, look: TaskLookup, feed: DayFeed?, lift: TasksState) {
+private fun DayTimeline(d: LocalDate, today: LocalDate, listed: List<Entry<Task>>, all: List<Entry<Task>>, look: TaskLookup, feed: DayFeed?, lift: TasksState) {
     val ui = LocalUi.current
     val now = rememberNow()
     val prefs by ui.repo.prefs.collectAsStateWithLifecycle()
     val device by ui.app.settings.ui.collectAsStateWithLifecycle()
     val wakes by ui.app.alarm.wakes.collectAsStateWithLifecycle()
+    val dayList = if (device.showDoneInPlan) listed else listed.filter { it.value.completedAt == null }
     var trashing by remember { mutableStateOf<Entry<Task>?>(null) }
     var replanning by remember { mutableStateOf(false) }
     var bounding by remember { mutableStateOf<String?>(null) }
@@ -816,8 +830,9 @@ private fun SlotRow(
     val pin = LocalPinnableContainer.current
     val scope = rememberCoroutineScope()
     val lift by animateFloatAsState(if (lifted) 1f else 0f, Motion.fastSpatial(), label = "lift")
-    val start = s.start + delta
-    val end = s.end + delta
+    // Dropped beyond midnight it lands on the edge of the day, so that is what it says.
+    val start = if (lifted) (s.start + delta).coerceIn(0, 24 * 60 - 5) else s.start
+    val end = start + (s.len ?: 0)
     // The gesture outlives recompositions; read the latest callbacks, not the first ones.
     val move by rememberUpdatedState(onMove)
     val drop by rememberUpdatedState(onTrash)
@@ -1066,7 +1081,7 @@ private fun DayStack(d: LocalDate, list: List<Entry<Task>>, look: TaskLookup, to
                 val label = when {
                     all -> "Zwiń"
                     open.size > STACK_ROWS -> "Jeszcze ${open.size - STACK_ROWS}" + if (finished.isNotEmpty()) " i ${finished.size} zrobione" else ""
-                    else -> "${finished.size} ${tend.core.Pl.plural(finished.size.toLong(), "zrobione", "zrobione", "zrobionych")}"
+                    else -> "${finished.size} ${Pl.plural(finished.size.toLong(), "zrobione", "zrobione", "zrobionych")}"
                 }
                 Text(label, style = Ty.chip, color = Tok.text2, modifier = Modifier.padding(top = 6.dp).clip(CircleShape).clickable { haptics.tick(); all = !all }.padding(horizontal = 12.dp, vertical = 8.dp))
             }
@@ -1180,7 +1195,7 @@ private fun ReplanCard(waiting: List<Entry<Task>>, look: TaskLookup, modifier: M
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(tend.core.Pl.plural(waiting.size.toLong(), "zadanie czeka", "zadania czekają", "zadań czeka").let { "${waiting.size} $it" }, style = Ty.rowStrong, color = Tok.onSecondaryContainer)
+                Text(Pl.plural(waiting.size.toLong(), "zadanie czeka", "zadania czekają", "zadań czeka").let { "${waiting.size} $it" }, style = Ty.rowStrong, color = Tok.onSecondaryContainer)
                 Text("Bez stresu: ułożę je na nowo.", style = Ty.footnote, color = Tok.onSecondaryContainer.copy(alpha = 0.75f))
             }
         }
@@ -1421,9 +1436,10 @@ private fun WeekCard(list: List<Entry<Task>>, look: TaskLookup, onOpen: (Entry<T
 // ------------------------------------------------------------------ month
 
 @Composable
-private fun MonthSheet(day: LocalDate, byDay: Map<LocalDate?, List<Entry<Task>>>, look: TaskLookup, onDismiss: () -> Unit, onPick: (LocalDate) -> Unit) {
+private fun MonthSheet(day: LocalDate, look: TaskLookup, onDismiss: () -> Unit, onPick: (LocalDate) -> Unit) {
     var month by remember { mutableStateOf(day.withDayOfMonth(1)) }
     val today = Dates.today()
+    val byDay = rememberShown(month, month.plusMonths(1).minusDays(1)).byDay()
     FloatingSheet(onDismiss) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             AnimatedContent(month, transitionSpec = {
@@ -1438,9 +1454,9 @@ private fun MonthSheet(day: LocalDate, byDay: Map<LocalDate?, List<Entry<Task>>>
                     style = Ty.navTitle.copy(fontSize = 26.sp),
                 )
             }
-            RoundButton("chevron_left") { month = month.minusMonths(1) }
+            RoundButton("chevron_left", label = "Poprzedni miesiąc") { month = month.minusMonths(1) }
             Spacer(Modifier.width(6.dp))
-            RoundButton("chevron_right") { month = month.plusMonths(1) }
+            RoundButton("chevron_right", label = "Następny miesiąc") { month = month.plusMonths(1) }
             Spacer(Modifier.width(6.dp))
             Text(
                 "Dziś", style = Ty.chip, color = Tok.onAccentContainer,

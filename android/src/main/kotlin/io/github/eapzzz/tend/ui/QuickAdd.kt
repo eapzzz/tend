@@ -109,6 +109,7 @@ import tend.core.QuickAdd
 import tend.core.Task
 import tend.core.Token
 import tend.core.TokenKind
+import tend.core.foldPl
 import tend.core.over
 
 /** An empty task to start quick add from. */
@@ -168,13 +169,15 @@ fun QuickAddPanel(start: Task, grow: Modifier, onMore: (Task) -> Unit, onClose: 
 
     val lines = value.text.lines().filter { it.isNotBlank() }
     val parsed = remember(value.text, kToday) { if (lines.size > 1) ParsedTask(title = value.text.trim()) else QuickAdd.parse(value.text, kToday) }
-    val typedProject = parsed.project?.let { name -> projects.firstOrNull { it.value.name.equals(name, true) } }
+    val typedProject = parsed.project?.let { ui.repo.projectNamed(it) }
     val task = parsed.over(base, kToday).let { it.copy(projectId = typedProject?.id ?: it.projectId) }
     val project = task.projectId?.let { id -> projects.firstOrNull { it.id == id } }
     val ready = value.text.isNotBlank()
 
-    fun write(t: String) { value = TextFieldValue(t, TextRange(t.length)) }
-    fun close() { if (keeps) Unsent.text = value.text; keyboard?.hide(); onClose() }
+    /** Kept with every letter: a notification or a turned phone can take the panel away at any time. */
+    fun keep(v: TextFieldValue) { value = v; if (keeps) Unsent.text = v.text }
+    fun write(t: String) = keep(TextFieldValue(t, TextRange(t.length)))
+    fun close() { keyboard?.hide(); onClose() }
 
     /** A button beats a typed word: then everything recognised moves from the text into the draft. */
     fun choose(kind: TokenKind, change: (Task) -> Task) {
@@ -191,16 +194,15 @@ fun QuickAddPanel(start: Task, grow: Modifier, onMore: (Task) -> Unit, onClose: 
         val all = lines.map { QuickAdd.parse(it, kToday) }
         val from = base
         ui.launch {
-            val ids = all.mapNotNull { it.project?.lowercase() }.distinct().associateWith { n -> ui.repo.ensureProject(all.first { it.project?.lowercase() == n }.project!!) }
+            val ids = all.mapNotNull { it.project }.distinctBy { it.foldPl() }.associate { it.foldPl() to ui.repo.ensureProject(it) }
             // Newer tasks stand higher, so a pasted list goes in from its end to keep its order.
-            all.asReversed().forEach { p -> ui.repo.add(p.over(from, kToday).let { it.copy(projectId = p.project?.lowercase()?.let(ids::get) ?: it.projectId) }) }
+            all.asReversed().forEach { p -> ui.repo.add(p.over(from, kToday).let { it.copy(projectId = p.project?.foldPl()?.let(ids::get) ?: it.projectId) }) }
         }
         haptics.complete()
         flown = (if (all.size > 1) "${all.size} ${Pl.plural(all.size.toLong(), "zadanie", "zadania", "zadań")}" else all[0].title) to landing(task, project, parsed.project)
         saved++
         tray = null
         base = draft().copy(plannedDate = from.plannedDate, projectId = from.projectId, priority = start.priority)
-        Unsent.text = ""
         write("")
         // A task made from a place is one errand, not the start of a list.
         if (start.link != null) { ui.toast("Dodane: ${flown.first}"); onClose() }
@@ -232,7 +234,7 @@ fun QuickAddPanel(start: Task, grow: Modifier, onMore: (Task) -> Unit, onClose: 
                             Rolling(saved, Ty.chip, Tok.palette("leaf"), Modifier.padding(start = 4.dp))
                         }
                     }
-                    RoundButton("tune", bg = Color.Transparent, tint = Tok.text2) {
+                    RoundButton("tune", label = "Wszystkie szczegóły", bg = Color.Transparent, tint = Tok.text2) {
                         val t = task
                         ui.launch { onMore(t.copy(title = if (ready) parsed.title else "", projectId = parsed.project?.let { ui.repo.ensureProject(it) } ?: t.projectId)) }
                         Unsent.text = ""
@@ -242,7 +244,7 @@ fun QuickAddPanel(start: Task, grow: Modifier, onMore: (Task) -> Unit, onClose: 
                     value,
                     { v ->
                         // A keyboard with its own Enter key writes a line break; a pasted list has more of them.
-                        if (v.text.length == value.text.length + 1 && v.text.count { it == '\n' } > value.text.count { it == '\n' }) submit() else value = v
+                        if (v.text.length == value.text.length + 1 && v.text.count { it == '\n' } > value.text.count { it == '\n' }) submit() else keep(v)
                     },
                     textStyle = Ty.navTitle.copy(color = Tok.text), cursorBrush = SolidColor(Tok.accent),
                     visualTransformation = Highlight(parsed.tokens, typedProject), maxLines = 6,
