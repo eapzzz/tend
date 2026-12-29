@@ -96,7 +96,8 @@ builds and runs on the homelab. Unverified: Cloudflare Access (sign-in, an expir
 owner's data. Next: S5, the assistant.
 
 Films (2026-12-29): `docs/media/` holds the README's films, previews and screenshots, made with synthetic data in
-the dev build on an emulator and a local server. Filming found three bugs, fixed on `main` but not yet shipped:
+the dev build on an emulator and a local server. GitHub does not play an mp4 from a repository, so the README links to
+jsDelivr, which serves the same files from `main` (cached for up to a week). Filming found three bugs, fixed on `main` but not yet shipped:
 ticking a task in the Dziś widget did nothing in a release build (needs a new APK), and in the browser
 covers vanished after an edit and a game without a Steam picture showed a broken image (needs a server deployment). Known and left: the browser's toast covers the bulk action bar.
 

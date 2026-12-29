@@ -26,9 +26,9 @@ floating dock, and motion that never blocks the next action. Calm by default.
 
 ## On the phone
 
-[![A short preview of the phone film](docs/media/phone-film.webp)](docs/media/tend-phone.mp4)
+[![A short preview of the phone film](docs/media/phone-film.webp)](https://cdn.jsdelivr.net/gh/eapzzz/tend@main/docs/media/tend-phone.mp4)
 
-**[Watch the whole film](docs/media/tend-phone.mp4)** (2 min 33 s, no sound). Widgets, adding by
+**[Watch the whole film](https://cdn.jsdelivr.net/gh/eapzzz/tend@main/docs/media/tend-phone.mp4)** (2 min 33 s, no sound). Widgets, adding by
 sentence, the day plan, replanning, focus, school, rhythms, wishes, games and the 3D map.
 
 <p align="center">
@@ -48,9 +48,9 @@ sentence, the day plan, replanning, focus, school, rhythms, wishes, games and th
 
 ## In the browser
 
-[![A short preview of the browser film](docs/media/web-film.webp)](docs/media/tend-web.mp4)
+[![A short preview of the browser film](docs/media/web-film.webp)](https://cdn.jsdelivr.net/gh/eapzzz/tend@main/docs/media/tend-web.mp4)
 
-**[Watch the whole film](docs/media/tend-web.mp4)** (2 min 21 s, no sound). Dragging and stretching
+**[Watch the whole film](https://cdn.jsdelivr.net/gh/eapzzz/tend@main/docs/media/tend-web.mp4)** (2 min 21 s, no sound). Dragging and stretching
 the day, moving many tasks at once, editing everything in place, adding Cyberpunk 2077 from
 the Steam catalogue, and a task written on the phone showing up on the computer.
 
