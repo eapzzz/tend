@@ -101,6 +101,24 @@ class RecurrenceTest {
         assertEquals(listOf("s@2026-12-17"), v.map { it.first })
     }
 
+    @Test fun afterDoneWaitsWhenLate() {
+        val s = series("2026-12-07", Repeat(Freq.WEEKLY, afterDone = true))
+        fun ids(from: String, to: String, vararg stored: Stored) = Recurrence.virtual("s", s, stored.toList(), d(from), d(to)).map { it.first }
+        assertEquals(listOf("s@2026-12-07"), ids("2026-12-10", "2026-12-10"))
+        assertEquals(emptyList(), ids("2026-12-01", "2026-12-06"))
+        // Moved to another day, it is still the one open occurrence.
+        assertEquals(emptyList(), ids("2026-12-10", "2026-12-10", Stored("s@2026-12-01", occ("s", s, "2026-12-01"))))
+    }
+
+    @Test fun afterDoneGoesOnWhenDoneEarlyOrSkipped() {
+        val s = series("2026-12-17", Repeat(Freq.WEEKLY, afterDone = true))
+        fun template(c: List<Change>) = c.filterIsInstance<Change.Put>().single { it.id == "s" }.task.plannedDate
+        assertEquals("2026-12-18", template(Recurrence.complete("s", s, d("2026-12-17"), occ("s", s, "2026-12-17"), 5, d("2026-12-10"))))
+        val skipped = Recurrence.delete(Scope.THIS, "s", s, d("2026-12-17"), emptyList())
+        assertEquals("2026-12-24", template(skipped))
+        assertEquals("s@2026-12-17", skipped.filterIsInstance<Change.Delete>().single().id)
+    }
+
     // ---------------------------------------------------------------- edits
 
     @Test fun editThisWritesOccurrence() {

@@ -79,13 +79,16 @@ object Recurrence {
         val repeat = series.repeat ?: return emptyList()
         val start = series.plannedDate?.let(LocalDate::parse) ?: return emptyList()
         val taken = stored.mapTo(HashSet()) { it.id }
+        if (repeat.afterDone) {
+            // Only one open occurrence: the template's current date. Nothing follows until it is done,
+            // so it stays when its day has passed, like any late task.
+            if (start > to || repeat.until?.let { start > LocalDate.parse(it) } == true) return emptyList()
+            if (occurrenceId(seriesId, start) in taken || stored.any { s -> s.task != null && s.task.completedAt == null }) return emptyList()
+            return listOf(occurrenceId(seriesId, start) to occurrence(seriesId, series, start))
+        }
         // An occurrence moved to another day takes that day's place: one per series per day.
         val occupied = stored.mapNotNullTo(HashSet()) { it.task?.plannedDate }
-        val dates = if (repeat.afterDone) {
-            // Only one open occurrence: the template's current date.
-            listOf(start).filter { it in from..to && (repeat.until == null || it <= LocalDate.parse(repeat.until)) }
-        } else dates(repeat, start, from, to)
-        return dates.map { occurrenceId(seriesId, it) to it }
+        return dates(repeat, start, from, to).map { occurrenceId(seriesId, it) to it }
             .filter { it.first !in taken && it.second.toString() !in occupied }
             .map { (id, d) -> id to occurrence(seriesId, series, d) }
     }
@@ -98,7 +101,9 @@ object Recurrence {
         val done = Change.Put(occurrenceId(seriesId, date), occurrence.copy(completedAt = at, seriesId = seriesId, occurrenceDate = date.toString()))
         val repeat = series.repeat
         if (repeat == null || !repeat.afterDone) return listOf(done)
-        return listOf(done, Change.Put(seriesId, series.copy(plannedDate = next(repeat, completedOn).toString())))
+        // Past [date] even when it was done early: that day's record is taken by the finished one.
+        val then = maxOf(next(repeat, completedOn), date.plus(1, DateTimeUnit.DAY))
+        return listOf(done, Change.Put(seriesId, series.copy(plannedDate = then.toString())))
     }
 
     fun edit(
@@ -156,6 +161,9 @@ object Recurrence {
             task.completedAt == null && (from == null || d >= from)
         }.map { Change.Delete(it.id) }
         return when {
+            // Without its open occurrence an afterDone series would never reach the next one.
+            scope == Scope.THIS && repeat.afterDone && date >= start ->
+                listOf(Change.Delete(occurrenceId(seriesId, date)), Change.Put(seriesId, series.copy(plannedDate = next(repeat, date).toString())))
             scope == Scope.THIS -> listOf(Change.Delete(occurrenceId(seriesId, date)))
             scope == Scope.FUTURE && date > start ->
                 listOf(Change.Put(seriesId, series.copy(repeat = repeat.copy(until = date.minus(1, DateTimeUnit.DAY).toString())))) + unfinished(date)
