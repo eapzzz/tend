@@ -76,7 +76,7 @@ transfer, future affordability forecast, or grocery-list module.
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
 | X01 | Native Android. | Deliver an installable APK with native UI and platform integrations; a mobile website is not the phone deliverable. |
-| X02 | Browser editing. | A computer browser can create and edit the same private records through the service, with keyboard navigation and an adaptive desktop layout. |
+| X02 | Browser editing. | A computer browser can create and edit the same private records through the service, with keyboard navigation and an adaptive desktop layout. It opens and edits without a network and shows a change made elsewhere while it is open. |
 | X03 | Publicly reachable private service. | Access works outside the home without VPN through Cloudflare Access (Google login in the browser, service token in the APK). The server verifies the Access JWT; application data and integration secrets are not public. |
 | X04 | Coherent offline sync. | Pending operations survive restarts, retries are idempotent, deletions do not resurrect, and material conflicting edits are recoverable. |
 | X05 | Material design and motion. | A Material 3 Expressive system (C29), dark non-black default, a floating dock, responsive motion, and haptics are reviewed as core product behavior. |

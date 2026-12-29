@@ -27,7 +27,7 @@ floating dock, and motion that never blocks the next action. Calm by default.
 core/      shared Kotlin domain logic (parser, stats, money, sync DTOs)
 server/    Ktor + SQLite API and sync, Docker image
 android/   native Compose app
-deploy/    Compose template for self-hosting
+web/       the same app for a computer's browser (Svelte), served by the server
 docs/      product, design and engineering decisions
 ```
 
@@ -40,6 +40,8 @@ Requires JDK 21+ and the Android SDK (`ANDROID_HOME` or `local.properties`).
 ./gradlew :android:assembleDebug   # debug APK
 ./gradlew :server:run              # local server on :8080 (TEND_DEV_NO_AUTH=true)
 ```
+
+The web app needs Node 26 as well; see [its guide](docs/engineering/web.md).
 
 Release builds are signed with the key named in the gitignored `local.properties`
 (`tend.storeFile`, `tend.storePassword`, `tend.keyAlias`); updates must keep that key.
@@ -54,7 +56,7 @@ time (seconds since 2026-01-01, Europe/Warsaw), so every build is newer than the
   [requirements](docs/product/requirements.md), [ideas](docs/product/ideas.md)
 - [Design direction](docs/design/direction.md) and [flows](docs/design/flows.md)
 - [Architecture](docs/engineering/architecture.md), [data and sync](docs/engineering/data-and-sync.md),
-  [integrations](docs/engineering/integrations.md), [quality](docs/engineering/quality.md)
+  [web app](docs/engineering/web.md), [integrations](docs/engineering/integrations.md), [quality](docs/engineering/quality.md)
 - [Self-hosting](docs/operations/self-hosting.md), [handoff](docs/handoff.md)
 
 Read [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before contributing.

@@ -57,6 +57,10 @@ implementation. Entries are paraphrased; examples elsewhere are synthetic.
 | C47 | The map can stand up: a button tilts it and houses rise with their mapped height, lit from where the sun is now (2026-12-27). | Asked for by the owner. Flat stays the default, because it is quicker to read; the choice is remembered. |
 | C48 | A mall opens as a model with floors, shops and the way to a machine, wherever people mapped its inside (2026-12-27). | Asked for by the owner. The plan is OpenStreetMap's and is called approximate on the screen. Tend says that a floor is unknown rather than guess it; the owner can point it out. |
 | C49 | The model grows out of the building on the map and goes back into it (2026-12-27). | Same rule as C44. Zooming in over a mall enters it, zooming out leaves. The walk through the mall plays only when asked. |
+| C50 | The [web app](../engineering/web.md) is the whole of Tend on a computer, not a smaller companion: every screen, every edit, offline too, with keys and drag and drop (2026-12-29). | Asked for by the owner, design delegated. The phone app stays native (C02, X01). |
+| C51 | The web app keeps the phone's Material 3 Expressive look and adds a lot of small motion: things grow out of what opened them, tasks travel between day, week and month, shapes turn (2026-12-29). | Asked for by the owner. Motion never blocks the next action, and one switch turns it down. |
+| C52 | Phone and browser share one accent colour as a synced preference; without a choice it is the deep blue. The scheme follows the 2021 Material tones (2026-12-29). | A computer has no wallpaper colours. A phone that uses its wallpaper keeps doing so. |
+| C53 | Wpłatomaty stays on the phone (2026-12-29). | It answers "where do I walk now", which nobody asks a desk computer. |
 
 ## Selected engineering defaults
 
@@ -78,6 +82,9 @@ Revisable with evidence; record the reason when changing one.
 | D12 | Walking times: the server cuts OpenStreetMap footpaths into 4 km squares, the phone routes on them. | A public router would learn the owner's position and forbids real use; an own router means gigabytes in the homelab. One run gives times to every machine and works offline. |
 | D13 | Machine lists: the server reads the public pages of mBank, Euronet and Cashline once a day, keeps the last good set of each and sends the phone numbered changes. | See [integrations](../engineering/integrations.md#cash-deposit-machines). No paid API. |
 | D14 | The recommendation counts everything in minutes of walking: 1 zł of fee is 1 minute (2 until 2026-12-27; 5 zł is little for a few hundred); a doubtful holiday or night 20, a Sunday without trade 8, unknown hours 4. | Explainable in one sentence on the card. The weights live in `core` `Pick.kt`. |
+| D15 | Web: Svelte 5 and Vite, no component library; `core` compiled to JavaScript for all shared logic. | Material's own web components are in maintenance and lack the expressive parts. Svelte compiles to little code and has transitions built in. |
+| D16 | The browser learns about changes from server-sent events (`GET /api/events`), which carry no content, and then pulls. | One direction is enough, it passes Cloudflare, and the browser reconnects by itself. |
+| D17 | Shop pages and the Steam search are read by the server for the browser, only from public addresses. | A web page may not read other sites. The check of the address keeps the server from being a way into the home network. |
 
 ## Superseded
 

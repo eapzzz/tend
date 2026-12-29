@@ -41,6 +41,18 @@ Environment variables (live values in the host's `.env`, never in Git):
 
 Avoid logging task text, financial payloads, or tokens.
 
+## Web app
+
+The image contains it and serves it at `/`; the page, its data and `/api` share one hostname and one
+Access application. Two things to know:
+
+- `GET /api/events` is a response that stays open, with a sign of life every 25 seconds. A reverse proxy must
+  not buffer or compress `text/event-stream`. Without it the page still syncs, only later.
+- The server fetches shop pages and Steam's search for the browser (`/api/preview`, `/api/steam`), so it
+  needs outgoing HTTPS. It refuses private and local addresses.
+
+`TEND_WEB_DIR` points at the built files; the image sets it up by itself.
+
 ## Cash machines
 
 Nothing to configure. The server creates `cash.db` next to `tend.db` when the phone first

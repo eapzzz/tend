@@ -19,8 +19,8 @@ flowchart LR
 ```
 
 The phone writes to its local database first and is fully usable offline. A small
-outbox pushes changes when the network is available; the server is the shared copy
-the browser edits. Reminders are scheduled on the phone, so they fire on time even
+outbox pushes changes when the network is available. The browser works the same way with
+IndexedDB; the server is the copy they share. Reminders are scheduled on the phone, so they fire on time even
 when the server or network is down.
 
 ## Repository layout
@@ -29,8 +29,7 @@ when the server or network is down.
 core/      pure Kotlin: models, quick-add parser, rhythm stats, money math, sync DTOs
 server/    Ktor API, SQLite storage, sync, integrations, serves web/dist
 android/   native app (Compose, Room, WorkManager, alarms, widgets, tile)
-web/       browser companion (TypeScript), built into the server image
-deploy/    sanitized Compose template; live config stays on the host
+web/       browser app (TypeScript, Svelte), built into the server image
 ```
 
 `core` has no Android or server dependencies and is unit-tested on the JVM. Both the
@@ -45,7 +44,7 @@ and a screen of their own, with their own database file and server routes.
 | --- | --- |
 | Android | Kotlin, Jetpack Compose, Material 3 (Expressive APIs where stable enough), Room, WorkManager, AlarmManager, Glance; MapLibre Native for the map of a mini-app |
 | Server | Kotlin, Ktor, SQLite (WAL) via JDBC, kotlinx.serialization |
-| Web | TypeScript SPA, keyboard-first; calls the same JSON API |
+| Web | TypeScript and Svelte single-page app, keyboard-first, offline-first; `core` as JavaScript; the same JSON API. See [web app](web.md) |
 | Deploy | One Docker image, one Compose service, attached to the host's reverse-proxy network |
 
 Do not add PostgreSQL, Redis, queues, GraphQL, or microservices without a measured need.
@@ -67,7 +66,7 @@ Cloudflare Access sits in front of the public hostname:
 - Reminders: `AlarmManager` exact alarms scheduled locally from synced data.
 - Phone UI: syncs on open, on pull-to-refresh, periodically via WorkManager, and on
   an FCM data-only ping that says "something changed" (no task content).
-- Browser: polls or listens on a server-sent event stream while open.
+- Browser: listens on `GET /api/events` while open. The event only says that something changed.
 
 FCM needs a Firebase project and `google-services.json`, which stay private. The app
 builds and works without them; pings simply are not received.
