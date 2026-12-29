@@ -1,0 +1,21 @@
+/* Loaded before any script: the first frame is already Tend, not a white page. */
+html { background: #111318; }
+body { margin: 0; }
+#splash { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #111318; transition: opacity 0.35s, visibility 0.35s; }
+#splash > * { grid-area: 1 / 1; }
+#splash svg { position: relative; width: 92px; height: 92px; fill: #0d305f; overflow: visible; transition: opacity 0.15s; }
+#splash .stem { fill: none; stroke: #0d305f; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 1; animation: stem 0.5s cubic-bezier(0.2, 0, 0, 1) backwards; }
+#splash .leaf { animation: leaf 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) 0.25s backwards; transform-origin: 54px 54px; }
+#splash .b { animation-delay: 0.36s; }
+@keyframes stem { from { stroke-dashoffset: 1; } }
+@keyframes leaf { from { transform: scale(0) rotate(-30deg); } }
+#splash i { width: 104px; height: 104px; background: #a9c7ff; border-radius: 50%; animation: splash 1.6s cubic-bezier(0.4, 0, 0.1, 1) infinite; }
+#splash.gone { opacity: 0; visibility: hidden; }
+#splash.gone svg { opacity: 0; }
+#splash.gone i { transform: scale(6); transition: transform 0.45s cubic-bezier(0.3, 0, 0.1, 1); animation: none; }
+@keyframes splash {
+  0% { border-radius: 50%; transform: rotate(0) scale(0.9); }
+  50% { border-radius: 30%; transform: rotate(180deg) scale(1.05); }
+  100% { border-radius: 50%; transform: rotate(360deg) scale(0.9); }
+}
+@media (prefers-reduced-motion: reduce) { #splash * { animation: none !important; } }

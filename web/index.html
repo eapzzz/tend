@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pl" data-motion="full">
+  <head>
+    <meta charset="utf-8" />
+    <title>Tend</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#111318" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+    <link rel="icon" id="favicon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="preload" href="/src/assets/sans_flex.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/src/assets/symbols.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/src/splash.css" />
+  </head>
+  <body>
+    <div id="splash" aria-hidden="true"><i></i><svg viewBox="0 0 108 108"><path class="stem" pathLength="1" d="M54 82L54 50" /><path class="leaf a" d="M54 54C54 42 46 36 34 36C34 48 42 54 54 54Z" /><path class="leaf b" d="M55 50C55 38 63 29 76 29C76 42 68 50 55 50Z" /></svg></div>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

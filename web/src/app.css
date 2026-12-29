@@ -1,0 +1,102 @@
+@font-face {
+  font-family: Flex; src: url('./assets/sans_flex.woff2') format('woff2'); font-display: block;
+  font-weight: 400 1000; font-stretch: 100% 125%;
+}
+@font-face { font-family: Symbols; src: url('./assets/symbols.woff2') format('woff2'); font-display: block; font-weight: 300 700; }
+
+:root {
+  color-scheme: dark;
+  --bg: var(--surface); --pane: var(--surface-container-low); --card: var(--surface-container); --raised: var(--surface-container-high);
+  --control: var(--surface-container-highest); --line: var(--outline-variant);
+  --text: var(--on-surface); --text2: var(--on-surface-variant); --text3: var(--outline);
+  --r-xs: 6px; --r-s: 10px; --r-m: 16px; --r-l: 24px; --r-xl: 32px; --r-full: 999px;
+  --shadow: 0 10px 30px #0006, 0 2px 8px #0005;
+  --c: var(--primary); --c-on: var(--on-primary); --c-box: var(--primary-container); --c-onbox: var(--on-primary-container);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 500 15px/1.4 Flex, system-ui, sans-serif; font-optical-sizing: none;
+  --opsz: 16; --rond: 0;
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+}
+/* Set again on every element, because the property is inherited as text, before its variables. */
+*, *::before, *::after { font-variation-settings: 'opsz' var(--opsz), 'ROND' var(--rond); }
+#app { height: 100%; }
+button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
+button { border: 0; background: none; padding: 0; margin: 0; cursor: pointer; text-align: inherit; }
+input, textarea { background: none; border: 0; outline: 0; padding: 0; margin: 0; min-width: 0; caret-color: var(--c); }
+textarea { resize: none; display: block; width: 100%; field-sizing: content; }
+::placeholder { color: var(--text3); opacity: 1; }
+::selection { background: color-mix(in srgb, var(--primary) 35%, transparent); }
+a { color: var(--primary); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; font: inherit; }
+ul, ol { list-style: none; }
+dialog { border: 0; padding: 0; margin: 0; background: none; color: inherit; max-width: none; max-height: none; }
+[popover] { border: 0; padding: 0; margin: 0; background: none; color: inherit; inset: auto; overflow: visible; }
+
+/* Google Sans Flex in three cuts, as Type.kt */
+.t-date, .t-large, .t-nav, .t-title, .t-row, .t-section { font-stretch: 100%; --opsz: 32; --rond: 100; }
+.t-date { font-size: 44px; font-weight: 900; line-height: 1.05; letter-spacing: -0.015em; }
+.t-large { font-size: 34px; font-weight: 900; line-height: 1.1; letter-spacing: -0.01em; }
+.t-nav { font-size: 22px; font-weight: 800; line-height: 1.2; }
+.t-title { font-size: 17px; font-weight: 750; line-height: 1.25; }
+.t-row { font-size: 15.5px; font-weight: 700; line-height: 1.3; }
+.t-section { font-size: 15px; font-weight: 800; line-height: 1.3; }
+.t-chip, .t-button { font-stretch: 112%; --opsz: 16; --rond: 60; font-weight: 750; font-size: 14px; line-height: 1.2; }
+.t-button { font-size: 15px; }
+.t-meta { font-size: 13.5px; line-height: 1.35; color: var(--text2); }
+.t-small { font-size: 12.5px; line-height: 1.35; color: var(--text2); }
+.t-hour { font-size: 11.5px; font-weight: 700; font-stretch: 105%; }
+.num { font-variant-numeric: tabular-nums; }
+.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+.icon {
+  font-family: Symbols; font-size: var(--size, 24px); width: 1em; height: 1em; line-height: 1; flex: none; display: inline-block; overflow: hidden;
+  font-weight: var(--w, 500); font-style: normal; user-select: none; direction: ltr; text-align: center;
+  font-variation-settings: 'FILL' var(--fill, 0); transition: font-variation-settings var(--fx), color var(--fx);
+}
+
+/* Anything that can be pressed: a state layer in its own ink, a ripple, a ring for the keyboard. */
+.tap { position: relative; isolation: isolate; user-select: none; -webkit-user-select: none; touch-action: manipulation; outline: 0 solid transparent; }
+.tap::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: currentColor; opacity: 0; transition: opacity var(--fx); pointer-events: none; }
+@media (hover: hover) { .tap:hover:not(:disabled)::before { opacity: 0.08; } }
+.tap:active:not(:disabled)::before { opacity: 0.12; }
+.tap:disabled { cursor: default; }
+.ripple { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; z-index: -1; clip-path: inherit; }
+.ripple i { position: absolute; border-radius: 50%; background: currentColor; opacity: 0.14; animation: ripple 480ms cubic-bezier(0.2, 0, 0, 1) forwards; transition: opacity 320ms; filter: blur(6px); }
+.ripple.off i { opacity: 0; }
+@keyframes ripple { from { transform: scale(0.15); } }
+:focus-visible { outline: 3px solid var(--secondary); outline-offset: 2px; animation: ring var(--fast); }
+@keyframes ring { from { outline-offset: 8px; } }
+input:focus-visible, textarea:focus-visible, [data-quiet]:focus-visible { outline: 0; animation: none; }
+
+.scroll { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: transparent transparent; transition: scrollbar-color 0.3s; }
+.scroll:hover, .scroll:focus-within { scrollbar-color: var(--control) transparent; }
+
+/* Material's segmented list: pieces of one group, 2 px apart; a piece rounds itself under the cursor. */
+.group { display: flex; flex-direction: column; gap: 2px; }
+.group > * { border-radius: var(--r-xs); background: var(--card); transition: border-radius var(--fast), background-color var(--fx); }
+.group > :first-child { border-top-left-radius: var(--r-l); border-top-right-radius: var(--r-l); }
+.group > :last-child { border-bottom-left-radius: var(--r-l); border-bottom-right-radius: var(--r-l); }
+@media (hover: hover) { .group > .tap:hover { border-radius: var(--r-m); } }
+
+.sent { position: fixed; pointer-events: none; padding: 9px 16px; border-radius: 20px; background: var(--c-box); color: var(--c-onbox); box-shadow: var(--shadow); }
+
+.party { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+.party i { position: absolute; }
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+[data-motion='less'] *, [data-motion='less'] *::before, [data-motion='less'] *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+
+/* View transitions: a thing that is on both sides moves on a spring, the rest crossfades. */
+::view-transition-old(*), ::view-transition-new(*) { animation-duration: 200ms; }
+::view-transition { pointer-events: none; }
+[data-morph='theme']::view-transition-old(root) { animation: none; }
+[data-morph='theme']::view-transition-new(root) { animation: reveal 620ms cubic-bezier(0.3, 0, 0.1, 1); mix-blend-mode: normal; }
+@keyframes reveal { from { clip-path: circle(0 at var(--rx, 50%) var(--ry, 50%)); } to { clip-path: circle(150vmax at var(--rx, 50%) var(--ry, 50%)); } }
+
+kbd { font: inherit; font-size: 11.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: var(--control); color: var(--text2); white-space: nowrap; }
