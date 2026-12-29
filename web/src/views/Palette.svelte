@@ -3,9 +3,9 @@
   import { tick } from 'svelte'
   import { redo, undo } from '../lib/actions'
   import { clock } from '../lib/clock.svelte'
-  import { cap, long, short } from '../lib/dates'
+  import { addDays, cap, long, short } from '../lib/dates'
   import { mod } from '../lib/keys'
-  import { ago, isSchool, look, plural, projectHue } from '../lib/look.svelte'
+  import { ago, look, plural, projectHue } from '../lib/look.svelte'
   import { sync } from '../lib/session.svelte'
   import { store } from '../lib/store.svelte'
   import { hue } from '../lib/theme'
@@ -57,13 +57,18 @@
     return list.map((x) => [of(x), x] as const).filter(([s]) => s > 0).sort((a, b) => b[0] - a[0]).slice(0, n).map(([, x]) => x)
   }
 
+  /** Open tasks, and of a series without a day today the next one, so it can be found at all. */
+  const open = $derived.by(() => {
+    const seen = new Set(look.open.map((e) => e.value.seriesId))
+    const coming = store.expand(addDays(clock.today, 1), addDays(clock.today, 366)).filter((e) => e.value.seriesId && !seen.has(e.value.seriesId) && seen.add(e.value.seriesId))
+    return [...look.open, ...coming]
+  })
   const items = $derived.by((): Item[] => {
     if (!words.length) return [...commands.slice(0, 3), ...commands.filter((c) => c.group === 'Idź do').slice(0, 8), commands.find((c) => c.key === 'help')!]
     const out: Item[] = []
     const read = parseQuick(q, clock.today)
     if (read.plannedDate && !read.title.trim()) out.push({ key: 'day', group: 'Idź do', icon: 'event', title: cap(long(read.plannedDate)), sub: short(read.plannedDate, clock.today), run: () => ui.goDay(read.plannedDate!, 'day') })
-    const open = [...look.open, ...store.expand(clock.today, clock.today).filter((e) => !look.open.some((o) => o.id === e.id))]
-    out.push(...best(open.filter((e) => !isSchool(e.id)), (e) => score(e.value.title, `${e.value.notes ?? ''} ${look.project(e.value)?.value.name ?? ''} ${(e.value.tags ?? []).join(' ')}`), 7).map((e): Item => ({
+    out.push(...best(open, (e) => score(e.value.title, `${e.value.notes ?? ''} ${look.project(e.value)?.value.name ?? ''} ${(e.value.tags ?? []).join(' ')}`), 7).map((e): Item => ({
       key: e.id, group: 'Zadania', icon: look.icon(e.value) ?? 'circle', title: e.value.title, colour: look.hue(e.value) ?? null,
       sub: [e.value.plannedDate ? short(e.value.plannedDate, clock.today) + (e.value.plannedTime ? ` ${e.value.plannedTime}` : '') : '', look.project(e.value)?.value.name].filter(Boolean).join(', ') || 'Inbox', run: () => ui.show(e.id),
     })))

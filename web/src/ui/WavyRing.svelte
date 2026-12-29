@@ -4,15 +4,14 @@
 
   /** Material's wavy progress: the part that is done ripples and flows, the rest lies still. */
   let { part, size = 160, stroke = 8, waves = 14, amp = 4, live = true, children }: { part: number; size?: number; stroke?: number; waves?: number; amp?: number; live?: boolean; children?: Snippet } = $props()
-  const r = $derived(size / 2 - stroke / 2 - amp)
-  const c = $derived(size / 2)
   let wave: SVGPathElement | undefined = $state()
   let rest: SVGPathElement | undefined = $state()
   // The ring fills from nothing when it appears, and glides when its value jumps.
   const p = new Follow(untrack(() => (reduced() ? part : 0)), 0.9, 70)
-  const point = (a: number, rr: number) => `${(c + rr * Math.sin(a)).toFixed(2)} ${(c - rr * Math.cos(a)).toFixed(2)}`
+  interface Shape { r: number; c: number; stroke: number; waves: number; amp: number; ripple: boolean }
 
-  function draw(phase: number, ripple: boolean) {
+  function draw(phase: number, { r, c, stroke, waves, amp, ripple }: Shape) {
+    const point = (a: number, rr: number) => `${(c + rr * Math.sin(a)).toFixed(2)} ${(c - rr * Math.cos(a)).toFixed(2)}`
     const v = Math.min(1, Math.max(0, p.value)), turn = Math.PI * 2, end = v * turn
     const gap = v > 0.004 ? (stroke * 1.75) / r : 0
     const n = Math.max(2, Math.ceil(v * waves * 12))
@@ -25,18 +24,19 @@
     rest?.setAttribute('d', to - from > 0.02 ? (v > 0.004 ? `M${point(from, r)}A${r} ${r} 0 ${to - from > Math.PI ? 1 : 0} 1 ${point(to, r)}` : `M${point(0, r)}A${r} ${r} 0 1 1 ${point(Math.PI, r)}A${r} ${r} 0 1 1 ${point(0, r)}`) : '')
   }
 
+  // Kept across a moving [part], or the ripple would jump back with every step.
+  let t = 0, skip = 0
   $effect(() => {
     p.goal = part
     if (!wave || !rest) return
     // Read once: the last frames run while the parent is already going away.
-    const ripple = live
-    if (reduced()) { p.value = part; draw(0, ripple); return }
-    let t = 0, skip = 0
+    const shape = { r: size / 2 - stroke / 2 - amp, c: size / 2, stroke, waves, amp, ripple: live }
+    if (reduced()) { p.value = part; draw(0, shape); return }
     return frames((dt) => {
       p.step(dt); t += dt
       // Half of the frames are enough for a slow ripple.
-      if (p.resting || Math.abs(p.value - p.goal) < 0.001) { if (!ripple) { p.value = p.goal; draw(0, false); return false } if (++skip % 2) return }
-      draw(t * 2.2, ripple)
+      if (p.resting || Math.abs(p.value - p.goal) < 0.001) { if (!shape.ripple) { p.value = p.goal; draw(0, shape); return false } if (++skip % 2) return }
+      draw(t * 2.2, shape)
     })
   })
 </script>

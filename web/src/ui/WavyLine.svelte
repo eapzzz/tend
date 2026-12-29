@@ -10,7 +10,7 @@
   const p = new Follow(untrack(() => (reduced() ? part : 0)), 0.9, 60)
 
   function draw(phase: number) {
-    const v = Math.min(1, Math.max(0, p.value)), a = stroke / 2, end = a + (w - stroke) * v, y = h / 2
+    const v = Math.min(1, Math.max(0, p.value)), a = stroke / 2, end = a + (w - stroke) * v, y = stroke / 2 + amp
     const high = amp * Math.min(1, v * 12, (1 - v) * 14 + 0.35)
     let d = `M${a} ${y}`
     // The wave starts and ends on the axis.
@@ -19,11 +19,12 @@
     const from = v > 0.002 ? end + stroke * 1.8 : a
     rest?.setAttribute('d', from < w - a ? `M${from.toFixed(1)} ${y}L${w - a} ${y}` : '')
   }
+  // Kept across a moving [part], or the ripple would jump back with every step.
+  let t = 0
   $effect(() => {
     p.goal = part
     if (!wave || !w) return
     if (reduced()) { p.value = part; draw(0); return }
-    let t = 0
     const ripple = live
     return frames((dt) => {
       p.step(dt); t += dt
