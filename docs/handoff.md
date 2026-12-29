@@ -95,6 +95,11 @@ made-up data in Chromium and Zen against a local server, and the image's build s
 builds and runs on the homelab. Unverified: Cloudflare Access (sign-in, an expired session, the event stream through the tunnel) and the
 owner's data. Next: S5, the assistant.
 
+Films (2026-12-29): `docs/media/` holds the README's films, previews and screenshots, made with synthetic data in
+the dev build on an emulator and a local server. Filming found three bugs, fixed on `main` but not yet shipped:
+ticking a task in the Dziś widget did nothing in a release build (needs a new APK), and in the browser
+covers vanished after an edit and a game without a Steam picture showed a broken image (needs a server deployment). Known and left: the browser's toast covers the bulk action bar.
+
 ## Facts to preserve
 
 - Tend replaces Todoist for one person; tasks are recreated manually.

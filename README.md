@@ -2,24 +2,66 @@
 
 **Tasks, life rhythms, things to buy, and games to play — calmly, in one place.**
 
-Tend is a personal organizer: a fully native Android app plus a browser companion,
-backed by a small self-hosted server. It replaces Todoist with instant capture, tracks
-"when did I last…" moments without streak pressure, compares wishlist prices with a
-Sure account balance, and keeps a curated game queue with Steam progress.
+![The day plan in the browser, next to the Today widget on the phone](docs/media/hero.webp)
 
-> **Status: in development (2026-12-08).** Not ready for daily use yet; see the
-> [roadmap](ROADMAP.md) for what exists and what is verified.
+Tend is a personal organizer: a fully native Android app and the same app for a
+computer's browser, both backed by a small self-hosted server. It replaces Todoist with
+instant capture, tracks "when did I last…" moments without streak pressure, sets wishes
+against a Sure account balance, and keeps a game queue picked from the Steam catalogue.
+
+> **Status (2026-12-29):** both apps work, sync with each other and run on the owner's
+> server. The interface is in Polish. AI help is planned, not built; the
+> [roadmap](ROADMAP.md) says what is verified.
 
 | Area | Experience |
 | --- | --- |
 | Tasks | Title + Enter capture, Today and Inbox, projects, tags, priorities, subtasks, separate planned date and deadline, native reminders. |
 | Rhythms | One tap logs "done"; see time since last and the typical interval. Reminders optional. |
 | Wishlist | Each item's price compared with one Sure account balance. |
-| Games | Your queue with status, Steam playtime and achievements. |
+| Games | Real games and covers from the Steam catalogue, with status, platform, stars and where you left off. A dice picks tonight's game. |
 | Mini-apps | Full-screen tools with their own tile. First: Wpłatomaty, the nearest machine that takes a cash deposit to your bank, with the walk, fee and hours; ATMs on request, a 3D city, and mapped malls floor by floor with the way inside. |
 
 Design: native Material 3 Expressive in dark, colours from the wallpaper, a
 floating dock, and motion that never blocks the next action. Calm by default.
+
+## On the phone
+
+[![A short preview of the phone film](docs/media/phone-film.webp)](docs/media/tend-phone.mp4)
+
+**[Watch the whole film](docs/media/tend-phone.mp4)** (2 min 33 s, no sound). Widgets, adding by
+sentence, the day plan, replanning, focus, school, rhythms, wishes, games and the 3D map.
+
+<p align="center">
+  <img src="docs/media/phone-home.webp" width="19%" alt="Today and Add widgets on the home screen">
+  <img src="docs/media/phone-add.webp" width="19%" alt="Adding a task by writing a sentence">
+  <img src="docs/media/phone-plan.webp" width="19%" alt="The day as a timeline">
+  <img src="docs/media/phone-focus.webp" width="19%" alt="Full-screen focus timer">
+  <img src="docs/media/phone-rhythm.webp" width="19%" alt="History of a rhythm">
+</p>
+<p align="center">
+  <img src="docs/media/phone-shop.webp" width="19%" alt="Wishes against the account balance">
+  <img src="docs/media/phone-games.webp" width="19%" alt="The game queue with covers">
+  <img src="docs/media/phone-map.webp" width="19%" alt="3D map with the walk to a cash machine">
+  <img src="docs/media/phone-mall.webp" width="19%" alt="Floors of a mall with the way inside">
+  <img src="docs/media/phone-colour.webp" width="19%" alt="The app in another colour">
+</p>
+
+## In the browser
+
+[![A short preview of the browser film](docs/media/web-film.webp)](docs/media/tend-web.mp4)
+
+**[Watch the whole film](docs/media/tend-web.mp4)** (2 min 21 s, no sound). Dragging and stretching
+the day, moving many tasks at once, editing everything in place, adding Cyberpunk 2077 from
+the Steam catalogue, and a task written on the phone showing up on the computer.
+
+<p align="center">
+  <img src="docs/media/web-plan.webp" width="49%" alt="The day plan with what is on now">
+  <img src="docs/media/web-week.webp" width="49%" alt="The week, zoomed in">
+  <img src="docs/media/web-panel.webp" width="49%" alt="Editing a task in the side panel">
+  <img src="docs/media/web-games.webp" width="49%" alt="The game library">
+  <img src="docs/media/web-shop.webp" width="49%" alt="Wishes on the line of the balance">
+  <img src="docs/media/web-stats.webp" width="49%" alt="Insight into finished tasks">
+</p>
 
 ## Repository
 
@@ -64,5 +106,5 @@ Read [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before contri
 ## Privacy and license
 
 Source is public; the owner's data, credentials and infrastructure details are not.
-Examples are synthetic. [MIT License](LICENSE); the bank and operator logos on the map belong
-to their owners and are not covered by it.
+Examples, films and screenshots are synthetic. [MIT License](LICENSE); the bank and operator logos on the map,
+game covers and shop photos belong to their owners and are not covered by it.
