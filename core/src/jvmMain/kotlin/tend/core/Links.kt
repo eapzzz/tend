@@ -47,9 +47,12 @@ object Links {
         runCatching { URI(base).resolve(url.trim()).toString() }.getOrNull()?.takeIf { it.startsWith("http") }
 
     private fun decode(s: String): String = s
-        .replace(Regex("&#x([0-9a-fA-F]+);")) { it.groupValues[1].toInt(16).toChar().toString() }
-        .replace(Regex("&#(\\d+);")) { it.groupValues[1].toInt().toChar().toString() }
+        .replace(Regex("&#x([0-9a-fA-F]+);")) { symbol(it.groupValues[1].toIntOrNull(16)) }
+        .replace(Regex("&#(\\d+);")) { symbol(it.groupValues[1].toIntOrNull()) }
         .replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " ").replace("&amp;", "&")
+
+    /** An emoji takes two chars, so the code goes through a code point; a wrong one disappears. */
+    private fun symbol(code: Int?): String = if (code != null && Character.isValidCodePoint(code)) String(Character.toChars(code)) else ""
 }
 
 /** One hit from Steam's public store search. */

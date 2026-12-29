@@ -22,6 +22,11 @@ class LinksTest {
     }
 
     @Test
+    fun decodesNumberedSymbols() {
+        assertEquals("Kubek 🎁 – ó", Links.preview("<title>Kubek &#127873; &#x2013; &#xF3;&#9999999999;</title>", "https://x.example/").title)
+    }
+
+    @Test
     fun fallsBackToTitleAndJsonLd() {
         val html = """<title>Słuchawki &amp; etui</title><script type="application/ld+json">{"offers":{"price":"349.99","priceCurrency":"PLN"}}</script>"""
         val p = Links.preview(html, "https://x.example/")
