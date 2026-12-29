@@ -87,12 +87,12 @@ release build as an update over 0.8.1. A pinch sent slower than MapLibre's minim
 a test that spawns `sendevent` per event is that slow. Unverified: the Pixel (120 Hz, memory of its
 GPU, compass and GPS near a mall), and whether the drawn way matches the real corridors.
 
-Web (2026-12-29): the browser app of S4 is done and not deployed (C50 to C53); read its
+Web (2026-12-29): the browser app of S4 is done and deployed (C50 to C53); read its
 [guide](engineering/web.md) first. New in `core`: `jsMain` with `Bridge.kt`. New in `server`: static files with
 a strict CSP, `/api/events`, `/api/preview`, `/api/steam`. The image now has a Node stage. The phone app needs no
 update for it; its icon font got the few icons the browser uses, which goes out with the next APK. Checked with
-made-up data in Chromium and Zen against a local server, and the image's build steps without Docker. Unverified:
-the image itself, Cloudflare Access (sign-in, an expired session, the event stream through the tunnel) and the
+made-up data in Chromium and Zen against a local server, and the image's build steps without Docker. The image
+builds and runs on the homelab. Unverified: Cloudflare Access (sign-in, an expired session, the event stream through the tunnel) and the
 owner's data. Next: S5, the assistant.
 
 ## Facts to preserve
