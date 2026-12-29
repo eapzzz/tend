@@ -3,11 +3,13 @@ package tend.server
 import com.auth0.jwk.JwkProviderBuilder
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.auth.HttpAuthHeader
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.install
 import io.ktor.server.auth.Authentication
 import io.ktor.server.auth.authenticate
@@ -20,14 +22,18 @@ import io.ktor.server.request.receive
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
+import io.ktor.server.response.respondTextWriter
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import java.io.File
+import java.io.IOException
 import java.net.URI
 import java.time.LocalDate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.toKotlinLocalDate
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.Serializable
@@ -78,7 +84,7 @@ data class ParseRequest(val text: String)
 
 private val log = LoggerFactory.getLogger("tend")
 
-fun Application.tend(config: Config, db: Db = Db(config.dbPath), cash: Cash = Cash.open(config.dbPath)) {
+fun Application.tend(config: Config, db: Db = Db(config.dbPath), cash: Cash = Cash.open(config.dbPath), web: Web = Web()) {
     val accessConfigured = config.accessTeamDomain != null && config.accessAud != null
     // Fail closed: never serve personal data publicly because a variable was forgotten.
     require(config.devNoAuth || accessConfigured) {
@@ -131,6 +137,25 @@ fun Application.tend(config: Config, db: Db = Db(config.dbPath), cash: Cash = Ca
                     val today = call.request.queryParameters["today"]?.let { kotlinx.datetime.LocalDate.parse(it) } ?: LocalDate.now().toKotlinLocalDate()
                     call.respond(QuickAdd.parse(call.receive<ParseRequest>().text, today))
                 }
+                // Says "something changed" the moment it does; the browser then pulls as usual.
+                get("/events") {
+                    call.response.header(HttpHeaders.CacheControl, "no-store")
+                    call.response.header("X-Accel-Buffering", "no")
+                    call.respondTextWriter(ContentType.Text.EventStream) {
+                        var sent = -1L
+                        try {
+                            while (true) {
+                                // The comment keeps proxies from closing a quiet line, and finds out when nobody listens.
+                                val seq = withTimeoutOrNull(25_000) { db.changes.first { it != sent } }
+                                write(if (seq == null) ": \n\n" else "data: $seq\n\n")
+                                flush()
+                                if (seq != null) sent = seq
+                            }
+                        } catch (_: IOException) { /* the tab is gone */ }
+                    }
+                }
+                get("/preview") { call.answer(web.preview(call.request.queryParameters["url"].orEmpty())?.let { PreviewOut(it.title, it.imageUrl, it.priceMinor, it.currency) }) }
+                get("/steam") { call.answer(web.steam(call.request.queryParameters["term"].orEmpty())?.map { GameOut(it.id, it.name) }) }
                 get("/balance") { call.respond(sure.balance()) }
                 get("/day") { call.respond(home.day()) }
                 cash.routes(this)
@@ -139,12 +164,33 @@ fun Application.tend(config: Config, db: Db = Db(config.dbPath), cash: Cash = Ca
                     call.respond(db.all())
                 }
             }
-            val web = File(config.webDir)
-            if (web.isDirectory) staticFiles("/", web) { default("index.html") }
+            val site = File(config.webDir)
+            if (site.isDirectory) staticFiles("/", site) {
+                default("index.html")
+                modify { file, call ->
+                    call.response.header("Content-Security-Policy", CSP)
+                    call.response.header("X-Content-Type-Options", "nosniff")
+                    call.response.header("Referrer-Policy", "no-referrer")
+                    // Built files carry a hash in their name; the page and its worker must always be the newest.
+                    call.response.header(HttpHeaders.CacheControl, if (file.parentFile.name == "assets") "private, max-age=31536000, immutable" else "no-cache")
+                }
+            }
             else get("/") { call.respondText("Tend server is running. The web app is not built into this image yet.") }
         }
     }
 }
+
+/** Pictures come from any shop; everything else only from here. Styles are inline because colours and places are computed. */
+private const val CSP = "default-src 'self'; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+@Serializable
+private data class PreviewOut(val title: String?, val imageUrl: String?, val priceMinor: Long?, val currency: String?)
+
+@Serializable
+private data class GameOut(val id: Long, val name: String)
+
+/** Null means the other site did not answer, which is not this server's failure. */
+private suspend inline fun <reified T : Any> ApplicationCall.answer(v: T?) = if (v == null) respond(HttpStatusCode.BadGateway, mapOf("error" to "unavailable")) else respond(v)
 
 private fun Route.protectedRoutes(config: Config, body: Route.() -> Unit) =
     if (config.devNoAuth) body() else authenticate("access", build = body)

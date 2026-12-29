@@ -2,8 +2,10 @@ package tend.server
 
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.prepareGet
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
@@ -13,18 +15,22 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
+import io.ktor.utils.io.readLine
 import java.io.File
+import java.net.InetAddress
 import java.nio.file.Files
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 import tend.core.DayFeed
 import tend.core.Exam
 import tend.core.Kind
 import tend.core.Lesson
 import tend.core.LessonChange
+import tend.core.LinkPreview
 import tend.core.ParsedTask
 import tend.core.PullResponse
 import tend.core.PushRequest
@@ -123,6 +129,54 @@ class ApiTest {
     @Test fun refusesToStartWithoutAuthConfig() {
         assertFailsWith<IllegalArgumentException> {
             testApplication { application { tend(cfg().copy(devNoAuth = false)) }; client.get("/healthz") }
+        }
+    }
+}
+
+class WebTest {
+    private fun cfg(dir: File) = Config(dbPath = Files.createTempDirectory("tend").resolve("t.db").toString(), devNoAuth = true, webDir = dir.path)
+
+    @Test fun onlyPublicAddresses() {
+        listOf("127.0.0.1", "10.0.0.5", "192.168.1.1", "172.16.3.4", "169.254.169.254", "100.64.0.1", "0.0.0.0", "224.0.0.1", "198.18.0.1", "::1", "::", "fd00::1", "fe80::1", "::ffff:10.0.0.5", "64:ff9b::a00:5", "2002:a00:5::1")
+            .forEach { assertTrue(!isPublic(InetAddress.getByName(it)), it) }
+        listOf("1.1.1.1", "100.128.0.1", "172.32.0.1", "2606:4700:4700::1111").forEach { assertTrue(isPublic(InetAddress.getByName(it)), it) }
+    }
+
+    /** A shop on this very machine: refused as it is, read once the rule allows it. */
+    @Test fun readsAShopButNothingAtHome() = runBlocking {
+        val shop = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        var asked = 0
+        shop.createContext("/item") { x -> asked++; val page = "<title>Lampka | Sklep</title><meta property=\"product:price:amount\" content=\"129.00\">".toByteArray(); x.sendResponseHeaders(200, page.size.toLong()); x.responseBody.use { it.write(page) } }
+        shop.start()
+        try {
+            val port = shop.address.port
+            for (host in listOf("127.0.0.1", "localhost", "[::ffff:127.0.0.1]")) assertEquals(null, Web().preview("http://$host:$port/item"), host)
+            assertEquals(null, Web().preview("file:///etc/hostname"))
+            assertEquals(0, asked)
+            assertEquals(LinkPreview("Lampka | Sklep", null, 12_900, null), Web { true }.preview("http://127.0.0.1:$port/item"))
+        } finally { shop.stop(0) }
+    }
+
+    @Test fun servesThePageWithItsRules() = testApplication {
+        val dir = Files.createTempDirectory("site").toFile()
+        File(dir, "index.html").writeText("<p>Tend</p>"); File(dir, "assets").mkdir(); File(dir, "assets/a-1.js").writeText("1")
+        application { tend(cfg(dir)) }
+        val page = client.get("/")
+        assertEquals("<p>Tend</p>", page.bodyAsText())
+        assertEquals("no-cache", page.headers["Cache-Control"])
+        assertTrue(page.headers["Content-Security-Policy"]!!.contains("frame-ancestors 'none'"))
+        assertTrue(client.get("/assets/a-1.js").headers["Cache-Control"]!!.contains("immutable"))
+    }
+
+    @Test fun eventsTellWhenSomethingChanged() = testApplication {
+        val db = Db(Files.createTempDirectory("tend").resolve("t.db").toString())
+        application { tend(cfg(File("/nonexistent")), db) }
+        client.prepareGet("/api/events").execute { res ->
+            assertEquals("text/event-stream", res.headers["Content-Type"]!!.substringBefore(';'))
+            val lines = res.bodyAsChannel()
+            assertEquals("data: 0", lines.readLine()); lines.readLine()
+            db.push(listOf(SyncRecord(Kind.TASK, "a", 1, data = encodeData(Task(title = "a", createdAt = 1)))))
+            assertEquals("data: 1", lines.readLine())
         }
     }
 }

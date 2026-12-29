@@ -6,11 +6,20 @@ COPY gradlew settings.gradle.kts build.gradle.kts gradle.properties ./
 COPY gradle gradle
 COPY core core
 COPY server server
-RUN ./gradlew --no-daemon -q :server:installDist
+RUN ./gradlew --no-daemon -q :server:installDist :core:jsNodeProductionLibraryDistribution
+
+FROM node:26-slim AS web
+WORKDIR /src/web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY web ./
+COPY --from=build /src/core/build/dist/js/productionLibrary /src/core/build/dist/js/productionLibrary
+RUN npm run build
 
 FROM eclipse-temurin:21-jre
 RUN useradd --system --uid 10001 tend && mkdir -p /data && chown tend /data
 COPY --from=build /src/server/build/install/server /app
+COPY --from=web /src/web/dist /app/web
 USER tend
 ENV TEND_DB_PATH=/data/tend.db PORT=8080
 EXPOSE 8080

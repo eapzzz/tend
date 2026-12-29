@@ -4,6 +4,9 @@ import java.io.File
 import java.sql.Connection
 import java.sql.DriverManager
 import java.time.LocalDate
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.JsonObject
 import tend.core.PullResponse
 import tend.core.SyncRecord
@@ -33,6 +36,10 @@ class Db(path: String) {
         maxSeq = conn.createStatement().use { s -> s.executeQuery("SELECT COALESCE(MAX(seq), 0) FROM records").use { it.next(); it.getLong(1) } }
     }
 
+    private val latest = MutableStateFlow(maxSeq)
+    /** The newest seq that is safely stored, for whoever waits for changes. */
+    val changes: StateFlow<Long> = latest.asStateFlow()
+
     /** Last write wins per record; returns how many records were stored. */
     @Synchronized
     fun push(records: List<SyncRecord>): Int {
@@ -55,6 +62,7 @@ class Db(path: String) {
                 }
             }
         }
+        latest.value = maxSeq
         return accepted
     }
 

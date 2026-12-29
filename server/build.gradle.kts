@@ -21,6 +21,7 @@ dependencies {
     implementation(libs.ktor.serialization.json)
     implementation(libs.ktor.client.cio)
     implementation(libs.ktor.client.content.negotiation)
+    implementation(libs.okhttp)
     implementation(libs.sqlite.jdbc)
     implementation(libs.logback)
     testImplementation(kotlin("test"))
