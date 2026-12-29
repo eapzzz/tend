@@ -6,6 +6,7 @@
   import { ui } from '../../lib/ui.svelte'
   import Dialog from '../../ui/Dialog.svelte'
   import Icon from '../../ui/Icon.svelte'
+  import Pic from '../../ui/Pic.svelte'
   import Segmented from '../../ui/Segmented.svelte'
 
   let { from }: { from?: HTMLElement } = $props()
@@ -45,7 +46,7 @@
     {#if text.trim().length > 1}
       <div class="group" transition:fold>
         {#each found as f, i (f.id)}
-          <button class={['tap hit', { on: at === i }]} style="--i:{i}" onpointermove={() => (at = i)} onclick={() => add(f.name, f.id)}><img src={steamHeader(f.id)} alt="" referrerpolicy="no-referrer" /><span class="t-row cut">{f.name}</span><Icon name="add" size={22} /></button>
+          <button class={['tap hit', { on: at === i }]} style="--i:{i}" onpointermove={() => (at = i)} onclick={() => add(f.name, f.id)}><span class="pic"><Pic srcs={[steamHeader(f.id)]}><Icon name="videogame_asset" size={22} /></Pic></span><span class="t-row cut">{f.name}</span><Icon name="add" size={22} /></button>
         {/each}
         <button class={['tap hit own', { on: at === found.length }]} onpointermove={() => (at = found.length)} onclick={() => add(text)}><span class="pic"><Icon name="videogame_asset" size={22} /></span><span class="t-row cut">Dodaj „{text.trim()}” bez Steama</span><Icon name="add" size={22} /></button>
       </div>
@@ -65,7 +66,6 @@
   @keyframes in { from { transform: translateY(18px); opacity: 0; } }
   .hit .t-row { flex: 1; }
   .on { background: var(--secondary-container); color: var(--on-secondary-container); border-radius: var(--r-m); }
-  img, .pic { width: 107px; height: 50px; border-radius: 12px; object-fit: cover; background: var(--control); flex: none; }
-  .pic { display: grid; place-items: center; color: var(--primary); }
+  .pic { position: relative; overflow: hidden; display: grid; place-items: center; width: 107px; height: 50px; border-radius: 12px; background: var(--control); color: var(--primary); flex: none; }
   .note { padding: 2px 8px; }
 </style>
