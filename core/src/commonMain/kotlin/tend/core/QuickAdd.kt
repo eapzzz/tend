@@ -69,8 +69,10 @@ object QuickAdd {
     private val dayAlternation = days.values.flatten().sortedByDescending { it.length }.joinToString("|")
 
     private const val UNIT = "dzień|dzien|dni|dnia|tydzień|tydzien|tygodnie|tygodni|tyg|miesiąc|miesiac|miesiące|miesiace|miesięcy|miesiecy|mies"
+    // "1.5 kg" and "1/2 szklanki" are amounts, not the 1st of May.
+    private const val AMOUNT = "\\s*(?:(?:kg|dag|ml|l|mm|cm|km|m|zł|zl|cal|szt|szkl\\p{L}*|łyż\\p{L}*|lyz\\p{L}*|opak\\p{L}*)$E|%)"
     private val dateCore = "dziś|dzis|dzisiaj|jutro|pojutrze|za\\s+tydzień|za\\s+tydzien|za\\s+miesiąc|za\\s+miesiac|" +
-        "za\\s+\\d{1,3}\\s+(?:$UNIT)|\\d{1,2}[./]\\d{1,2}(?:[./]\\d{2,4})?|(?:(?:w|we|na)\\s+)?(?:$dayAlternation)"
+        "za\\s+\\d{1,3}\\s+(?:$UNIT)|\\d{1,2}[./]\\d{1,2}(?:[./]\\d{2,4})?(?!$AMOUNT)|(?:(?:w|we|na)\\s+)?(?:$dayAlternation)"
 
     private val deadlineRe = Regex("$B(?:do|deadline)\\s+($dateCore)$E", flags)
     private val dateRe = Regex("$B($dateCore)$E", flags)

@@ -30,6 +30,14 @@ class QuickAddTest {
         assertEquals(2, r.priority)
     }
 
+    @Test fun amountsAreNotDates() {
+        for (s in listOf("kupić 1.5 kg ziemniaków", "mleko 1.5l", "1/2 szklanki cukru", "oprocentowanie 5.5%")) {
+            assertEquals(s, p(s).title); assertNull(p(s).plannedDate)
+        }
+        assertEquals("2027-01-05", p("lekarz 5.1").plannedDate)
+        assertEquals("2027-01-05", p("5.1 mama").plannedDate)
+    }
+
     @Test fun deadlineIsSeparateFromPlan() {
         val r = p("raport w środę do piątku")
         assertEquals("raport", r.title)
