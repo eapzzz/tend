@@ -25,7 +25,7 @@
   {#if t.durationMin}{@render item('timelapse', durationLabel(t.durationMin))}{/if}
   {#if p}{@render item('folder', p.value.name, `var(--h-${projectHue(p)})`)}{/if}
   {#if checks.length}{@render item('check_box', `${checks.filter((c) => c.done).length}/${checks.length}`)}{/if}
-  {#each t.tags ?? [] as tag (tag)}{@render item('label', tag)}{/each}
+  {#each t.tags ?? [] as tag, i (i)}{@render item('label', tag)}{/each}
   {#if t.repeat || t.seriesId}{@render item('repeat', '')}{/if}
   {#if t.notes}{@render item('sticky_note_2', '')}{/if}
 </span>

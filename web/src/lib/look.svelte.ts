@@ -38,13 +38,12 @@ class Look {
 
   // Lists. A series shows as today's occurrence only; the days ahead would drown in daily habits.
 
-  open = $derived.by(() => {
-    const today = clock.today
-    const key = new Map<string, number>()
-    const list = store.expand(today, today)
-    for (const e of list) key.set(e.id, taskRank(e.value.priority ?? 4, e.value.deadline, today))
+  open = $derived(this.sorted(store.expand(clock.today, clock.today)))
+  /** The one order of every list, finished ones last. */
+  sorted(list: Entry<Task>[]): Entry<Task>[] {
+    const key = new Map(list.map((e) => [e.id, e.value.completedAt ? 9 : this.rank(e.value)]))
     return list.sort((a, b) => key.get(a.id)! - key.get(b.id)! || (a.value.deadline ?? '9999').localeCompare(b.value.deadline ?? '9999') || b.value.createdAt - a.value.createdAt)
-  })
+  }
   rank(t: Task) { return taskRank(t.priority ?? 4, t.deadline, clock.today) }
 
   inbox = $derived(this.open.filter((e) => !e.value.projectId && !e.value.plannedDate))
@@ -68,12 +67,8 @@ class Look {
   exams(day: Day) { return !store.prefs.school ? [] : (sync.feed?.exams ?? []).filter((e) => e.date === day) }
   note = $derived(morningNote(clock.today, this.open.map((e) => ({ id: e.id, task: e.value })), sync.feed ?? null))
 
-  /** Today's tasks with an hour, in order. */
-  line = $derived(this.timed(clock.today))
-  timed(day: Day): Entry<Task>[] {
-    const list = ui.view === 'plan' || day !== clock.today ? this.on(day) : [...this.open.filter((e) => e.value.plannedDate === day), ...this.blocks.filter((b) => b.value.plannedDate === day)]
-    return list.filter((e) => e.value.plannedTime && !e.value.completedAt).sort((a, b) => a.value.plannedTime!.localeCompare(b.value.plannedTime!))
-  }
+  /** Today's tasks with an hour, in order; not from [byDay], because the plan may stand on a far week. */
+  line = $derived([...this.open, ...this.blocks].filter((e) => e.value.plannedDate === clock.today && e.value.plannedTime).sort((a, b) => a.value.plannedTime!.localeCompare(b.value.plannedTime!)))
 
   /** What is on right now, and what comes after it today. */
   current = $derived(this.line.findLast((e) => { const s = minutesOf(e.value.plannedTime!); return s <= clock.minute && s + (e.value.durationMin ?? 0) > clock.minute }))

@@ -17,7 +17,7 @@
   const close = () => { ui.form = null }
   function save() {
     if (!name.trim()) return
-    const known = !was && store.projects.find((p) => p.value.name.toLowerCase() === name.trim().toLowerCase())
+    const known = !was && store.projectNamed(name.trim())
     let key = known ? known.id : (was?.id ?? '')
     if (!known) store.act(was ? '' : `Nowy projekt: ${name.trim()}`, () => { key = store.saveProject(was?.id ?? null, { order: store.projects.length, ...was?.value, name: name.trim(), hue: color, emoji }) })
     close()

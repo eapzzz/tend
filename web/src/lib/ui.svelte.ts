@@ -84,35 +84,47 @@ class Ui {
     this.view = view
     if (view === 'plan') {
       this.mode = (Object.keys(MODES) as Mode[]).find((m) => MODES[m] === b) ?? 'day'
-      this.day = /^\d{4}-\d\d-\d\d$/.test(c ?? '') ? c : clock.today
+      // Through the calendar, so that a typed 31 February becomes a real day.
+      this.day = /^\d{4}-\d\d-\d\d$/.test(c ?? '') ? addDays(c, 0) : clock.today
     }
-    if (view === 'tasks' && b) this.list = decodeURIComponent(b) as ListId
+    if (view === 'tasks' && b) try { this.list = decodeURIComponent(b) as ListId } catch { /* a broken address keeps the list */ }
   }
   start() {
     this.read()
-    addEventListener('popstate', () => { this.open = null; this.read() })
+    addEventListener('popstate', () => { this.leave(); this.read() })
     const size = () => { this.width = innerWidth }
     addEventListener('resize', size)
     size()
   }
   private pushed(replace = false) { const url = `#/${this.path}`; if (location.hash !== url) history[replace ? 'replaceState' : 'pushState'](null, '', url) }
 
-  go(view: View, list?: ListId) {
+  /** Nothing of one screen stays chosen on the next. */
+  private leave() { this.open = null; this.cursor = null; this.picked.clear(); this.replan = false }
+  private enter(view: View) {
+    if (view === this.view) return
     const at = (v: View) => { const i = VIEWS.findIndex((x) => x.id === v); return i < 0 ? 99 : i }
-    if (view !== this.view) { this.dir = Math.sign(at(view) - at(this.view)) || 1; this.open = null; this.cursor = null; this.picked.clear() }
+    this.dir = Math.sign(at(view) - at(this.view)) || 1
+    this.leave()
     this.view = view
-    if (list) this.list = list
+  }
+  go(view: View, list?: ListId) {
+    this.enter(view)
+    // The keyboard must not act on a task of the list that was here before.
+    if (list && list !== this.list) { this.list = list; this.cursor = this.open }
     this.pushed()
   }
   goDay(day: Day, mode = this.mode) {
+    const here = this.view === 'plan'
     const go = () => {
       const days = diffDays(this.day, day)
-      if (days) this.dir = Math.sign(days)
-      this.view = 'plan'; this.mode = mode; this.day = day
-      this.pushed(true)
+      if (here && days) { this.dir = Math.sign(days); this.cursor = this.open }
+      this.enter('plan')
+      this.mode = mode; this.day = day
+      // Paging through days is one step back; coming from another screen is a step of its own.
+      this.pushed(here)
     }
     // Between day, week and month every task travels to its new place.
-    if (this.view === 'plan' && mode !== this.mode) travel(go); else go()
+    if (here && mode !== this.mode) travel(go); else go()
   }
   step(n: number) { this.goDay(this.mode === 'month' ? addMonths(this.day, n) : addDays(this.day, n * (this.mode === 'week' ? 7 : 1))) }
 

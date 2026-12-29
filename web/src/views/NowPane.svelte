@@ -72,13 +72,13 @@
   {#if school}
     <section class="card">
       <h3 class="t-section">{school.d === clock.today ? 'Lekcje' : 'Jutro w szkole'}<span class="t-small num">{school.l[0].start}–{school.l.at(-1)!.end}</span></h3>
-      <ul>{#each school.l as l (l.start)}<li class={{ was: school.d === clock.today && minutesOf(l.end) <= now, is: school.d === clock.today && minutesOf(l.start) <= now && minutesOf(l.end) > now }}><span class="t-small num">{l.start}</span><span class="cut">{lessonLabel(l)}</span>{#if l.test}<em>{l.test}</em>{/if}{#if l.change === 'SUBSTITUTION'}<em class="sub">zast.</em>{/if}</li>{/each}</ul>
+      <ul>{#each school.l as l, i (i)}<li class={{ was: school.d === clock.today && minutesOf(l.end) <= now, is: school.d === clock.today && minutesOf(l.start) <= now && minutesOf(l.end) > now }}><span class="t-small num">{l.start}</span><span class="cut">{lessonLabel(l)}</span>{#if l.test}<em>{l.test}</em>{/if}{#if l.change === 'SUBSTITUTION'}<em class="sub">zast.</em>{/if}</li>{/each}</ul>
     </section>
   {/if}
   {#if exams.length}
     <section class="card">
       <h3 class="t-section">Sprawdziany</h3>
-      <ul>{#each exams as x (x.date + x.subject + x.kind)}<li><Icon name="priority_high" size={18} /><span class="cut">{x.subject}{x.topic ? `, ${x.topic}` : ''}</span><span class="t-small">{short(x.date, clock.today)}</span></li>{/each}</ul>
+      <ul>{#each exams as x, i (i)}<li><Icon name="priority_high" size={18} /><span class="cut">{x.subject}{x.topic ? `, ${x.topic}` : ''}</span><span class="t-small">{short(x.date, clock.today)}</span></li>{/each}</ul>
     </section>
   {/if}
 

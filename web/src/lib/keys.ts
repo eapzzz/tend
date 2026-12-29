@@ -31,7 +31,8 @@ function targets(): Entry<Task>[] {
 }
 
 export function keys(e: KeyboardEvent) {
-  const typing = (e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')
+  const el = e.target as HTMLElement
+  const typing = el.closest?.('input, textarea, select, [contenteditable]')
   const ctrl = e.ctrlKey || e.metaKey
   const k = e.key.toLowerCase()
   const run = (f: () => void) => { e.preventDefault(); f() }
@@ -39,13 +40,18 @@ export function keys(e: KeyboardEvent) {
   if (ctrl && k === 'k') return run(() => { ui.palette = !ui.palette })
   if (layers.length) return
   if (e.key === 'Escape') {
-    if (typing) return (e.target as HTMLElement).blur()
+    if (typing) return el.blur()
     if (ui.picked.size) return ui.picked.clear()
     if (ui.open) return ui.show(null)
     ui.cursor = null
+    if (el.closest?.('[data-task]')) el.blur()
     return
   }
   if (typing) return
+  // A button under the keyboard presses itself; a task under it is the one that keys act on.
+  const own = el.closest?.<HTMLElement>('button, a, [role=button], [role=slider]')
+  if (e.key === ' ' && own && !own.dataset.task) return
+  if (own?.dataset.task) ui.cursor = own.dataset.task
   if (ctrl && k === 'z') return run(e.shiftKey ? redo : undo)
   if (ctrl && k === 'y') return run(redo)
   if (ctrl && k === 'a') return run(() => rows().forEach((r) => ui.pick(r.dataset.task!, true)))
@@ -57,7 +63,7 @@ export function keys(e: KeyboardEvent) {
   if (e.key === '/') return run(() => { ui.palette = true })
   if (k === 'n' || k === 'q') return run(() => ui.add())
   if (e.key === 'ArrowDown' || k === 'j') return run(() => step(1, e.shiftKey))
-  if (e.key === 'ArrowUp' || k === 'k') return run(() => step(-1, e.shiftKey && e.key === 'ArrowUp'))
+  if (e.key === 'ArrowUp' || k === 'k') return run(() => step(-1, e.shiftKey))
   if (plan && e.key === 'ArrowRight') return run(() => ui.step(1))
   if (plan && e.key === 'ArrowLeft') return run(() => ui.step(-1))
   if (plan && k === 'd') return run(() => ui.goDay(ui.day, 'day'))
@@ -69,7 +75,7 @@ export function keys(e: KeyboardEvent) {
 
   if (on.length) {
     if (k === 'x') return run(() => { const id = ui.cursor ?? ui.open; if (id) ui.pick(id) })
-    if (e.key === ' ') return run(() => { if (on.length > 1) { finishMany(on); ui.picked.clear() } else toggleDone(on[0]) })
+    if (e.key === ' ') return run(() => { if (e.repeat) return; if (on.length > 1) { finishMany(on); ui.picked.clear() } else toggleDone(on[0]) })
     if (e.key === 'Backspace' || e.key === 'Delete') return run(() => trash(on))
     if (/^[1-4]$/.test(e.key)) return run(() => changeMany(on, (t) => ({ ...t, priority: e.key === '4' ? undefined : +e.key }), e.key === '4' ? 'Bez priorytetu' : `Priorytet P${e.key}`))
     if (k === 't') return run(() => place(on, clock.today))

@@ -1,4 +1,4 @@
-import { applyQuick, foldText, parseQuick, type Parsed, type Token, type TokenKind } from '@tend/core'
+import { applyQuick, parseQuick, type Parsed, type Token, type TokenKind } from '@tend/core'
 import { projectHue } from './look.svelte'
 import type { Day, Task } from './model'
 import { store } from './store.svelte'
@@ -21,7 +21,7 @@ export function read(text: string, today: Day): Read {
   return { lines, tokens }
 }
 
-export const projectNamed = (name: string | undefined) => (name ? store.projects.find((p) => foldText(p.value.name) === foldText(name)) : undefined)
+export const projectNamed = (name: string | undefined) => (name ? store.projectNamed(name) : undefined)
 
 /** The colour a recognised word gets while typing. */
 export function tokenColor(t: { kind: TokenKind; label: string }): string {

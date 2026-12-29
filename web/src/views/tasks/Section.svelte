@@ -18,7 +18,7 @@
       {#if s.action}<button class="tap t-chip act" onclick={s.action.run} transition:pop>{s.action.label}</button>{/if}
     </h2>
   {/if}
-  {#each s.exams ?? [] as x (x.subject + x.kind)}<p class="exam t-row"><Icon name="priority_high" size={20} /><span class="cut">{x.kind}: {x.subject}{x.topic ? `, ${x.topic}` : ''}</span></p>{/each}
+  {#each s.exams ?? [] as x, i (i)}<p class="exam t-row"><Icon name="priority_high" size={20} /><span class="cut">{x.kind}: {x.subject}{x.topic ? `, ${x.topic}` : ''}</span></p>{/each}
   <div class="group">
     {#each shown as e (e.id)}<div animate:flip={flipOpts()} in:fold out:fold><TaskRow {e} date={s.date ?? true} project={s.project ?? true} /></div>{/each}
   </div>

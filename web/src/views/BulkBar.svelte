@@ -21,10 +21,10 @@
   const shared = $derived(list.length ? (list[0].value.tags ?? []).filter((t) => list.every((e) => e.value.tags?.includes(t))) : [])
 </script>
 
-{#if ui.picked.size}
+{#if list.length}
   <div class="bar" role="toolbar" aria-label="Wybrane zadania" transition:pop={{ from: 0.7, y: 70, spring: 'spatial' }}>
     <IconButton icon="close" label="Odznacz" shortcut="Esc" onclick={() => ui.picked.clear()} />
-    <span class="t-chip n"><Rolling n={ui.picked.size} /></span>
+    <span class="t-chip n"><Rolling n={list.length} /></span>
     <span class="sep"></span>
     <IconButton icon="check" label="Zrobione" shortcut="Spacja" size={46} onclick={() => run(() => finishMany(list))} />
     <IconButton icon="event" label="Dzień" size={46} on={menu === 'date'} onclick={open('date')} />
@@ -52,4 +52,5 @@
   .none { display: flex; align-items: center; justify-content: center; width: 100%; height: 42px; margin-top: 6px; border-radius: 21px; color: var(--on-surface-variant); }
   .bar :global(.layer) { --text: var(--on-surface); --text2: var(--on-surface-variant); color: var(--on-surface); }
   @media (max-width: 899px) { .bar { bottom: 96px; } }
+  @media (max-width: 480px) { .bar { gap: 0; padding: 0 6px; } .sep { margin: 0 2px; } .bar > :global(.ib) { width: 43px !important; } }
 </style>

@@ -31,6 +31,8 @@
     down = top >= mark.top
     mark = { top, bottom: box.scrollHeight - top - el.offsetHeight, on: true }
   }
+  // On a narrow window the lists are one long row, and the open one may stand outside of it.
+  $effect(() => { void ui.list; if (ui.narrow) box?.querySelector('.on')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: untrack(() => ready) ? 'smooth' : 'instant' }) })
   $effect(() => { void ui.list; void projects; void look.tags; void showOld; untrack(measure) })
   $effect(() => { const ro = new ResizeObserver(measure); if (box) for (const c of box.children) ro.observe(c); const f = requestAnimationFrame(() => (ready = true)); return () => { ro.disconnect(); cancelAnimationFrame(f) } })
 

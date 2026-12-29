@@ -10,6 +10,7 @@
   import { hue } from '../../lib/theme'
   import Button from '../../ui/Button.svelte'
   import Dialog from '../../ui/Dialog.svelte'
+  import Empty from '../../ui/Empty.svelte'
   import Icon from '../../ui/Icon.svelte'
   import Segmented from '../../ui/Segmented.svelte'
   import { slots } from './day'
@@ -50,6 +51,8 @@
 </script>
 
 <Dialog title="Przeplanuj" {from} {onclose}>
+  {#if !all.length}<Empty icon="task_alt" title="Nic nie czeka" text="Wszystko jest na swoim miejscu." />
+  {:else}
   <Segmented full label="Dokąd" value={target} onpick={(v) => (target = v)} options={[{ value: 'now', label: 'Od teraz', icon: 'schedule' }, { value: 'tomorrow', label: 'Jutro', icon: 'today' }, { value: 'inbox', label: 'Do Inboxu', icon: 'inbox' }]} />
   <div class="group">
     {#each all as e, i (e.id)}
@@ -62,7 +65,8 @@
       </button>
     {/each}
   </div>
-  {#snippet foot()}<Button kind="filled" size="l" icon="event_repeat" disabled={!chosen.length} onclick={go}>{chosen.length ? `Przeplanuj ${count(chosen.length)}` : 'Nic nie zaznaczone'}</Button>{/snippet}
+  {/if}
+  {#snippet foot()}{#if all.length}<Button kind="filled" size="l" icon="event_repeat" disabled={!chosen.length} onclick={go}>{chosen.length ? `Przeplanuj ${count(chosen.length)}` : 'Nic nie zaznaczone'}</Button>{:else}<Button kind="filled" size="l" onclick={onclose}>Dobrze</Button>{/if}{/snippet}
 </Dialog>
 
 <style>

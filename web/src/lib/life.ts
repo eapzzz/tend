@@ -38,7 +38,7 @@ export function coverage(price: number | undefined, currency = 'PLN') {
 }
 /** What a card says about its price: "brakuje 86,50 zł". [part] is how much of it the balance covers. */
 export function verdict(w: Wish): { text: string; part?: number; ok?: boolean } {
-  if (w.priceMinor === undefined) return { text: 'bez ceny' }
+  if (!w.priceMinor) return { text: 'bez ceny' }
   const b = usable(), cur = w.currency ?? 'PLN'
   if (!b) return { text: '' }
   const c = coverage(w.priceMinor, cur)
@@ -48,6 +48,8 @@ export function verdict(w: Wish): { text: string; part?: number; ok?: boolean } 
 /** What a shop's page says about itself; Tend's server reads it, the browser may not. */
 export const lookUp = (url: string) => api<{ title?: string; imageUrl?: string; priceMinor?: number; currency?: string }>(`/preview?url=${encodeURIComponent(url)}`)
 export const isLink = (s: string) => /^https?:\/\/\S+\.\S+$/i.test(s.trim())
+/** An address as a browser can open it; people often leave https:// out. */
+export const linkOf = (s: string | undefined) => (!s ? undefined : isLink(s) ? s.trim() : isLink(`https://${s.trim()}`) && !s.includes(':') ? `https://${s.trim()}` : undefined)
 /** Shops put their name after the product's. */
 export const productName = (title: string) => title.split(' | ')[0].split(' – ')[0].trim()
 

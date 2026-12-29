@@ -13,6 +13,13 @@
   const from = $derived(weekStart(month))
   const weeks = $derived(addDays(from, 35) > addDays(addMonths(month, 1), -1) ? 5 : 6)
   const turn = (n: number) => { dir = n; month = addMonths(month, n) }
+  // A touchpad sends dozens of events for one push; that is still one month.
+  let turned = 0
+  function wheel(e: WheelEvent) {
+    if (Math.abs(e.deltaY) < 4) return
+    e.preventDefault()
+    if (e.timeStamp - turned > 260) { turned = e.timeStamp; turn(Math.sign(e.deltaY)) }
+  }
 
   function key(e: KeyboardEvent) {
     const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]
@@ -26,7 +33,7 @@
   }
 </script>
 
-<div class="cal" role="grid" tabindex="-1" onkeydown={key} onwheel={(e) => { if (Math.abs(e.deltaY) > 30) { e.preventDefault(); turn(Math.sign(e.deltaY)) } }}>
+<div class="cal" role="grid" tabindex="-1" onkeydown={key} onwheel={wheel}>
   <header>
     {#key month}<span class="t-title" style:--dir={dir}>{cap(monthName(month))} {yearOf(month)}</span>{/key}
     <IconButton icon="chevron_left" label="Poprzedni miesiąc" size={36} onclick={() => turn(-1)} />

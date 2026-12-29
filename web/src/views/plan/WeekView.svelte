@@ -76,7 +76,7 @@
     const col = e.currentTarget as HTMLElement
     const a = Math.floor(minuteAt(col, e.clientY) / 15) * 15
     col.setPointerCapture(e.pointerId)
-    fresh = { i, a, b: a + 30 }
+    fresh = { i, a, b: Math.min(1440, a + 30) }
     const move = (m: PointerEvent) => { const b = snap(minuteAt(col, m.clientY)); fresh = b > a ? { i, a, b: Math.max(a + 15, b) } : { i, a: b, b: a + 15 } }
     const up = () => {
       col.removeEventListener('pointermove', move)
@@ -245,6 +245,8 @@
     .block { padding: 4px 3px 4px 5px; } .small { padding: 1px 4px; } .chip { padding: 0 5px; text-overflow: clip; font-size: 11.5px; }
     .side { padding-left: 4px; } .hours span { left: 4px; } .nowt { left: 0; }
   }
+  /* The dock floats over the bottom. */
+  @media (max-width: 899px) { .grid { padding-bottom: 104px; } }
   .tick { position: absolute; right: 5px; top: 5px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--c); color: var(--c-on); transform: scale(0); transition: transform var(--fast), border-radius var(--fast); }
   .small .tick { top: 50%; margin-top: -9px; width: 18px; height: 18px; }
   .block:hover .tick, .block:focus-within .tick { transform: none; }

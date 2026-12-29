@@ -91,7 +91,7 @@
     {/if}
     {#if lessons}
       <ul class="lessons">
-        {#each lessons as l (l.start + l.subject)}
+        {#each lessons as l, i (i)}
           <li class={{ off: l.change === 'CANCELLED' }}>
             <span class="num t-small">{l.start}</span><span class="cut">{lessonLabel(l)}</span>
             {#if l.test}<em>{l.test}</em>{/if}

@@ -95,5 +95,7 @@
   .fresh { animation: f var(--fast); }
   @keyframes f { from { transform: scale(1.25); } }
   .more { padding: 0 7px; color: var(--text3); font-weight: 650; }
-  @container (max-width: 640px) { .tm { display: none; } .chip { padding: 0 4px; gap: 4px; } .top .t-small, .plus { display: none; } .month { padding: 10px 6px; } .cell { padding: 3px; } }
+  /* The dock floats over the bottom. */
+  @media (max-width: 899px) { .month { padding-bottom: 104px; } }
+  @container (max-width: 640px) { .tm { display: none; } .chip { padding: 0 4px; gap: 4px; } .top .t-small, .plus { display: none; } .month { padding: 10px 6px 104px; } .cell { padding: 3px; } }
 </style>

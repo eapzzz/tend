@@ -76,7 +76,7 @@
     const title = many ? `${r.lines.length} ${plural(r.lines.length, 'zadanie', 'zadania', 'zadań')}` : parsed!.title
     const colours = hue(look.hue(task))
     const at = field!.getBoundingClientRect()
-    const ids = saveQuick(r, base, today, stay)
+    const ids = saveQuick(r, base, today, stay).map((id) => store.shownAs(id))
     unsent = ''; text = ''
     ids.forEach((id) => ui.arrive(id))
     await tick()

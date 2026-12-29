@@ -46,11 +46,15 @@
     }
     const up = (u: PointerEvent) => {
       el.removeEventListener('pointermove', move)
-      if (moved < 5) { const r = el.getBoundingClientRect(); to(Math.round(from) + Math.round((u.clientY - r.top - r.height / 2) / H)) }
+      el.removeEventListener('pointerup', up)
+      el.removeEventListener('pointercancel', up)
+      if (u.type === 'pointercancel') to(Math.round(spring.value))
+      else if (moved < 5) { const r = el.getBoundingClientRect(); to(Math.round(from) + Math.round((u.clientY - r.top - r.height / 2) / H)) }
       else { spring.velocity = v * 2; to(Math.round(spring.value + (performance.now() - t < 80 ? v * 0.5 : 0))) }
     }
     el.addEventListener('pointermove', move)
-    el.addEventListener('pointerup', up, { once: true })
+    el.addEventListener('pointerup', up)
+    el.addEventListener('pointercancel', up)
   }
   let typed = '', typedAt = 0
   function key(e: KeyboardEvent) {

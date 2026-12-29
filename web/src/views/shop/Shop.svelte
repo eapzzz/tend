@@ -2,7 +2,7 @@
   import { flip } from 'svelte/animate'
   import { clock } from '../../lib/clock.svelte'
   import { relativeTime } from '../../lib/dates'
-  import { isLink, money, usable, verdict, wishHue } from '../../lib/life'
+  import { isLink, linkOf, money, usable, verdict, wishHue } from '../../lib/life'
   import type { Entry, Wish } from '../../lib/model'
   import { flipOpts, fold, pop } from '../../lib/motion'
   import { party } from '../../lib/party'
@@ -55,7 +55,7 @@
       <Pic srcs={w.value.imageUrl ? [w.value.imageUrl] : []} fit="contain">
         <span class="art"><i style="clip-path:var(--s-{shapeOf(w.id)})"></i>{#if w.value.emoji}<b>{w.value.emoji}</b>{:else}<Icon name="shopping_bag" size={54} fill />{/if}</span>
       </Pic>
-      {#if w.value.link}<a class="tap go" href={w.value.link} target="_blank" rel="noopener noreferrer" aria-label="Otwórz sklep" data-tip="Otwórz sklep" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}><Icon name="open_in_new" size={19} /></a>{/if}
+      {#if linkOf(w.value.link)}<a class="tap go" href={linkOf(w.value.link)} target="_blank" rel="noopener noreferrer" aria-label="Otwórz sklep" data-tip="Otwórz sklep" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}><Icon name="open_in_new" size={19} /></a>{/if}
     </div>
     <div class="tx">
       <span class="t-row name">{w.value.title}</span>
@@ -78,7 +78,7 @@
           <div><p class="t-section">{b.accountName ?? 'Saldo'}</p><p class="t-date num big">{money(b.balanceMinor!, b.currency)}</p></div>
           <p class="t-small">{b.status === 'stale' ? 'Stan sprzed przerwy w połączeniu, ' : ''}{b.fetchedAt ? relativeTime(b.fetchedAt, clock.ms) : ''}</p>
         </div>
-        {#if open.some((x) => x.w.value.priceMinor !== undefined)}<Rail wishes={open.map((x) => x.w)} balance={Math.max(0, b.balanceMinor!)} bind:over={hot} onopen={show} />{/if}
+        {#if open.some((x) => x.w.value.priceMinor !== undefined)}<Rail wishes={open.map((x) => x.w).filter((x) => (x.value.currency ?? 'PLN') === (b.currency ?? 'PLN'))} balance={Math.max(0, b.balanceMinor!)} bind:over={hot} onopen={show} />{/if}
       {:else}<p class="t-row none"><Icon name="savings" size={26} />{why}</p>{/if}
     </section>
     {#if open.length}

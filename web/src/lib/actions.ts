@@ -10,27 +10,35 @@ import { ui } from './ui.svelte'
 
 /** Ticked a moment ago: shown as done, saved after the tick has played out. */
 export const finishing = new SvelteSet<string>()
-const waits = new Map<string, ReturnType<typeof setTimeout>>()
+const waits = new Map<string, { timer: ReturnType<typeof setTimeout>; end: () => void }>()
+// A tab that closes right after a tick must not lose it.
+document.addEventListener('visibilitychange', () => { if (document.hidden) for (const w of [...waits.values()]) w.end() })
 
 export const isDone = (e: Entry<Task>) => !!e.value.completedAt || finishing.has(e.id)
 
 export function toggleDone(e: Entry<Task>, wait = 650) {
   if (isSchool(e.id)) return
-  if (finishing.has(e.id)) { clearTimeout(waits.get(e.id)); finishing.delete(e.id); return }
+  const forget = () => { clearTimeout(waits.get(e.id)?.timer); waits.delete(e.id); finishing.delete(e.id) }
+  if (finishing.has(e.id)) return forget()
   if (e.value.completedAt) return store.act('', () => store.setDone(e, false))
   finishing.add(e.id)
-  waits.set(e.id, setTimeout(() => {
-    const due = look.today.some((x) => x.id === e.id)
-    store.act(`Zrobione: ${e.value.title}`, () => store.setDone(store.task(e.id) ?? e, true))
-    // The last thing of the day earns the big bang.
-    if (due && !look.today.length) { party(undefined, 60); ui.say('To wszystko na dziś', { icon: 'celebration' }) }
-    finishing.delete(e.id)
+  const end = () => {
+    const now = store.task(e.id)
+    if (now && !now.value.completedAt) {
+      const due = look.today.some((x) => x.id === e.id)
+      store.act(`Zrobione: ${now.value.title}`, () => store.setDone(now, true))
+      // The last thing of the day earns the big bang.
+      if (due && !look.today.length) { party(undefined, 60); ui.say('To wszystko na dziś', { icon: 'celebration' }) }
+    }
+    forget()
     if (ui.focus === e.id) ui.focus = null
-  }, reduced() ? 0 : wait))
+  }
+  waits.set(e.id, { end, timer: setTimeout(end, reduced() ? 0 : wait) })
 }
 
 export function finishMany(list: Entry<Task>[]) {
-  store.act(`Zrobione: ${count(list.length)}`, () => list.forEach((e) => store.setDone(e, true)))
+  const open = list.filter((e) => !e.value.completedAt && !isSchool(e.id))
+  store.act(`Zrobione: ${count(open.length)}`, () => open.forEach((e) => store.setDone(e, true)))
 }
 export const count = (n: number) => `${n} ${plural(n, 'zadanie', 'zadania', 'zadań')}`
 

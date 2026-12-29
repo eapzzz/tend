@@ -19,7 +19,7 @@
       if (!t.isConnected) return
       const r = t.getBoundingClientRect()
       const below = r.bottom + 48 < innerHeight
-      tip = { text: t.dataset.tip!, key: t.dataset.key, x: Math.max(60, Math.min(innerWidth - 60, r.left + r.width / 2)), y: below ? r.bottom + 8 : r.top - 8, below }
+      tip = { text: t.dataset.tip!, key: t.dataset.key, x: r.left + r.width / 2, y: below ? r.bottom + 8 : r.top - 8, below }
       on = true
     }, on ? 60 : 450)
   }
@@ -28,13 +28,15 @@
   $effect(() => { void [ui.view, ui.mode, ui.day, ui.list, ui.open, ui.quick, ui.form]; untrack(hide) })
   /** Above dialogs and menus, which live in the browser's top layer. */
   const raise = (n: HTMLElement) => { n.showPopover() }
+  let width = $state(0)
+  const x = $derived(Math.max(width / 2 + 8, Math.min(innerWidth - width / 2 - 8, tip.x)))
 </script>
 
 <svelte:document onpointerover={over} onpointerdown={hide} onkeydown={hide} onscrollcapture={hide} />
 
 {#if on}
-  <div popover="manual" class="tip" style="transform:translate({tip.x}px,{tip.y}px)" {@attach raise}>
-    <div class={['at', { below: tip.below }]}><div class="box" transition:pop={{ from: 0.7, y: tip.below ? -6 : 6 }}>{tip.text}{#if tip.key}<kbd>{tip.key}</kbd>{/if}</div></div>
+  <div popover="manual" class="tip" style="transform:translate({x}px,{tip.y}px)" {@attach raise}>
+    <div class={['at', { below: tip.below }]} bind:offsetWidth={width}><div class="box" transition:pop={{ from: 0.7, y: tip.below ? -6 : 6 }}>{tip.text}{#if tip.key}<kbd>{tip.key}</kbd>{/if}</div></div>
   </div>
 {/if}
 

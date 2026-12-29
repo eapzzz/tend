@@ -53,7 +53,7 @@
     const hold = () => { if (!document.hidden) navigator.wakeLock?.request('screen').then((l) => (lock = l)).catch(() => {}) }
     hold()
     document.addEventListener('visibilitychange', hold)
-    return () => { clearInterval(beat); lock?.release(); document.removeEventListener('visibilitychange', hold); document.title = 'Tend' }
+    return () => { clearInterval(beat); lock?.release(); document.removeEventListener('visibilitychange', hold); }
   })
   $effect(() => { document.title = running ? `${digits} ${t!.title}` : over ? `Czas minął: ${t!.title}` : (t?.title ?? 'Tend') })
   $effect(() => { if (!e) close() })

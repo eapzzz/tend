@@ -1,8 +1,6 @@
 <script lang="ts">
-  import { alertLabel } from '@tend/core'
-  import { cap } from '../../lib/dates'
   import type { Alert } from '../../lib/model'
-  import { alertPresets, sameAlert } from '../../lib/words'
+  import { alertName, alertPresets, sameAlert } from '../../lib/words'
   import Switch from '../Switch.svelte'
   let { value, onchange }: { value: Alert[]; onchange: (a: Alert[]) => void } = $props()
   const all = $derived([...alertPresets, ...value.filter((v) => !alertPresets.some((p) => sameAlert(p, v)))])
@@ -11,7 +9,7 @@
 <div class="al">
   {#each all as a (a.anchor + a.offsetMin)}
     {const on = $derived(value.some((v) => sameAlert(v, a)))}
-    <div class="r"><span class="t-row">{cap(alertLabel(a))}</span><Switch label={alertLabel(a)} {on} onchange={(v) => onchange(v ? [...value, a] : value.filter((x) => !sameAlert(x, a)))} /></div>
+    <div class="r"><span class="t-row">{alertName(a)}</span><Switch label={alertName(a)} {on} onchange={(v) => onchange(v ? [...value, a] : value.filter((x) => !sameAlert(x, a)))} /></div>
   {/each}
   <p class="t-small">Dzwoni telefon. Przeglądarka przypomina, gdy włączysz to w Ustawieniach.</p>
 </div>

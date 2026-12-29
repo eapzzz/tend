@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { fade } from 'svelte/transition'
   import { watchAlerts } from './lib/alerts.svelte'
+  import { clock } from './lib/clock.svelte'
   import { watchTab } from './lib/tab.svelte'
   import { morph, pop } from './lib/motion'
   import { keys } from './lib/keys'
@@ -34,6 +36,15 @@
 
   watchAlerts()
   watchTab()
+
+  // At midnight the plan of today becomes the plan of the new today.
+  let today = clock.today
+  $effect(() => {
+    const next = clock.today
+    if (next === today) return
+    if (untrack(() => ui.day) === today) ui.day = next
+    today = next
+  })
 
   // A new accent, from here or from the phone, spreads over the page in a circle.
   let accent = store.prefs.accent

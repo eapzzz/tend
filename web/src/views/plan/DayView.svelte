@@ -28,7 +28,7 @@
   const line = $derived(rows(timed, day, today, now))
   /** What is due this day belongs to it even when it waits elsewhere; not when it is late anyway. */
   const due = $derived(look.open.filter(({ value: t }) => !t.seriesId && t.plannedDate !== day && t.deadline && (t.deadline === day || (day === today && t.deadline < day)) && !(t.plannedDate && t.plannedDate < today)))
-  const loose = $derived([...list.filter((e) => !e.value.plannedTime), ...due])
+  const loose = $derived(look.sorted([...list.filter((e) => !e.value.plannedTime), ...due]))
   const missed = $derived(day === today ? timed.filter((s) => !s.done && !s.school && s.phase === 'past').map((s) => s.e) : [])
   const spare = $derived(day === today && look.open.some((e) => !e.value.plannedTime && !e.value.seriesId))
 
@@ -55,7 +55,7 @@
   function minuteAt(y: number): { y: number; min: number } | null {
     if (!track) return null
     const all = [...track.querySelectorAll<HTMLElement>('[data-from]')].map((n) => ({ r: n.getBoundingClientRect(), from: +n.dataset.from!, to: +n.dataset.to! })).filter((s) => s.r.height > 0)
-    if (!all.length) return { y: 0, min: day === today ? Math.ceil((now + 5) / 15) * 15 : 9 * 60 }
+    if (!all.length) return { y: 0, min: day === today ? Math.min(1435, Math.ceil((now + 5) / 15) * 15) : 9 * 60 }
     const s = all.findLast((x) => x.r.top <= y) ?? all[0]
     const span = Math.max(0, s.to - s.from), step = span >= 60 ? 15 : 5
     const raw = s.from + span * Math.min(1, Math.max(0, (y - s.r.top) / s.r.height))
@@ -114,6 +114,7 @@
           {:else if n.type === 'gap'}
             {const free = $derived(n.now ? n.end - now : n.end - n.start)}
             {const at = $derived(n.now ? Math.min(0.7, Math.max(0.3, (now - n.start) / (n.end - n.start))) : 0)}
+            {const from = $derived(n.now ? Math.ceil((now + 1) / 5) * 5 : n.start)}
             <div class="gap" style="height:{gapHeight(n)}px">
               {#if n.now}
                 <span class="ln" style="--l:var(--primary);top:0;height:{at * 100}%"></span>
@@ -122,7 +123,7 @@
                 {#if free >= 30}<b class="nowt t-hour num" style="top:{at * 100}%">{hhmm(now)}</b>{/if}
               {:else}<span class={['ln', { dashed: below!.dashed }]} style="--l:{below!.color};top:0;bottom:0"></span>{/if}
               {#if free >= 30 && n.hint && !drag.on}
-                <button class="tap fill" onclick={(e) => add(n.now ? Math.ceil((now + 1) / 5) * 5 : n.start, e)} aria-label="Dodaj zadanie o {hhmm(n.start)}">
+                <button class="tap fill" onclick={(e) => add(from, e)} aria-label="Dodaj zadanie o {hhmm(from)}">
                   {#if below!.dashed}<span class="t-meta"><b>{durationLabel(free)}</b> wolnego</span><span class="plus t-chip"><Icon name="add" size={18} weight={700} />Dodaj</span>
                   {:else}<span class="t-meta was">{rest[Math.floor(n.start / 15) % 3]}</span>{/if}
                 </button>

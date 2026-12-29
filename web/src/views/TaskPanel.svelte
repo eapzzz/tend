@@ -4,6 +4,7 @@
   import { clock } from '../lib/clock.svelte'
   import { cap, dayOfMs, hhmm, long, minutesOf, short } from '../lib/dates'
   import { fly, landing } from '../lib/fly'
+  import { rhythmHue } from '../lib/life'
   import { deadlineLabel, durationLabel, look, projectHue } from '../lib/look.svelte'
   import type { Entry, Scope, Task } from '../lib/model'
   import { store, tidy } from '../lib/store.svelte'
@@ -66,6 +67,9 @@
   const open = (m: Menu) => (ev: Event) => { anchor = ev.currentTarget as HTMLElement; menu = menu === m ? null : m }
   const close = () => { menu = null }
 
+  // Once a plain task repeats, the lists draw its first occurrence, so the panel goes on with that one.
+  $effect(() => { if (e.value.repeat && !menu) { const id = store.shownAs(e.id); if (id !== e.id) ui.show(id) } })
+
   const start = $derived(t.plannedTime ? minutesOf(t.plannedTime) : null)
   const len = $derived(t.durationMin ?? 0)
   const project = $derived(look.project(t))
@@ -94,7 +98,7 @@
       </div>
       <div class="name">
         {#if start !== null}<p class="t-meta num">{len ? `${hhmm(start)}–${hhmm(start + len)}, ${durationLabel(len)}` : t.plannedTime}{#if running}<b>teraz</b>{/if}</p>{/if}
-        <textarea rows="1" value={t.title} aria-label="Nazwa zadania" placeholder="Np. Odpisać na maile" oninput={(ev) => change({ title: ev.currentTarget.value.replace(/\n/g, ' ') })} onkeydown={(ev) => { if (ev.key === 'Enter') { ev.preventDefault(); ev.currentTarget.blur() } }}></textarea>
+        <textarea rows="1" value={t.title} aria-label="Nazwa zadania" placeholder="Np. Odpisać na maile" oninput={(ev) => { const title = ev.currentTarget.value.replace(/\n/g, ' '); if (title.trim()) change({ title }) }} onblur={(ev) => { if (!ev.currentTarget.value.trim()) ev.currentTarget.value = t.title }} onkeydown={(ev) => { if (ev.key === 'Enter') { ev.preventDefault(); ev.currentTarget.blur() } }}></textarea>
       </div>
       <Check {done} size={30} onchange={() => toggleDone(e)} label={done ? 'Zrobione, cofnij' : 'Oznacz jako zrobione'} />
     </div>
@@ -113,7 +117,7 @@
       <Chip icon="folder" label={project?.value.name ?? 'Projekt'} hue={project && projectHue(project)} onclick={open('project')} />
       <Chip icon="label" label={t.tags?.join(', ') || 'Tagi'} onclick={open('tags')} />
       {#if store.prefs.energyOn}<Chip icon={energy?.icon ?? 'bolt'} label={energy?.short ?? 'Energia'} onclick={open('energy')} />{/if}
-      {#if rhythm}<Chip icon="autorenew" label={rhythm.value.name} hue={rhythm.value.hue ?? 'night'} onclick={() => ui.go('rhythms')} />{/if}
+      {#if rhythm}<Chip icon="autorenew" label={rhythm.value.name} hue={rhythmHue(rhythm)} onclick={() => { ui.sel = rhythm.id; ui.go('rhythms') }} />{/if}
     </div>
     {#if kids.length}
       <div class="group">{#each kids as k (k.id)}<div class="kid"><Check size={22} done={!!k.value.completedAt} label={k.value.title} onchange={(d) => store.act('', () => store.put('task', k.id, { ...k.value, completedAt: d ? Date.now() : undefined }))} /><span class={{ off: k.value.completedAt }}>{k.value.title}</span></div>{/each}</div>

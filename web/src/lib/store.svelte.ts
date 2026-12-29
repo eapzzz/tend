@@ -1,5 +1,5 @@
-import { completeOccurrence, deleteSeries, editSeries, expandSeries, fullPrefs, type Item } from '@tend/core'
-import { dayOfMs } from './dates'
+import { completeOccurrence, deleteSeries, editSeries, expandSeries, foldText, fullPrefs, type Item } from '@tend/core'
+import { addDays, dayOfMs } from './dates'
 import type { LocalDb } from './db'
 import { PREFS_ID, type AppPrefs, type Day, type Entry, type Game, type Kind, type Kinds, type Project, type Rec, type Rhythm, type RhythmEvent, type Scope, type Task, type Wish } from './model'
 
@@ -196,7 +196,14 @@ export class Store {
     const series = at > 0 ? this.raw('task', id.slice(0, at)) : undefined
     if (!series || series.deleted) return
     const day = id.slice(at + 1)
-    return expandSeries([{ id: series.id, task: series.value }], [], day, day)[0]?.task
+    return expandSeries([{ id: series.id, task: series.value }], [], day, day).find((v) => v.id === id)?.task
+  }
+
+  /** The id under which the lists show [id]: a series itself is never drawn, only its first open occurrence. */
+  shownAs(id: string): string {
+    const r = this.get('task', id), from = r?.value.plannedDate
+    if (!r?.value.repeat || !from) return id
+    return expandSeries([{ id, task: r.value }], this.storedOf(id), from, addDays(from, 400))[0]?.id ?? id
   }
 
   /** A task by id, also an occurrence that has no record. */
@@ -244,17 +251,21 @@ export class Store {
   }
 
   /** Completing a task linked to a rhythm logs that rhythm exactly once: the event's id comes from the task's. */
-  setDone(e: Entry<Task>, done: boolean) {
+  setDone(e: Entry<Task>, done: boolean): void {
+    // Finishing a series itself would end all of it; what is meant is the occurrence on screen.
+    if (e.value.repeat) { const one = this.task(this.shownAs(e.id)); if (one && one.id !== e.id) this.setDone(one, done); return }
     const at = Date.now()
     const s = this.seriesOf(e.value)
     const day = e.value.occurrenceDate ?? e.value.plannedDate
-    if (done && s && day && !this.raw('task', e.id)) this.apply(completeOccurrence(s.id, s.value, day, tidy(e.value), at, dayOfMs(at)))
+    if (done && s && day) this.apply(completeOccurrence(s.id, s.value, day, tidy(e.value), at, dayOfMs(at)))
     else this.put('task', e.id, { ...e.value, completedAt: done ? at : undefined })
     if (e.value.rhythmId) this.put('rhythm_event', `task-${e.id}`, { rhythmId: e.value.rhythmId, at, sourceTaskId: e.id }, !done)
   }
 
+  /** Typed without Polish letters it is still the same project. */
+  projectNamed(name: string) { return this.projects.find((p) => foldText(p.value.name) === foldText(name)) }
   ensureProject(name: string): string {
-    const known = this.projects.find((p) => p.value.name.toLowerCase() === name.toLowerCase())
+    const known = this.projectNamed(name)
     if (known) return known.id
     const id = newId()
     this.put('project', id, { name, order: this.projects.length })

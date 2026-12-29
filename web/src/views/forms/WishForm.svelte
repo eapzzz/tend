@@ -1,7 +1,7 @@
 <script lang="ts">
   import { priceMinor } from '@tend/core'
   import { onMount, untrack } from 'svelte'
-  import { isLink, lookUp, productName, verdict, wishHue } from '../../lib/life'
+  import { isLink, linkOf, lookUp, productName, verdict, wishHue } from '../../lib/life'
   import { fold } from '../../lib/motion'
   import { party } from '../../lib/party'
   import { store } from '../../lib/store.svelte'
@@ -65,7 +65,7 @@
 </script>
 
 {#snippet pic()}
-  <span class="photo"><Pic srcs={[imageUrl!]} fit="contain" /><button type="button" class="tap" aria-label="Usuń zdjęcie" data-tip="Usuń zdjęcie" onclick={() => (imageUrl = undefined)}><Icon name="close" size={18} /></button></span>
+  <span class="photo"><Pic srcs={[imageUrl!]} fit="contain"><Icon name="shopping_bag" size={36} fill /></Pic><button type="button" class="tap" aria-label="Usuń zdjęcie" data-tip="Usuń zdjęcie" onclick={() => (imageUrl = undefined)}><Icon name="close" size={18} /></button></span>
 {/snippet}
 
 <Dialog bare label={was ? 'Życzenie' : 'Nowe życzenie'} width={560} {from} onclose={close}>
@@ -92,7 +92,7 @@
         <Button kind="hue" onclick={save} disabled={!title.trim() || wrong}>{was ? 'Zapisz' : 'Dodaj do listy'}</Button>
         {#if was}
           <Button icon={old!.purchasedAt ? 'undo' : 'check'} onclick={bought}>{old!.purchasedAt ? 'Wróć na listę' : 'Kupione'}</Button>
-          {#if old!.link}<Button icon="open_in_new" onclick={() => window.open(old!.link, '_blank', 'noopener,noreferrer')}>Sklep</Button>{/if}
+          {#if linkOf(old!.link)}<Button icon="open_in_new" onclick={() => window.open(linkOf(old!.link), '_blank', 'noopener,noreferrer')}>Sklep</Button>{/if}
           <Button kind="danger" icon="delete" onclick={() => { close(); store.act(`Usunięte: ${old!.title}`, () => store.put('wish', was.id, old!, true)) }}>Usuń</Button>
         {/if}
       </div>

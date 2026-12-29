@@ -24,9 +24,10 @@
     if (!wave || !w) return
     if (reduced()) { p.value = part; draw(0); return }
     let t = 0
+    const ripple = live
     return frames((dt) => {
       p.step(dt); t += dt
-      if (Math.abs(p.value - p.goal) < 0.001 && Math.abs(p.velocity) < 0.01 && !live) { p.value = p.goal; draw(0); return false }
+      if (Math.abs(p.value - p.goal) < 0.001 && Math.abs(p.velocity) < 0.01 && !ripple) { p.value = p.goal; draw(0); return false }
       draw(t * 2.6)
     })
   })

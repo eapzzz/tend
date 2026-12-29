@@ -6,6 +6,7 @@
   import type { Task } from '../../lib/model'
   import { pop } from '../../lib/motion'
   import { draftOf, read, saveQuick } from '../../lib/quick'
+  import { store } from '../../lib/store.svelte'
   import { ui } from '../../lib/ui.svelte'
   import Icon from '../../ui/Icon.svelte'
   import QuickField from '../../ui/QuickField.svelte'
@@ -28,7 +29,7 @@
     if (e.ctrlKey || e.metaKey) { const q = text; text = ''; return ui.add(base, el, q) }
     const ids = saveQuick(r, base, clock.today, true)
     text = ''
-    ids.forEach((id) => ui.arrive(id))
+    ids.forEach((id) => ui.arrive(store.shownAs(id)))
     await tick()
   }
 </script>

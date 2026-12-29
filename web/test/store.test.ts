@@ -57,6 +57,24 @@ describe('store', () => {
     expect(s.done).toHaveLength(0)
   })
 
+  it('ends one occurrence, not the series, when the series itself is ticked', () => {
+    const id = s.addTask({ title: 'Trening', plannedDate: '2030-01-07', repeat: { freq: 'DAILY' } })
+    expect(s.shownAs(id)).toBe(`${id}@2030-01-07`)
+    s.setDone(s.task(id)!, true)
+    expect(s.task(id)!.value.completedAt).toBeUndefined()
+    expect(s.done.map((t) => t.id)).toEqual([`${id}@2030-01-07`])
+    expect(s.shownAs(id)).toBe(`${id}@2030-01-08`)
+  })
+
+  it('goes on after an occurrence that was moved first, when days count from the last time', () => {
+    const id = s.addTask({ title: 'Podlać kwiaty', plannedDate: '2020-01-07', repeat: { freq: 'WEEKLY', afterDone: true } })
+    const today = '2030-01-07', due = () => s.expand(today, today)
+    s.edit(due()[0], { ...due()[0].value, plannedDate: '2020-01-09' })
+    expect(due().map((t) => t.value.plannedDate)).toEqual(['2020-01-09'])
+    s.setDone(due()[0], true)
+    expect(s.task(id)!.value.plannedDate! > '2026').toBe(true)
+  })
+
   it('logs a linked rhythm once, and unchecking removes it', () => {
     const r = s.saveRhythm(null, { name: 'Fryzjer', createdAt: 1 })
     const id = s.addTask({ title: 'Fryzjer', rhythmId: r })
@@ -70,6 +88,7 @@ describe('store', () => {
   it('moves tasks to the Inbox when their project goes', () => {
     const p = s.ensureProject('Dom')
     expect(s.ensureProject('dom')).toBe(p)
+    expect(s.ensureProject('lozko')).toBe(s.ensureProject('Łóżko'))
     const id = s.addTask({ title: 'A', projectId: p })
     s.act('Usunięto', () => s.removeProject(p))
     expect(s.task(id)!.value.projectId).toBeUndefined()

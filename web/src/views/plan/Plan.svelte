@@ -68,5 +68,6 @@
   header > :global(.strip) { margin: 0 14px; }
   .arrows { display: flex; gap: 4px; }
   .sheet { container-type: inline-size; flex: 1; min-height: 0; display: grid; background: var(--pane); border-radius: var(--r-xl); overflow: hidden; position: relative; }
+  @media (max-width: 899px) { .sheet { border-radius: var(--r-xl) var(--r-xl) 0 0; } }
   .page { grid-area: 1 / 1; min-width: 0; min-height: 0; }
 </style>
