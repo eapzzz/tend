@@ -61,6 +61,7 @@ implementation. Entries are paraphrased; examples elsewhere are synthetic.
 | C51 | The web app keeps the phone's Material 3 Expressive look and adds a lot of small motion: things grow out of what opened them, tasks travel between day, week and month, shapes turn (2026-12-29). | Asked for by the owner. Motion never blocks the next action, and one switch turns it down. |
 | C52 | Phone and browser share one accent colour as a synced preference; without a choice it is the deep blue. The scheme follows the 2021 Material tones (2026-12-29). | A computer has no wallpaper colours. A phone that uses its wallpaper keeps doing so. |
 | C53 | Wpłatomaty stays on the phone (2026-12-29). | It answers "where do I walk now", which nobody asks a desk computer. |
+| C54 | The phone app stays upright (2026-12-30, chosen while fixing bugs, open to the owner's veto). Large screens ignore this. | Sideways the keyboard covered the field being typed in, on every screen with text. |
 
 ## Selected engineering defaults
 

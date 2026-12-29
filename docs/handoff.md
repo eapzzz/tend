@@ -97,9 +97,16 @@ owner's data. Next: S5, the assistant.
 
 Films (2026-12-29): `docs/media/` holds the README's films, previews and screenshots, made with synthetic data in
 the dev build on an emulator and a local server. GitHub does not play an mp4 from a repository, so the README links to
-jsDelivr, which serves the same files from `main` (cached for up to a week). Filming found three bugs, fixed on `main` but not yet shipped:
-ticking a task in the Dziś widget did nothing in a release build (needs a new APK), and in the browser
-covers vanished after an edit and a game without a Steam picture showed a broken image (needs a server deployment). Known and left: the browser's toast covers the bulk action bar.
+jsDelivr, which serves the same files from `main` (cached for up to a week). Filming found three bugs, shipped with 0.11.
+
+0.11 (2026-12-30): a hunt for bugs through every screen of both apps; the commits of that day list them. What changed in
+the rules: a series that counts from completion (`afterDone`) shows one open day at a time and moves on from the day it was ticked;
+opening or ticking a series anywhere means its next open day (`Repo.occurrence`, web `Palette.svelte`); ticking an
+occurrence in the editor never asks about the scope; "1.5 kg" and "1/2 szklanki" are amounts, not dates. The phone app stays upright (C54)
+and keeps what is typed through a change of theme or window size, because `MainActivity` and `CaptureActivity` handle those changes themselves.
+Everything drawn outside the app takes its project's colour (`coloured` in `ui/TaskLine.kt`), only to draw and never to save.
+Checked in a shrunk build on an Android 16 emulator and in Chromium, with made-up data. Unverified: the Pixel.
+Known and left: a late `afterDone` day is in Zadania but not in Plan's "czeka" card; a new project with the name of an archived one brings that one back.
 
 ## Facts to preserve
 
