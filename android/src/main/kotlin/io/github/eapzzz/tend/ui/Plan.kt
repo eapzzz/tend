@@ -234,7 +234,7 @@ private fun rememberShown(from: LocalDate, to: LocalDate): List<Entry<Task>> {
     val tasks by ui.repo.tasks.collectAsStateWithLifecycle()
     val done by ui.repo.doneTasks.collectAsStateWithLifecycle()
     val stored by ui.repo.stored.collectAsStateWithLifecycle()
-    val feed by ui.app.settings.feed.collectAsStateWithLifecycle()
+    val feed by ui.data.feed.collectAsStateWithLifecycle()
     val shared by ui.repo.prefs.collectAsStateWithLifecycle()
     return remember(tasks, done, stored, from, to, feed, shared.school) {
         (ui.repo.expand(tasks, stored, from, to) + done.filter { it.value.parentId == null }).newest() + feed.blocks(shared.school)
@@ -251,7 +251,7 @@ private fun List<Entry<Task>>.byDay(): Map<LocalDate?, List<Entry<Task>>> = filt
 fun PlanScreen(state: TasksState) {
     val ui = LocalUi.current
     val projects by ui.repo.projects.collectAsStateWithLifecycle()
-    val feed by ui.app.settings.feed.collectAsStateWithLifecycle()
+    val feed by ui.data.feed.collectAsStateWithLifecycle()
     val today = Dates.today()
     val day = state.day
     val weekStart = day.minusDays((day.dayOfWeek.value - 1).toLong())
@@ -533,7 +533,7 @@ private fun DayTimeline(d: LocalDate, today: LocalDate, listed: List<Entry<Task>
     val now = rememberNow()
     val prefs by ui.repo.prefs.collectAsStateWithLifecycle()
     val device by ui.app.settings.ui.collectAsStateWithLifecycle()
-    val wakes by ui.app.alarm.wakes.collectAsStateWithLifecycle()
+    val wakes by ui.data.wakes.collectAsStateWithLifecycle()
     val dayList = if (device.showDoneInPlan) listed else listed.filter { it.value.completedAt == null }
     var trashing by remember { mutableStateOf<Entry<Task>?>(null) }
     var replanning by remember { mutableStateOf(false) }
@@ -1144,7 +1144,7 @@ private fun Radar(modifier: Modifier) {
     val rhythms by ui.repo.rhythms.collectAsStateWithLifecycle()
     val events by ui.repo.events.collectAsStateWithLifecycle()
     val wishes by ui.repo.wishes.collectAsStateWithLifecycle()
-    val balance by ui.app.sync.balance.collectAsStateWithLifecycle()
+    val balance by ui.data.balance.collectAsStateWithLifecycle()
     data class Blip(val key: String, val glyph: String, val color: Color, val label: String, val action: () -> Unit)
     val blips = buildList {
         if (prefs.rhythmsOnToday) {

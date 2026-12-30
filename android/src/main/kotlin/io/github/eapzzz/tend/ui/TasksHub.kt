@@ -298,7 +298,7 @@ private fun ImportantView(list: List<Entry<Task>>, look: TaskLookup, today: Loca
 private fun UpcomingView(open: List<Entry<Task>>, look: TaskLookup, today: LocalDate, onQuick: (Entry<Task>) -> Unit) {
     val ui = LocalUi.current
     val prefs by ui.repo.prefs.collectAsStateWithLifecycle()
-    val feed by ui.app.settings.feed.collectAsStateWithLifecycle()
+    val feed by ui.data.feed.collectAsStateWithLifecycle()
     val opened = remember { System.currentTimeMillis() }
     val planned = open.filter { Dates.parse(it.value.plannedDate)?.let { d -> d > today } == true }.groupBy { Dates.parse(it.value.plannedDate)!! }
     val due = open.filter { e -> Dates.parse(e.value.deadline)?.let { d -> d > today && e.value.plannedDate != e.value.deadline } == true }.groupBy { Dates.parse(it.value.deadline)!! }

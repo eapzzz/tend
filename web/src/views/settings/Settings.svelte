@@ -3,11 +3,12 @@
   import { clock } from '../../lib/clock.svelte'
   import { relativeTime, spanLabel } from '../../lib/dates'
   import { askToNotify } from '../../lib/alerts.svelte'
+  import { demo, showDemo } from '../../lib/demo'
   import { plural } from '../../lib/look.svelte'
   import type { AppPrefs } from '../../lib/model'
   import { fold, installSprings } from '../../lib/motion'
   import { party } from '../../lib/party'
-  import { demo, leaveBrowser, sync } from '../../lib/session.svelte'
+  import { leaveBrowser, sync } from '../../lib/session.svelte'
   import { store } from '../../lib/store.svelte'
   import { hue, hues } from '../../lib/theme'
   import { ui } from '../../lib/ui.svelte'
@@ -31,9 +32,11 @@
     s.setProperty('--rx', `${e.clientX}px`); s.setProperty('--ry', `${e.clientY}px`)
     put({ accent: key })
   }
-  const link = $derived(({ idle: ['cloud_done', 'Wszystko zapisane na serwerze'], busy: ['sync', 'Synchronizuję…'], offline: ['cloud_off', 'Brak połączenia. Zmiany czekają w tej przeglądarce'], signin: ['login', 'Trzeba zalogować się jeszcze raz'], off: ['cloud_off', 'Tryb pokazowy, nic nie jest wysyłane'] } as const)[sync.state])
+  const link = $derived(({ idle: ['cloud_done', 'Wszystko zapisane na serwerze'], busy: ['sync', 'Synchronizuję…'], offline: ['cloud_off', 'Brak połączenia. Zmiany czekają w tej przeglądarce'], signin: ['login', 'Trzeba zalogować się jeszcze raz'], off: ['cloud_off', 'Tryb demo, nic nie jest wysyłane'] } as const)[sync.state])
   let alerts: HTMLElement | undefined = $state()
   let alertsOpen = $state(false)
+  /** Moves at once; the page follows. */
+  let demoOn = $state(demo)
 
   function calm(v: boolean) { ui.set('calm', v); installSprings(v || matchMedia('(prefers-reduced-motion: reduce)').matches) }
   function save() {
@@ -116,7 +119,8 @@
         <section>
           <h2 class="t-section">Dane</h2>
           <div class="group">
-            <Row icon="download" label="Pobierz kopię" sub="Wszystko, co masz w Tend, w jednym pliku JSON" onclick={save} />
+            {@render toggle('theater_comedy', 'Tryb demo', demoOn, (v) => { demoOn = v; void showDemo(v) }, demo ? 'Dane są zmyślone. Twoje wrócą po wyłączeniu' : 'Zmyślone dane, żeby pokazać Tend innym. Twoje zostają nietknięte')}
+            {#if !demo}<Row icon="download" label="Pobierz kopię" sub="Wszystko, co masz w Tend, w jednym pliku JSON" onclick={save} />{/if}
             <Row icon="keyboard" label="Skróty klawiszowe" onclick={() => (ui.help = true)}>{#snippet end()}<kbd>?</kbd>{/snippet}</Row>
             {#if !demo}<Row icon="lock" quiet label="Wyloguj i wyczyść tę przeglądarkę" sub={store.pending ? 'Najpierw muszą wysłać się czekające zmiany' : 'Dane zostają na serwerze i w telefonie'} onclick={() => { if (store.pending) ui.say('Czekam, aż zmiany trafią na serwer', { icon: 'sync' }); else leaveBrowser() }} />{/if}
           </div>

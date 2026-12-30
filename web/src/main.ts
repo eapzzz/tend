@@ -4,7 +4,8 @@ import App from './App.svelte'
 import { undo } from './lib/actions'
 import { clock } from './lib/clock.svelte'
 import { installSprings } from './lib/motion'
-import { demo, startSession } from './lib/session.svelte'
+import { demo, showDemo } from './lib/demo'
+import { startSession } from './lib/session.svelte'
 import { installShapes } from './lib/shapes'
 import { store } from './lib/store.svelte'
 import { applyTheme } from './lib/theme'
@@ -25,6 +26,7 @@ startSession().catch(() => ui.say('Ta przeglądarka nie pozwala zapisywać danyc
   applyTheme(store.prefs.accent)
   store.onAct = (label) => ui.say(label, { action: 'Cofnij', run: undo })
   mount(App, { target: document.getElementById('app')! })
+  if (demo) ui.say('Tryb demo, dane są zmyślone', { icon: 'theater_comedy', action: 'Wyłącz', run: () => showDemo(false) })
   // `/?add=kupić mleko jutro`: a search keyword in the browser's address bar, the installed app's menu, or a shared text.
   const words = new URLSearchParams(location.search)
   if (words.has('add')) {

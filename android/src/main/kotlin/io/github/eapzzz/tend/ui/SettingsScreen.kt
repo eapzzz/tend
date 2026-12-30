@@ -85,8 +85,8 @@ fun SettingsScreen() {
     var pickingTab by remember { mutableStateOf(false) }
     var license by remember { mutableStateOf<Pair<String, Int>?>(null) }
     var dayEdit by remember { mutableStateOf<String?>(null) }
-    val alarm by app.alarm.at.collectAsStateWithLifecycle()
-    val feed by app.settings.feed.collectAsStateWithLifecycle()
+    val alarm = app.alarm.at.collectAsStateWithLifecycle().value.takeIf { !ui.data.demo }
+    val feed by ui.data.feed.collectAsStateWithLifecycle()
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?" }
     fun set(change: (Prefs) -> Prefs) = app.settings.update(change)
     fun syncNow() = ui.launch {
@@ -101,36 +101,50 @@ fun SettingsScreen() {
         }
     }
 
+    val demoSwitch: @Composable () -> Unit = {
+        GroupSwitch(
+            "Tryb demo", prefs.demo,
+            sub = if (ui.data.demo) "Dane są zmyślone. Twoje są bezpieczne i wrócą po wyłączeniu; przypomnienia i widżety cały czas biorą je same." else "Zmyślone dane, żeby pokazać Tend innym. Twoje zostają nietknięte.",
+            glyph = "theater_comedy", iconHue = Hue.of("coral"), onChange = ui::showDemo,
+        )
+    }
+
     LazyColumn(Modifier.fillMaxSize().background(Ink.night)) {
         item(key = "header") { TabHeader("Ustawienia", null) }
         item(key = "body") {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                SectionTitle("Synchronizacja", Modifier.padding(horizontal = 6.dp))
-                Group {
-                    GroupRow(
-                        "Serwer", icon = Icons.Rounded.Cloud, iconHue = Hue.of("sky"),
-                        value = server?.url?.removePrefix("https://")?.removePrefix("http://") ?: "nie ustawiono",
-                        onClick = { editingServer = true },
-                    )
-                    if (server != null) {
-                        GroupDivider()
+                // The server's address is nobody else's business.
+                if (ui.data.demo) {
+                    SectionTitle("Pokaz", Modifier.padding(horizontal = 6.dp))
+                    Group { demoSwitch() }
+                } else {
+                    SectionTitle("Synchronizacja", Modifier.padding(horizontal = 6.dp))
+                    Group {
                         GroupRow(
-                            "Synchronizuj teraz", icon = Icons.Rounded.Sync, iconHue = Hue.of("sky"),
-                            sub = when {
-                                status.running -> "Trwa…"
-                                status.error != null -> status.error
-                                status.lastSuccess != null -> "Ostatnio ${Dates.relativeTime(status.lastSuccess!!)}"
-                                else -> "Jeszcze nie synchronizowano"
-                            },
-                            onClick = if (status.running) null else ::syncNow,
-                            trailing = if (status.running) ({ CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Ink.marigold) }) else null,
+                            "Serwer", icon = Icons.Rounded.Cloud, iconHue = Hue.of("sky"),
+                            value = server?.url?.removePrefix("https://")?.removePrefix("http://") ?: "nie ustawiono",
+                            onClick = { editingServer = true },
                         )
+                        if (server != null) {
+                            GroupDivider()
+                            GroupRow(
+                                "Synchronizuj teraz", icon = Icons.Rounded.Sync, iconHue = Hue.of("sky"),
+                                sub = when {
+                                    status.running -> "Trwa…"
+                                    status.error != null -> status.error
+                                    status.lastSuccess != null -> "Ostatnio ${Dates.relativeTime(status.lastSuccess!!)}"
+                                    else -> "Jeszcze nie synchronizowano"
+                                },
+                                onClick = if (status.running) null else ::syncNow,
+                                trailing = if (status.running) ({ CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Ink.marigold) }) else null,
+                            )
+                        }
                     }
+                    Text(
+                        "Wszystko zapisuje się najpierw na telefonie i działa bez internetu. Serwer tylko łączy telefon z komputerem i podaje saldo z Sure.",
+                        style = MaterialTheme.typography.bodySmall, color = Ink.faint, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                    )
                 }
-                Text(
-                    "Wszystko zapisuje się najpierw na telefonie i działa bez internetu. Serwer tylko łączy telefon z komputerem i podaje saldo z Sure.",
-                    style = MaterialTheme.typography.bodySmall, color = Ink.faint, modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
-                )
 
                 SectionTitle("Dzień", Modifier.padding(horizontal = 6.dp))
                 val day = shared.day
@@ -225,8 +239,12 @@ fun SettingsScreen() {
 
                 SectionTitle("Dane", Modifier.padding(horizontal = 6.dp))
                 Group {
-                    GroupRow("Zapisz kopię danych", sub = "Wszystko w jednym pliku JSON", icon = Icons.Rounded.Download, iconHue = Hue.of("teal"), onClick = { exporter.launch("tend-${LocalDate.now()}.json") })
-                    GroupDivider()
+                    if (!ui.data.demo) {
+                        demoSwitch()
+                        GroupDivider()
+                        GroupRow("Zapisz kopię danych", sub = "Wszystko w jednym pliku JSON", icon = Icons.Rounded.Download, iconHue = Hue.of("teal"), onClick = { exporter.launch("tend-${LocalDate.now()}.json") })
+                        GroupDivider()
+                    }
                     GroupRow("Dane na tym telefonie", sub = "Bez reklam i śledzenia. Zadania i reszta trafiają tylko na twój serwer. Okładki i ceny są pobierane ze Steama i sklepów.", icon = Icons.Rounded.PhoneAndroid, chevron = false)
                 }
 

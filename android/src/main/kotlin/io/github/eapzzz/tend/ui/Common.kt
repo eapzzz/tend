@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.eapzzz.tend.Tend
 import io.github.eapzzz.tend.data.Entry
+import io.github.eapzzz.tend.data.Shown
 import io.github.eapzzz.tend.data.blocks
 import io.github.eapzzz.tend.ui.mini.MiniApps
 import java.time.LocalDate
@@ -64,8 +65,8 @@ sealed interface Route {
 }
 
 /** What every screen needs: data, a scope that outlives the screen, navigation, task actions and undo. */
-class Ui(val app: Tend, private val snackbar: SnackbarHostState?) {
-    val repo get() = app.repo
+class Ui(val app: Tend, val data: Shown, private val snackbar: SnackbarHostState?) {
+    val repo get() = data.repo
     val stack = mutableStateListOf<Route>()
 
     // Set by the shell: things that open over whatever is on screen.
@@ -106,7 +107,7 @@ class Ui(val app: Tend, private val snackbar: SnackbarHostState?) {
     fun dayEdges(day: LocalDate): Pair<Int, Int> {
         val b = repo.prefs.value.day
         if (!b.on) return 6 * 60 to 24 * 60
-        return Day.bounds(b, day.toKotlinLocalDate(), app.alarm.wakes.value).let { it.wakeMin to it.bedMin }
+        return Day.bounds(b, day.toKotlinLocalDate(), data.wakes.value).let { it.wakeMin to it.bedMin }
     }
 
     /** The first hour worth offering on [day]: after the wake-up and, today, not in the past. */
@@ -115,9 +116,12 @@ class Ui(val app: Tend, private val snackbar: SnackbarHostState?) {
 
     /** What stands on the line of [day] and is not done, school included. */
     fun timed(day: LocalDate): List<Entry<Task>> =
-        (repo.expand(repo.tasks.value, repo.stored.value, day, day) + app.settings.feed.value.blocks(repo.prefs.value.school))
+        (repo.expand(repo.tasks.value, repo.stored.value, day, day) + data.feed.value.blocks(repo.prefs.value.school))
             .filter { it.value.plannedDate == day.toString() && it.value.plannedTime != null && it.value.completedAt == null && it.value.parentId == null }
             .sortedBy { it.value.plannedTime }
+
+    /** Swaps everything on the screens for made-up data, or back; see [Shown]. */
+    fun showDemo(on: Boolean) = app.settings.update { it.copy(demo = on) }
 
     fun toast(message: String) {
         val snackbar = snackbar ?: return
@@ -127,11 +131,11 @@ class Ui(val app: Tend, private val snackbar: SnackbarHostState?) {
         }
     }
 
-    fun undoable(message: String, undo: suspend () -> Unit) {
+    fun undoable(message: String, action: String = "Cofnij", undo: suspend () -> Unit) {
         val snackbar = snackbar ?: return
         app.scope.launch {
             snackbar.currentSnackbarData?.dismiss()
-            val r = snackbar.showSnackbar(message, actionLabel = "Cofnij", duration = SnackbarDuration.Short)
+            val r = snackbar.showSnackbar(message, actionLabel = action, duration = SnackbarDuration.Short)
             if (r == SnackbarResult.ActionPerformed) undo()
         }
     }

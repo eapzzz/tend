@@ -1,5 +1,5 @@
 // The surface of core/src/jsMain/kotlin/tend/core/Bridge.kt.
-import type { Alert, AppPrefs, Day, DayFeed, DayPlan, Lesson, Scope, SchoolDay, Task } from './model'
+import type { Alert, AppPrefs, Balance, Day, DayFeed, DayPlan, Kind, Lesson, Scope, SchoolDay, Task } from './model'
 
 export type TokenKind = 'DATE' | 'TIME' | 'DEADLINE' | 'PRIORITY' | 'PROJECT' | 'TAG' | 'DURATION'
 export interface Token { start: number; end: number; kind: TokenKind; label: string }
@@ -40,3 +40,4 @@ export function iconSearch(query: string): string[]
 export function paletteList(): { key: string; label: string; argb: number }[]
 export function paletteKey(name: string | null | undefined): string | null
 export function foldText(text: string): string
+export function demoData(now: number): { records: { kind: Kind; id: string; updatedAt: number; data: object }[]; balance: Balance; feed: DayFeed }

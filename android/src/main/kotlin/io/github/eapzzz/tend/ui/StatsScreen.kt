@@ -60,7 +60,7 @@ fun StatsScreen() {
     val events by ui.repo.events.collectAsStateWithLifecycle()
     val wishes by ui.repo.wishes.collectAsStateWithLifecycle()
     val games by ui.repo.games.collectAsStateWithLifecycle()
-    val balance by ui.app.sync.balance.collectAsStateWithLifecycle()
+    val balance by ui.data.balance.collectAsStateWithLifecycle()
     val today = Dates.today()
     val thisWeek = weekStart(today)
 

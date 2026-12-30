@@ -48,6 +48,8 @@ data class Prefs(
     val liveUpdates: Boolean = true,
     /** Material You: take the app's colours from the wallpaper instead of the app colour. */
     val wallpaperColors: Boolean = true,
+    /** The screens show made-up data, see [Shown]. */
+    val demo: Boolean = false,
 )
 
 data class SyncStatus(val lastSuccess: Long? = null, val error: String? = null, val running: Boolean = false)

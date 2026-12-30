@@ -103,6 +103,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.github.eapzzz.tend.MainActivity
 import io.github.eapzzz.tend.Tend
 import io.github.eapzzz.tend.data.Entry
+import io.github.eapzzz.tend.data.Shown
 import io.github.eapzzz.tend.ui.mini.MiniApps
 import io.github.eapzzz.tend.ui.mini.MiniHost
 import java.time.Duration
@@ -195,7 +196,7 @@ internal fun Modifier.growFrom(origin: () -> Rect?, progress: () -> Float, veil:
 private fun keepsDock(r: Route?) = r == null || r is Route.Project || r == Route.Wishes || r == Route.Games || r == Route.Stats || r == Route.Projects
 
 @Composable
-fun Shell(app: Tend, asked: MutableStateFlow<String?>) {
+fun Shell(app: Tend, data: Shown, asked: MutableStateFlow<String?>) {
     var tab by rememberSaveable { mutableStateOf(Tab.fromStored(app.settings.ui.value.startTab)) }
     val tasksState = remember { TasksState() }
     var editing by remember { mutableStateOf<EditTarget?>(null) }
@@ -205,7 +206,7 @@ fun Shell(app: Tend, asked: MutableStateFlow<String?>) {
     var choosing by remember { mutableStateOf(false) }
     var school by remember { mutableStateOf<LocalDate?>(null) }
     val snackbar = remember { SnackbarHostState() }
-    val ui = remember { Ui(app, snackbar) }
+    val ui = remember { Ui(app, data, snackbar) }
     ui.selectTab = { tab = it; ui.stack.clear() }
     // A mini-app lies over everything else; what it was opened from waits below untouched.
     val mini = ui.stack.lastOrNull() as? Route.Mini
@@ -260,7 +261,7 @@ fun Shell(app: Tend, asked: MutableStateFlow<String?>) {
             MainActivity.PLAN -> { ui.selectTab(Tab.PLAN); tasksState.day = Dates.today(); tasksState.week = false }
             MainActivity.TASKS -> { ui.selectTab(Tab.TASKS); tasksState.hub = HubView.TODAY }
             MainActivity.WHAT_NOW -> choosing = true
-            else -> if (!ui.openLink(what)) app.repo.planNow(Dates.today().minusDays(1), Dates.today().plusDays(1)).first.firstOrNull { it.id == what }?.let(ui.openTask)
+            else -> if (!ui.openLink(what)) ui.repo.planNow(Dates.today().minusDays(1), Dates.today().plusDays(1)).first.firstOrNull { it.id == what }?.let(ui.openTask)
         }
     }
 
@@ -268,6 +269,7 @@ fun Shell(app: Tend, asked: MutableStateFlow<String?>) {
     // Alerts and the Live Update need this from Android 13 on; Android itself stops asking after two refusals.
     val askNotifications = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) { askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+    LaunchedEffect(Unit) { if (data.demo) ui.undoable("Tryb demo, dane są zmyślone", "Wyłącz") { ui.showDemo(false) } }
 
     CompositionLocalProvider(LocalUi provides ui, androidx.compose.material3.LocalContentColor provides Tok.text) {
         Box(Modifier.fillMaxSize().background(Tok.bgTop)) {

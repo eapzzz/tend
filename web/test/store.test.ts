@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LocalDb } from '../src/lib/db'
+import { fill } from '../src/lib/demo'
 import type { Rec, Task } from '../src/lib/model'
 import { Store } from '../src/lib/store.svelte'
 import { Sync } from '../src/lib/sync.svelte'
@@ -154,5 +155,18 @@ describe('sync', () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ type: 'opaqueredirect', status: 0, ok: false })))
     await sync.now()
     expect([sync.state, s.pending]).toEqual(['signin', 1])
+  })
+})
+
+describe('demo', () => {
+  it('fills the app without anything left to send or to take back', () => {
+    const sync = new Sync(s)
+    fill(s, sync)
+    expect(s.tasks.length).toBeGreaterThan(20)
+    expect(s.done.length).toBeGreaterThan(100)
+    expect(s.projects.map((p) => p.value.name)).toContain('Dom')
+    expect([s.pending, s.canUndo]).toEqual([0, false])
+    expect(sync.balance?.balanceMinor).toBe(61_250)
+    expect(sync.feed?.school).toHaveLength(2)
   })
 })

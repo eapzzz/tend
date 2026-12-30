@@ -97,7 +97,7 @@ fun WishScreen() {
     val ui = LocalUi.current
     val wishes by ui.repo.wishes.collectAsStateWithLifecycle()
     val bought by ui.repo.bought.collectAsStateWithLifecycle()
-    val balance by ui.app.sync.balance.collectAsStateWithLifecycle()
+    val balance by ui.data.balance.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<Entry<Wish>?>(null) }
     var adding by remember { mutableStateOf(false) }
     var showBought by rememberSaveable { mutableStateOf(false) }

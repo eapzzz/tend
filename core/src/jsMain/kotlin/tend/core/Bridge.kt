@@ -169,3 +169,8 @@ private data class ColorOut(val key: String, val label: String, val argb: Double
 /** Reads colour names of older versions too; null when there is none. */
 @JsExport fun paletteKey(name: String?): String? = Palette.key(name)
 @JsExport fun foldText(text: String): String = text.foldPl()
+
+// Demo
+
+/** Made-up records, balance and school for showing Tend to others. */
+@JsExport fun demoData(now: Double): dynamic = write(Demo.data(now.toLong(), TimeZone.currentSystemDefault()))

@@ -4,6 +4,7 @@
   import { redo, undo } from '../lib/actions'
   import { clock } from '../lib/clock.svelte'
   import { addDays, cap, long, short } from '../lib/dates'
+  import { demo, showDemo } from '../lib/demo'
   import { mod } from '../lib/keys'
   import { ago, look, plural, projectHue } from '../lib/look.svelte'
   import { sync } from '../lib/session.svelte'
@@ -28,11 +29,12 @@
     { key: 'replan', group: 'Zrób', icon: 'event_repeat', title: 'Przeplanuj to, co zostało', words: 'ulozenie zalegle', run: () => { ui.goDay(clock.today, 'day'); ui.replan = true } },
     { key: 'undo', group: 'Zrób', icon: 'undo', title: 'Cofnij', hint: `${mod}Z`, run: undo },
     { key: 'redo', group: 'Zrób', icon: 'redo', title: 'Ponów', hint: `${mod}Shift+Z`, run: redo },
-    { key: 'sync', group: 'Zrób', icon: 'sync', title: 'Synchronizuj teraz', run: () => void sync.now() },
+    ...(demo ? [] : [{ key: 'sync', group: 'Zrób', icon: 'sync', title: 'Synchronizuj teraz', run: () => void sync.now() }]),
     { key: 'project', group: 'Zrób', icon: 'folder', title: 'Nowy projekt', run: () => (ui.form = { kind: 'project', id: '' }) },
     { key: 'rhythm', group: 'Zrób', icon: 'autorenew', title: 'Nowy rytm', run: () => { ui.go('rhythms'); ui.form = { kind: 'rhythm', id: '' } } },
     { key: 'wish', group: 'Zrób', icon: 'shopping_bag', title: 'Nowa rzecz do kupienia', words: 'zakupy', run: () => { ui.go('shop'); ui.form = { kind: 'wish', id: '' } } },
     { key: 'game', group: 'Zrób', icon: 'sports_esports', title: 'Nowa gra', run: () => { ui.go('games'); ui.form = { kind: 'game', id: '' } } },
+    { key: 'demo', group: 'Zrób', icon: 'theater_comedy', title: demo ? 'Wyłącz tryb demo' : 'Włącz tryb demo', words: 'pokaz zmyslone dane testowe', run: () => showDemo(!demo) },
     { key: 'help', group: 'Zrób', icon: 'keyboard', title: 'Skróty klawiszowe', hint: '?', words: 'pomoc', run: () => (ui.help = true) },
     ...VIEWS.map((v): Item => ({ key: `v/${v.id}`, group: 'Idź do', icon: v.icon, title: v.label, hint: v.key, run: () => ui.go(v.id) })),
     { key: 'v/week', group: 'Idź do', icon: 'calendar_view_week', title: 'Plan tygodnia', run: () => ui.goDay(ui.day, 'week') },

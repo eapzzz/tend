@@ -58,7 +58,7 @@ fun MoreScreen(onSearch: () -> Unit = {}) {
     val games by ui.repo.games.collectAsStateWithLifecycle()
     val projects by ui.repo.projects.collectAsStateWithLifecycle()
     val done by ui.repo.doneTasks.collectAsStateWithLifecycle()
-    val balance by ui.app.sync.balance.collectAsStateWithLifecycle()
+    val balance by ui.data.balance.collectAsStateWithLifecycle()
     val today = Dates.today()
     val weekStart = today.minusDays((today.dayOfWeek.value - 1).toLong()).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
@@ -149,8 +149,9 @@ private fun TileCard(t: Tile, index: Int, wide: Boolean, modifier: Modifier, onC
 @Composable
 private fun SettingsRow(onClick: () -> Unit) {
     val haptics = rememberHaptics()
+    val line = if (LocalUi.current.data.demo) "Tryb demo jest włączony, tu go wyłączysz" else "Dzień, synchronizacja, wygląd, powiadomienia"
     val seed = remember(Tok.card) {
-        Seed("Ustawienia", "Dzień, synchronizacja, wygląd, powiadomienia", "settings", MaterialShapes.Circle, Tok.secondaryContainer, Tok.onSecondaryContainer, Tok.card, Tok.text, Tok.text2, corner = 24.dp, nameStyle = Ty.rowStrong, glyphPart = 0.55f)
+        Seed("Ustawienia", line, "settings", MaterialShapes.Circle, Tok.secondaryContainer, Tok.onSecondaryContainer, Tok.card, Tok.text, Tok.text2, corner = 24.dp, nameStyle = Ty.rowStrong, glyphPart = 0.55f)
     }
     Row(
         Modifier.fillMaxWidth().grows(Route.Settings, seed).clip(RoundedCornerShape(seed.corner)).background(seed.card)

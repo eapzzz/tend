@@ -26,7 +26,8 @@ import tend.core.Task
 /** The quick add panel alone over another app; "Więcej" turns it into the full editor. */
 @Composable
 fun CaptureScreen(app: Tend, start: Task, onDone: () -> Unit) {
-    val ui = remember { Ui(app, null) }
+    // A thought caught over another app is always the owner's own, also during a demo.
+    val ui = remember { Ui(app, app.own, null) }
     val device by app.settings.ui.collectAsStateWithLifecycle()
     reducedMotionFlag = device.reducedMotion
     val scope = rememberCoroutineScope()

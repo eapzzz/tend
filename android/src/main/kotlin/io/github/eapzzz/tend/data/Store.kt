@@ -78,5 +78,6 @@ abstract class TendDatabase : RoomDatabase() {
 
     companion object {
         fun open(context: Context) = Room.databaseBuilder(context, TendDatabase::class.java, "tend.db").build()
+        fun inMemory(context: Context) = Room.inMemoryDatabaseBuilder(context, TendDatabase::class.java).build()
     }
 }

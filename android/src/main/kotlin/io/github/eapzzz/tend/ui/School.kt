@@ -166,7 +166,7 @@ fun ExamRow(x: Exam, open: List<Entry<Task>>, shape: Shape, modifier: Modifier =
 @Composable
 fun SchoolSheet(date: LocalDate, onDismiss: () -> Unit) {
     val ui = LocalUi.current
-    val feed by ui.app.settings.feed.collectAsStateWithLifecycle()
+    val feed by ui.data.feed.collectAsStateWithLifecycle()
     val tasks by ui.repo.tasks.collectAsStateWithLifecycle()
     val today = Dates.today()
     val now = rememberNow().takeIf { date == today }

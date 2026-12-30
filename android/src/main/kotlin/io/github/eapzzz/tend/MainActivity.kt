@@ -8,12 +8,26 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.eapzzz.tend.ui.Shell
 import io.github.eapzzz.tend.ui.TendTheme
+import io.github.eapzzz.tend.ui.Tok
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import tend.core.Palette
 
 class MainActivity : ComponentActivity() {
     /** What a widget, notification or shortcut asked to see; the shell shows it and clears it. */
@@ -25,9 +39,25 @@ class MainActivity : ComponentActivity() {
         val app = application as Tend
         if (savedInstanceState == null) asked.value = intent.getStringExtra(SHOW)
         setContent {
-            val prefs by app.repo.prefs.collectAsStateWithLifecycle()
             val local by app.settings.ui.collectAsStateWithLifecycle()
-            TendTheme(wallpaper = local.wallpaperColors, accentKey = prefs.accent) { Shell(app, asked) }
+            var data by remember { mutableStateOf(app.shown.value) }
+            // Between the owner's data and the demo everything changes at once, so the whole app fades through.
+            val seen = remember { Animatable(1f) }
+            LaunchedEffect(Unit) {
+                app.shown.collect { next ->
+                    if (next == null || next === data) return@collect
+                    if (data == null) seen.snapTo(0f) else seen.animateTo(0f, tween(140))
+                    data = next
+                    seen.animateTo(1f, tween(260, delayMillis = 60))
+                }
+            }
+            val shown = data
+            val accent = if (shown == null) Palette.DEFAULT else shown.repo.prefs.collectAsStateWithLifecycle().value.accent
+            TendTheme(wallpaper = local.wallpaperColors, accentKey = accent) {
+                Box(Modifier.fillMaxSize().background(Tok.bgTop)) {
+                    if (shown != null) Box(Modifier.fillMaxSize().graphicsLayer { alpha = seen.value }) { key(shown) { Shell(app, shown, asked) } }
+                }
+            }
         }
     }
 

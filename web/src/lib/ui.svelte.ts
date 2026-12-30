@@ -1,6 +1,7 @@
 import { SvelteSet } from 'svelte/reactivity'
 import { clock } from './clock.svelte'
 import { addDays, addMonths, diffDays } from './dates'
+import { demo } from './demo'
 import type { Day, Scope, Task } from './model'
 import { travel } from './motion'
 
@@ -83,7 +84,7 @@ class Ui {
   constructor() {
     try { Object.assign(this.local, JSON.parse(localStorage.getItem('tend') ?? '{}')) } catch { /* a broken value means defaults */ }
   }
-  set<K extends keyof Local>(key: K, value: Local[K]) { this.local[key] = value; localStorage.setItem('tend', JSON.stringify(this.local)) }
+  set<K extends keyof Local>(key: K, value: Local[K]) { this.local[key] = value; if (!demo) localStorage.setItem('tend', JSON.stringify(this.local)) }
 
   // Addresses: #/plan/tydzien/2026-12-29, #/zadania/inbox
 

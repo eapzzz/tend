@@ -2,6 +2,7 @@
   import { untrack } from 'svelte'
   import { fade } from 'svelte/transition'
   import { watchAlerts } from './lib/alerts.svelte'
+  import { demo } from './lib/demo'
   import { clock } from './lib/clock.svelte'
   import { watchTab } from './lib/tab.svelte'
   import { morph, pop } from './lib/motion'
@@ -55,7 +56,7 @@
   const stays = $derived(settled === ui.view) // false in the same breath as the change, or the glide would already have begun
   $effect(() => { const v = ui.view, t = setTimeout(() => (settled = v), 400); return () => clearTimeout(t) })
 
-  watchAlerts()
+  if (!demo) watchAlerts()
   watchTab()
 
   // At midnight the plan of today becomes the plan of the new today.
