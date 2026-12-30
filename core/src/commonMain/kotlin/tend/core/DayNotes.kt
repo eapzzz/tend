@@ -26,7 +26,7 @@ object DayNotes {
 
     fun evening(date: LocalDate, tasks: List<Task>, feed: DayFeed?, wake: String): Note? {
         val next = date.plus(1, DateTimeUnit.DAY)
-        val left = open(tasks).filter { it.plannedDate == date.toString() }
+        val left = open(tasks).filter { it.plannedDate == date.toString() && !School.isManual(it) }
         val ahead = open(tasks).count { it.plannedDate == next.toString() || it.deadline == next.toString() }
         val school = feed?.day(next)?.let(School::hours)
         val exams = feed?.exams.orEmpty().filter { it.date == next.toString() }

@@ -50,6 +50,15 @@ object Day {
         return Bounds(wake, bed, from, moved != null)
     }
 
+    /**
+     * The first hour worth offering for a task, on a multiple of [step]: never before the wake-up
+     * ([wakeMin], null when the plan has none) and, today, never in the past ([nowMin]).
+     */
+    fun firstStart(wakeMin: Int?, nowMin: Int?, step: Int = 15): Int {
+        val from = maxOf(wakeMin ?: if (nowMin == null) 9 * 60 else 0, nowMin?.plus(1) ?: 0)
+        return ((from + step - 1) / step * step).coerceAtMost(24 * 60 - step)
+    }
+
     /** "05:55", and past midnight "00:25" (the timeline knows it belongs to the evening). */
     fun label(min: Int): String = ((min % (24 * 60) + 24 * 60) % (24 * 60)).let { "${pad(it / 60)}:${pad(it % 60)}" }
 

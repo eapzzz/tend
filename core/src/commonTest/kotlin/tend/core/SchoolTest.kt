@@ -31,10 +31,11 @@ class SchoolTest {
         assertNull(School.at(day, 9 * 60 + 5))
     }
 
-    @Test fun recognisesOnlyTheHandMadeSchoolSeries() {
-        fun series(title: String) = Task(title = title, createdAt = 0, repeat = Repeat(Freq.WEEKLY))
-        assertTrue(School.isManual(series("Szkoła ")))
-        assertFalse(School.isManual(series("Szkolenie BHP")))
-        assertFalse(School.isManual(Task(title = "Szkoła", createdAt = 0)))
+    @Test fun recognisesOnlyTheHandMadeSchool() {
+        fun task(title: String) = Task(title = title, createdAt = 0)
+        assertTrue(School.isManual(task("Szkoła ").copy(repeat = Repeat(Freq.WEEKLY))))
+        // One day of the series carries no rule of its own.
+        assertTrue(School.isManual(task("szkoła").copy(seriesId = "s")))
+        assertFalse(School.isManual(task("Szkolenie BHP")))
     }
 }

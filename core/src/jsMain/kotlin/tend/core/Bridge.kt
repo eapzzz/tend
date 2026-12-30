@@ -102,6 +102,11 @@ fun dayBounds(bounds: dynamic, date: String, wakes: dynamic): dynamic {
     return write(BoundsOut(d.wakeMin, d.bedMin, d.wakeFrom.name, d.bedMoved, Day.wake(b, day(date).plus(1, DateTimeUnit.DAY), known).first))
 }
 
+@JsExport fun firstStart(wakeMin: Int?, nowMin: Int?): Int = Day.firstStart(wakeMin, nowMin)
+
+/** A "Szkoła" made by hand, which must never wait to be moved. */
+@JsExport fun manualSchool(title: String): Boolean = School.isManual(Task(title = title, createdAt = 0))
+
 /** The school day as one read-only task, or null when there is nothing to go to. */
 @JsExport fun schoolBlock(schoolDay: dynamic): dynamic = School.block(read(schoolDay))?.let { (id, t) -> write(Item(id, t)) }
 

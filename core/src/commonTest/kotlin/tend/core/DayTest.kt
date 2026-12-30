@@ -46,6 +46,14 @@ class DayTest {
         assertEquals(b.wakeMin + 24 * 60 - 450, b.bedMin)
     }
 
+    @Test fun tasksStartAfterTheWakeUpAndNotInThePast() {
+        assertEquals(6 * 60, Day.firstStart(wakeMin = 5 * 60 + 55, nowMin = null))
+        assertEquals(7 * 60, Day.firstStart(wakeMin = 7 * 60, nowMin = 30)) // past midnight, still asleep
+        assertEquals(14 * 60 + 15, Day.firstStart(wakeMin = 7 * 60, nowMin = 14 * 60))
+        assertEquals(23 * 60 + 30, Day.firstStart(wakeMin = 7 * 60, nowMin = 23 * 60 + 50, step = 30))
+        assertEquals(9 * 60, Day.firstStart(wakeMin = null, nowMin = null))
+    }
+
     private fun dt(s: String) = LocalDateTime.parse(s)
 
     @Test fun thisMorningStaysAfterTheAlarmMovesOnToTomorrow() {

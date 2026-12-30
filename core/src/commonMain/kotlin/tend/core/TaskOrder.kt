@@ -64,7 +64,7 @@ object NextUp {
         val (timed, loose) = tasks.filter { (_, t) ->
             t.completedAt == null && t.repeat == null && t.parentId == null && (t.plannedDate == date || t.plannedDate == null && t.deadline?.let { it <= date } == true)
         }.partition { it.second.plannedTime != null }
-        val (ahead, missed) = timed.filterNot { School.isBlock(it.first) && end(it.second) <= minute }.sortedBy { start(it.second) }.partition { end(it.second) > minute }
+        val (ahead, missed) = timed.filterNot { (School.isBlock(it.first) || School.isManual(it.second)) && end(it.second) <= minute }.sortedBy { start(it.second) }.partition { end(it.second) > minute }
         val lead = ahead.lastOrNull { start(it.second) <= minute } ?: ahead.firstOrNull()
         val order = TaskOrder.by(today)
         return Glance(lead, lead != null && start(lead.second) <= minute, ahead.filter { it != lead } + (missed + loose).sortedWith { a, b -> order.compare(a.second, b.second) })

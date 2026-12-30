@@ -72,8 +72,8 @@ object School {
     /** First to last lesson that takes place, e.g. "08:55–13:30". */
     fun hours(day: SchoolDay): String? = held(day).takeIf { it.isNotEmpty() }?.let { h -> "${h.first().start}–${h.maxOf { it.end }}" }
 
-    /** A repeating "Szkoła" made by hand, which the computed block replaces. */
-    fun isManual(t: Task): Boolean = t.repeat != null && Regex("^(szkoła|szkola|w szkole|lekcje)$").matches(t.title.trim().lowercase())
+    /** A "Szkoła" made by hand, a series or one day of it. Once it is over there is nothing left to move. */
+    fun isManual(t: Task): Boolean = Regex("^(szkoła|szkola|w szkole|lekcje)$").matches(t.title.trim().lowercase())
 
     fun minutes(hhmm: String): Int = hhmm.split(":").let { it[0].toInt() * 60 + it[1].toInt() }
 }
