@@ -190,6 +190,9 @@ class HomeAssistantTest {
         lesson("2026-12-21", "08:20", "09:05", "matematyka (zastępstwo)", "B. Nauczyciel\\nZastępstwo za: Fizyka, C. Nauczyciel"),
         lesson("2026-12-21", "07:30", "08:15", "plastyka (odwołane)"),
         lesson("2026-12-21", "09:15", "10:00", "Język obcy", "A. Nauczyciel\\nKartkówka: słówka"),
+        // PE is left out, so the day ends at 10:00.
+        lesson("2026-12-21", "10:10", "10:55", "Wychowanie fizyczne"),
+        lesson("2026-12-21", "11:10", "11:55", "wf (zastępstwo)"),
     ).joinToString(",") + "]"
     private val agenda = """[
         {"summary":"[kartkówka] Język obcy: słówka z rozdz","description":"09:15 · słówka z rozdziału: dom","start":{"date":"2026-12-21"}},

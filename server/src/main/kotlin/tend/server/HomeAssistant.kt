@@ -73,17 +73,19 @@ class HomeAssistant(private val http: HttpClient, private val config: Config) {
     companion object {
         private val testKind = Regex("^(kartkówka|sprawdzian|test|praca klasowa|egzamin|poprawa|odpowied|wypracowanie|praca kontrolna)", RegexOption.IGNORE_CASE)
         private val changed = Regex("\\s*\\((odwołane|zastępstwo)\\)\\s*$", RegexOption.IGNORE_CASE)
+        /** PE does not make the school day longer (C55). */
+        private val skipped = Regex("^(wf|w-f|w\\.\\s*f\\.?|wychowanie fizyczne)\\b", RegexOption.IGNORE_CASE)
         private val agendaTitle = Regex("^\\[(.+?)]\\s*(?:([^:]*):\\s*)?(.*)$", RegexOption.DOT_MATCHES_ALL)
 
         private fun JsonObject.text(key: String) = this[key]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
         private fun JsonObject.start(edge: String, kind: String) = (this[edge] as? JsonObject)?.text(kind)
 
-        /** One event per lesson; cancelled and substituted ones say so in brackets after the subject. */
+        /** One event per lesson except PE; cancelled and substituted ones say so in brackets after the subject. */
         fun schoolDays(events: JsonArray): List<SchoolDay> = events.mapNotNull { e ->
             val o = e.jsonObject
             val start = o.start("start", "dateTime") ?: return@mapNotNull null
             val end = o.start("end", "dateTime") ?: return@mapNotNull null
-            val title = o.text("summary") ?: return@mapNotNull null
+            val title = o.text("summary")?.takeUnless { skipped.containsMatchIn(it) } ?: return@mapNotNull null
             val change = when (changed.find(title)?.groupValues?.get(1)?.lowercase()) {
                 "odwołane" -> LessonChange.CANCELLED
                 "zastępstwo" -> LessonChange.SUBSTITUTION
