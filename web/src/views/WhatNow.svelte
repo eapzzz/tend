@@ -11,7 +11,7 @@
   import { store } from '../lib/store.svelte'
   import { hue } from '../lib/theme'
   import { diffDays } from '../lib/dates'
-  import { layers, leave, origin } from '../lib/touch'
+  import { leave, openModal, origin, shutModal } from '../lib/touch'
   import { ui } from '../lib/ui.svelte'
   import Button from '../ui/Button.svelte'
   import Empty from '../ui/Empty.svelte'
@@ -93,12 +93,12 @@
     else if (ev.key === 'ArrowRight') run(() => toss(1))
     else if (ev.key === 'ArrowLeft') run(() => toss(-1))
   }
-  function show(node: HTMLDialogElement) { node.showModal(); node.focus(); layers.push(node); return () => leave(node) }
+  const show = (node: HTMLDialogElement) => { openModal(node, node); return () => leave(node) }
   const calm = untrack(() => reduced())
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<dialog tabindex="-1" data-quiet aria-label="Co teraz?" {@attach show} transition:reveal|global={from} onoutrostart={(ev) => leave(ev.currentTarget)} oncancel={(ev) => { ev.preventDefault(); close() }} onkeydown={key}>
+<dialog tabindex="-1" data-quiet aria-label="Co teraz?" {@attach show} transition:reveal|global={from} onoutrostart={(ev) => shutModal(ev.currentTarget)} onintrostart={(ev) => openModal(ev.currentTarget, ev.currentTarget)} oncancel={(ev) => { ev.preventDefault(); close() }} onkeydown={key}>
   <header><div><h1 class="t-date">Co teraz?</h1><p class="t-title">{room}</p></div><IconButton icon="close" label="Zamknij" shortcut="Esc" kind="tonal" size={52} onclick={close} /></header>
   {#if !top}<div class="none"><Empty icon="coffee" title="Nic nie czeka" text="Możesz spokojnie nic nie robić." /></div>
   {:else}

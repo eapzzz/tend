@@ -8,7 +8,7 @@
   import { flip } from 'svelte/animate'
   import { onDestroy, tick } from 'svelte'
   import { clock } from '../lib/clock.svelte'
-  import { cap, short } from '../lib/dates'
+  import { cap, hhmm, short } from '../lib/dates'
   import { landed, send } from '../lib/fly'
   import { mod } from '../lib/keys'
   import { deadlineLabel, durationLabel, look, plural, projectHue } from '../lib/look.svelte'
@@ -92,7 +92,7 @@
     }
     from = spot ?? dock ?? from
     await tick()
-    ui.quick = null
+    ui.done()
     if (open && ids.length) ui.show(ids[0])
   }
 
@@ -126,6 +126,8 @@
     field?.focus()
   }
 
+  /** The hour is only the first good one of its day, so another day brings its own. */
+  let follows = false
   type Menu = 'date' | 'time' | 'deadline' | 'priority' | 'project' | 'repeat'
   let menu: Menu | null = $state(null)
   let anchor: HTMLElement | undefined = $state()
@@ -170,9 +172,9 @@
   {#if menu}
     {#key menu}
       <Popover {anchor} onclose={shut}>
-        {#if menu === 'date'}<PickDate value={task.plannedDate} none="Bez dnia" onpick={(d) => { choose('DATE', { plannedDate: d, ...(d ? {} : { plannedTime: undefined }) }); shut() }} />
+        {#if menu === 'date'}<PickDate value={task.plannedDate} none="Bez dnia" onpick={(d) => { choose('DATE', { plannedDate: d, ...(!d ? { plannedTime: undefined } : follows && task.plannedTime ? { plannedTime: hhmm(look.first(d)) } : {}) }); shut() }} />
         {:else if menu === 'deadline'}<PickDate value={task.deadline} none="Bez terminu" onpick={(d) => { choose('DEADLINE', { deadline: d }); shut() }} />
-        {:else if menu === 'time'}<PickTime {task} onchange={(c) => { choose('durationMin' in c ? 'DURATION' : 'TIME', { plannedDate: task.plannedDate ?? today, ...c }); if ('plannedTime' in c && !c.plannedTime) shut() }} />
+        {:else if menu === 'time'}<PickTime {task} onchange={(c, f) => { if ('plannedTime' in c) follows = !!f; choose('durationMin' in c ? 'DURATION' : 'TIME', { plannedDate: task.plannedDate ?? today, ...c }); if ('plannedTime' in c && !c.plannedTime) shut() }} />
         {:else if menu === 'priority'}<div style="width:300px"><Priority value={task.priority} onpick={(p) => { choose('PRIORITY', { priority: p }); shut() }} /></div>
         {:else if menu === 'project'}<PickProject value={task.projectId} onpick={(id) => { choose('PROJECT', { projectId: id }); shut() }} />
         {:else}<PickRepeat {task} rule={task.repeat} onchange={(c) => choose(null, c)} />{/if}

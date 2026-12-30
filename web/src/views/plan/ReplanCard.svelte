@@ -11,7 +11,7 @@
 
   /** A calm card when things slipped: how many wait, and one way to sort them out. */
   let { missed }: { missed: Entry<Task>[] } = $props()
-  const waiting = $derived([...missed, ...look.late.filter((e) => !e.value.seriesId)])
+  const waiting = $derived([...missed, ...look.overdue])
   let later = $state('')
   let from: HTMLElement | undefined = $state()
   const key = $derived(`${clock.today}/${waiting.length}`)
@@ -37,8 +37,8 @@
   .top b, .top .t-small { display: block; color: inherit; }
   .t-small { opacity: 0.8; }
   .pile { display: flex; }
-  .pile i { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--c); color: var(--c-on); box-shadow: 0 0 0 2.5px var(--secondary-container); transition: margin var(--fast); }
+  .pile i { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--c); color: var(--c-on); box-shadow: 0 0 0 2.5px var(--secondary-container); transition: translate var(--fast); }
   .pile i + i { margin-left: -14px; }
-  .card:hover .pile i + i { margin-left: -5px; }
+  .card:hover .pile i { translate: 0 -3px; } .card:hover .pile i:nth-child(even) { translate: 0 3px; }
   .act { display: flex; gap: 4px; padding-top: 12px; }
 </style>

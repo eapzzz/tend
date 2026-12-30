@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
+  import { fade } from 'svelte/transition'
   import { place } from '../../lib/actions'
   import { clock } from '../../lib/clock.svelte'
   import { addDays, dayNumber, daysTwo, diffDays, long, weekStart } from '../../lib/dates'
@@ -20,13 +22,14 @@
 <div class="strip" role="tablist" aria-label="Dni tygodnia">
   <span class="mark" style="transform:translateX({at * 100}%)"><i style="transform:rotate({turn}deg)"></i></span>
   {#key from}
-    <div class="days" style:--dir={ui.dir}>
+    {const dir = untrack(() => ui.dir)}<!-- a new direction must not turn the days around on their way in -->
+    <div class="days" style:--dir={dir} out:fade={{ duration: 80 }}>
       {#each { length: 7 } as _, i (i)}
         {const d = $derived(addDays(from, i))}
         {const list = $derived(look.on(d).filter((e) => !isSchool(e.id)))}
         <button
           class={['day', { on: i === at, today: d === clock.today, past: d < clock.today, hot: hot === i }]} role="tab" aria-selected={i === at} aria-label={long(d)}
-          onclick={() => ui.goDay(d)} style="animation-delay:{(ui.dir > 0 ? i : 6 - i) * 18}ms"
+          onclick={() => ui.goDay(d)} style="animation-delay:{(dir > 0 ? i : 6 - i) * 18}ms"
           {@attach spot({ over: () => { hot = i; return `Na ${short(d, clock.today)}` }, leave: () => (hot = -1), drop: (l) => place(l, d) })}
         >
           <span class="name t-small">{daysTwo[i]}</span>
@@ -39,8 +42,8 @@
 </div>
 
 <style>
-  .strip { position: relative; }
-  .days { display: grid; grid-template-columns: repeat(7, 1fr); }
+  .strip { position: relative; display: grid; }
+  .days { grid-area: 1 / 1; display: grid; grid-template-columns: repeat(7, 1fr); }
   .day { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 4px 0 6px; outline-offset: -4px; border-radius: 16px; animation: day var(--spatial) backwards; }
   @keyframes day { from { transform: translateX(calc(var(--dir) * 46px)); opacity: 0; } }
   .name { font-weight: 650; font-size: 12.5px; transition: color var(--fx); }

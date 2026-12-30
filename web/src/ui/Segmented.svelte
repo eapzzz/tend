@@ -1,4 +1,5 @@
 <script lang="ts" generics="T extends string | number">
+  import { mark } from '../lib/mark.svelte'
   import Icon from './Icon.svelte'
 
   /** Material's connected button group: the chosen one swells into a capsule and the mark glides to it. */
@@ -13,21 +14,10 @@
 
   const at = $derived(options.findIndex((o) => o.value === value))
   let els: HTMLElement[] = $state([])
-  let mark = $state({ x: 0, w: 0 })
-  let ready = $state(false)
-  const measure = () => { const e = els[at]; if (e) mark = { x: e.offsetLeft, w: e.offsetWidth } }
-
-  function size(node: HTMLElement) {
-    const ro = new ResizeObserver(measure)
-    ro.observe(node)
-    requestAnimationFrame(() => (ready = true))
-    return () => ro.disconnect()
-  }
-  $effect(() => { void at; measure() })
 </script>
 
-<div class={['seg', { full, small }]} role="radiogroup" aria-label={label} {@attach size}>
-  {#if at >= 0}<span class={['mark', { ready }]} style="width:{mark.w}px;transform:translateX({mark.x}px)"></span>{/if}
+<div class={['seg', { full, small }]} role="radiogroup" aria-label={label}>
+  <span class="mark" {@attach mark(() => els[at], () => true)}></span>
   {#each options as o, i (o.value)}
     <button bind:this={els[i]} type="button" role="radio" aria-checked={o.value === value} class={['tap t-chip', { on: o.value === value }]} data-tip={o.tip} data-key={o.key} onclick={() => onpick(o.value)}>
       {#if o.icon}<Icon name={o.icon} size={20} fill={o.value === value} />{/if}{o.label}
@@ -43,6 +33,6 @@
   .small button { height: 32px; padding: 0 12px; font-size: 13px; }
   @media (max-width: 480px) { button { padding: 0 11px; } }
   .on { color: var(--on-primary); }
-  .mark { position: absolute; z-index: -1; left: 0; top: 4px; bottom: 4px; border-radius: 999px; background: var(--primary); }
-  .mark.ready { transition: transform var(--glide), width var(--glide); }
+  .mark { position: absolute; z-index: -1; left: 0; top: 4px; bottom: 4px; border-radius: 999px; background: var(--primary); opacity: 0; scale: 0.6; transition: opacity var(--fx), scale var(--fast); }
+  .mark:global(.on) { opacity: 1; scale: 1; }
 </style>

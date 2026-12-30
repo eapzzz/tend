@@ -2,7 +2,7 @@
   import type { Snippet } from 'svelte'
   import { fade } from 'svelte/transition'
   import { leaving, reduced, spring } from '../lib/motion'
-  import { focusNow, layers, leave } from '../lib/touch'
+  import { leave, openModal, shutModal } from '../lib/touch'
   import IconButton from './IconButton.svelte'
 
   /** A form in the middle that grows out of the thing that opened it ([from]) and goes back there. */
@@ -21,60 +21,57 @@
     place?: 'center' | 'high'
   } = $props()
 
-  function show(node: HTMLDialogElement) {
-    node.showModal()
-    // The browser would choose the first button; a form starts in its field.
-    const first = node.querySelector<HTMLElement>('[data-focus]')
-    if (first) focusNow(first)
-    layers.push(node)
-    return () => leave(node)
-  }
+  // The browser would choose the first button; a form starts in its field.
+  const open = (node: HTMLDialogElement) => openModal(node, node.querySelector<HTMLElement>('[data-focus]'))
+  const show = (node: HTMLDialogElement) => { open(node); return () => leave(node) }
+  const host = (e: Event) => (e.target as HTMLElement).closest('dialog')!
 
   let was: HTMLElement | undefined = $state()
+  // On its way back it still has to know where to, though whoever opened it may have let go of that by now.
+  let home: HTMLElement | undefined
+  $effect.pre(() => { home = from ?? home })
   let hidden: HTMLElement | undefined
+  const me = $props.id()
+  /** Unless another box has already grown out of the same thing. */
+  const unlift = () => { if (hidden?.dataset.lifted === me) delete hidden.dataset.lifted }
   /** Shows the thing it came from as a copy inside the box, and takes the thing itself off the page meanwhile. */
   function lift(el: HTMLElement) {
-    hidden?.removeAttribute('data-lifted')
+    unlift()
     const s = getComputedStyle(el), copy = el.cloneNode(true) as HTMLElement
     for (const v of ['--c', '--c-on', '--c-box', '--c-onbox', '--card', '--control', '--text', '--primary', '--on-primary']) was!.style.setProperty(v, s.getPropertyValue(v))
     // What its surroundings gave it does not come along with a copy.
     Object.assign(copy.style, { width: `${el.offsetWidth}px`, height: `${el.offsetHeight}px`, margin: '0', backgroundColor: s.backgroundColor, color: s.color, borderRadius: '0', transform: 'none', animation: 'none', transition: 'none', position: 'relative', inset: 'auto', opacity: '1' })
     copy.inert = true
+    delete copy.dataset.lifted
+    copy.querySelectorAll('.ripple').forEach((r) => r.remove())
     was!.replaceChildren(copy)
     hidden = el
-    el.dataset.lifted = ''
+    el.dataset.lifted = me
   }
-  $effect(() => () => hidden?.removeAttribute('data-lifted'))
-
-  /** While it shrinks away the page under it is already in use again. */
-  function release(e: Event) {
-    const d = (e.target as HTMLElement).closest('dialog')!
-    leave(d)
-    d.close()
-    d.setAttribute('open', '')
-    d.style.pointerEvents = 'none'
-  }
+  $effect(() => unlift)
 
   /**
    * Material's container transform: the box starts as the thing it came from, in its size, place and
    * corners; that thing fades out of it while the form fades in, both as wide as the box is at the moment.
    */
   function grow(node: HTMLElement, _?: unknown, { direction }: { direction?: 'in' | 'out' | 'both' } = {}) {
+    if (reduced()) { unlift(); return { duration: 120, css: (t: number) => `opacity: ${t}` } }
     const r = node.getBoundingClientRect()
     const out = leaving(node, direction)
-    const curve = out ? { duration: reduced() ? 1 : 300, easing: (t: number) => 1 - (1 - t) ** 2.6 } : spring('spatial')
+    const curve = out ? { duration: 300, easing: (t: number) => 1 - (1 - t) ** 2.6 } : spring('spatial')
     const clamp = (v: number) => Math.max(0, Math.min(1, v)).toFixed(3)
     if (innerWidth <= 700) return { ...curve, css: (_t: number, u: number) => `transform: translateY(${100 * u}%)` }
-    const a = from?.isConnected && !from.inert ? from.getBoundingClientRect() : null
-    if (!a?.width || !was) { hidden?.removeAttribute('data-lifted'); return { ...curve, css: (t: number, u: number) => `transform: translateY(${26 * u}px) scale(${0.9 + 0.1 * t}); opacity: ${clamp(t * 1.8)}` } }
-    const round = Math.min(parseFloat(getComputedStyle(from!).borderTopLeftRadius) || 0, a.height / 2)
-    lift(from!)
+    const a = home?.isConnected && !home.inert ? home.getBoundingClientRect() : null
+    if (!a?.width || !was) { unlift(); return { ...curve, css: (t: number, u: number) => `transform: translateY(${26 * u}px) scale(${0.9 + 0.1 * t}); opacity: ${clamp(t * 1.8)}` } }
+    const round = Math.min(parseFloat(getComputedStyle(home!).borderTopLeftRadius) || 0, a.height / 2)
+    lift(home!)
+    const own = home!.offsetWidth
     const dx = a.left + a.width / 2 - (r.left + r.width / 2), dy = place === 'high' ? a.top - r.top : a.top + a.height / 2 - (r.top + r.height / 2)
     return {
       ...curve,
       css: (t: number, u: number) => {
         const w = Math.max(8, a.width + (r.width - a.width) * t), h = Math.max(8, a.height + (r.height - a.height) * t)
-        return `width: ${w}px; height: ${h}px; max-height: none; border-radius: ${round + (32 - round) * t}px; transform: translate(${dx * u}px, ${dy * u}px); --W: ${r.width}px; --H: ${r.height}px; --k: ${w / r.width}; --q: ${w / from!.offsetWidth}; --in: ${clamp((t - 0.12) * 2.4)}; --was: ${clamp(1 - t * 2.2)}`
+        return `width: ${w}px; height: ${h}px; max-height: none; border-radius: ${round + (32 - round) * t}px; transform: translate(${dx * u}px, ${dy * u}px); --W: ${r.width}px; --H: ${r.height}px; --k: ${w / r.width}; --q: ${w / own}; --in: ${clamp((t - 0.12) * 2.4)}; --was: ${clamp(1 - t * 2.2)}`
       },
     }
   }
@@ -82,8 +79,8 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <dialog class={place} aria-label={label ?? title} {@attach show} oncancel={(e) => { e.preventDefault(); onclose() }} onpointerdown={(e) => { if (e.target === e.currentTarget) onclose() }} onkeydown={(e) => e.stopPropagation()}>
-  <div class={['scrim', { light: !scrim }]} transition:fade|global={{ duration: reduced() ? 1 : 220 }}></div>
-  <div class={['box', { bare }]} style:--w="{width}px" transition:grow|global onoutrostart={release}>
+  <div class={['scrim', { light: !scrim }]} transition:fade|global={{ duration: reduced() ? 120 : 220 }}></div>
+  <div class={['box', { bare }]} style:--w="{width}px" transition:grow|global onoutrostart={(e) => shutModal(host(e))} onintrostart={(e) => open(host(e))}>
     <div class="inner">
       {#if !bare}
         <header>
@@ -106,7 +103,8 @@
   .light { opacity: 0.45; }
   .inner { display: flex; flex-direction: column; min-height: var(--H, 0); flex: 0 1 auto; width: var(--W, 100%); opacity: var(--in, 1); transform: scale(var(--k)); transform-origin: top; }
   .was { position: absolute; left: 0; top: 0; pointer-events: none; opacity: var(--was, 0); transform: scale(var(--q)); transform-origin: 0 0; }
-  :global([data-lifted]) { visibility: hidden !important; }
+  /* Not `visibility`: a press on it while the box is still on its way back must open the box again. */
+  :global([data-lifted]) { filter: opacity(0) !important; }
   .box { position: relative; display: flex; flex-direction: column; align-items: center; width: min(var(--w), 100%); max-height: 100%; background: var(--pane); border-radius: var(--r-xl); box-shadow: var(--shadow); overflow: hidden; --card: var(--surface-container-high); }
   header { display: flex; align-items: center; gap: 12px; padding: 22px 20px 12px 26px; }
   h2 { flex: 1; }

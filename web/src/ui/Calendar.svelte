@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
+  import { fade } from 'svelte/transition'
   import { clock } from '../lib/clock.svelte'
   import { addDays, addMonths, cap, dayNumber, daysTwo, long, monthName, monthStart, weekStart, yearOf } from '../lib/dates'
   import type { Day } from '../lib/model'
@@ -11,7 +13,8 @@
   let month = $state(monthStart(value ?? clock.today))
   let dir = $state(1)
   const from = $derived(weekStart(month))
-  const weeks = $derived(addDays(from, 35) > addDays(addMonths(month, 1), -1) ? 5 : 6)
+  /** As many as the longest month needs: the arrows must not run away from the cursor between months. */
+  const weeks = 6
   const turn = (n: number) => { dir = n; month = addMonths(month, n) }
   // A touchpad sends dozens of events for one push; that is still one month.
   let turned = 0
@@ -35,13 +38,13 @@
 
 <div class="cal" role="grid" tabindex="-1" onkeydown={key} onwheel={wheel}>
   <header>
-    {#key month}<span class="t-title" style:--dir={dir}>{cap(monthName(month))} {yearOf(month)}</span>{/key}
+    <span class="over">{#key month}<span class="t-title" style:--dir={untrack(() => dir)} out:fade={{ duration: 80 }}>{cap(monthName(month))} {yearOf(month)}</span>{/key}</span>
     <IconButton icon="chevron_left" label="Poprzedni miesiąc" size={36} onclick={() => turn(-1)} />
     <IconButton icon="chevron_right" label="Następny miesiąc" size={36} onclick={() => turn(1)} />
   </header>
   <div class="grid names t-small">{#each daysTwo as d (d)}<span>{d}</span>{/each}</div>
-  {#key month}
-    <div class="grid days num" style:--dir={dir}>
+  <div class="over">{#key month}
+    <div class="grid days num" style:--dir={untrack(() => dir)} out:fade={{ duration: 80 }}>
       {#each { length: weeks * 7 } as _, i (i)}
         {const d = $derived(addDays(from, i))}
         <button type="button" data-day={d} class={['tap', { on: d === value, today: d === clock.today, past: d < clock.today, other: d.slice(0, 7) !== month.slice(0, 7) }]} aria-label={long(d)} aria-pressed={d === value} onclick={() => onpick(d)}>
@@ -50,13 +53,16 @@
         </button>
       {/each}
     </div>
-  {/key}
+  {/key}</div>
 </div>
 
 <style>
   .cal { width: 308px; }
   header { display: flex; align-items: center; padding: 2px 0 6px 10px; overflow: hidden; }
-  header span { flex: 1; animation: x var(--spatial); }
+  header .over { flex: 1; }
+  .t-title { animation: x var(--spatial); }
+  .over { display: grid; }
+  .over > :global(*) { grid-area: 1 / 1; }
   .grid { display: grid; grid-template-columns: repeat(7, 44px); }
   .names { text-align: center; font-weight: 650; padding-bottom: 4px; color: var(--text3); }
   .days { animation: x var(--spatial); }

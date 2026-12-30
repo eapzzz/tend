@@ -1,9 +1,8 @@
 <script lang="ts">
-  import { untrack } from 'svelte'
-  import { flip } from 'svelte/animate'
   import { drag, spot } from '../../lib/drag.svelte'
   import { look, projectHue } from '../../lib/look.svelte'
-  import { flipOpts, fold, pop } from '../../lib/motion'
+  import { mark } from '../../lib/mark.svelte'
+  import { fold, pop, settle } from '../../lib/motion'
   import { store } from '../../lib/store.svelte'
   import { hue } from '../../lib/theme'
   import { ui, type ListId } from '../../lib/ui.svelte'
@@ -18,23 +17,12 @@
   let showOld = $state(false)
   let over: ListId | null = $state(null)
 
-  // The mark glides from one list to another, its leading edge first.
   let box: HTMLElement | undefined = $state()
-  let mark = $state({ top: 0, bottom: 0, on: false })
-  let down = $state(true)
-  let ready = $state(false)
-  function measure() {
-    const el = box?.querySelector<HTMLElement>('.item.on')
-    if (!box || !el) { mark = { ...mark, on: false }; return }
-    let top = 0
-    for (let n: HTMLElement | null = el; n && n !== box; n = n.offsetParent as HTMLElement | null) top += n.offsetTop
-    down = top >= mark.top
-    mark = { top, bottom: box.scrollHeight - top - el.offsetHeight, on: true }
-  }
+  /** The open list; a new project or an opened archive may bring its row only now. */
+  const open = () => { void [ui.list, projects, look.tags, showOld]; return box?.querySelector<HTMLElement>('.item.on') }
   // On a narrow window the lists are one long row, and the open one may stand outside of it.
-  $effect(() => { void ui.list; if (ui.narrow) box?.querySelector('.on')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: untrack(() => ready) ? 'smooth' : 'instant' }) })
-  $effect(() => { void ui.list; void projects; void look.tags; void showOld; untrack(measure) })
-  $effect(() => { const ro = new ResizeObserver(measure); if (box) for (const c of box.children) ro.observe(c); const f = requestAnimationFrame(() => (ready = true)); return () => { ro.disconnect(); cancelAnimationFrame(f) } })
+  let ready = false
+  $effect(() => { if (ui.narrow) box?.querySelector(`[aria-current], .tag.on`)?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: ready ? 'smooth' : 'instant' }); void ui.list; ready = true })
 
   const target = (id: ListId) => spot({
     over: () => { const d = dropOn(id); over = d ? id : null; return d?.hint ?? null },
@@ -58,16 +46,18 @@
 
 <nav class={['lists scroll', { wanted: drag.on }]} aria-label="Listy zadań">
   <div class="box" bind:this={box}>
-    <span class={['mark', { down, ready, on: mark.on }]} style="top:{mark.top}px;bottom:{mark.bottom}px"></span>
+    <span class="mark" {@attach mark(open)}></span>
     <div class="part">{#each smart as s (s.id)}{@render item(s.id, s.label, s.icon)}{/each}</div>
     <h2 class="t-section">Projekty<IconButton icon="add" label="Nowy projekt" size={32} onclick={(e) => (ui.form = { kind: 'project', id: '', from: (e.currentTarget as HTMLElement) })} /></h2>
     <div class="part">
-      {#each projects as p (p.id)}<div animate:flip={flipOpts()} transition:fold>{@render item(`p:${p.id}`, p.value.name, 'folder', projectHue(p), part(p.id))}</div>{/each}
+      {#each projects as p (p.id)}<div class="folds" animate:settle transition:fold>{@render item(`p:${p.id}`, p.value.name, 'folder', projectHue(p), part(p.id))}</div>{/each}
       {#if !projects.length}<p class="t-small">Projekt zbiera zadania na jeden temat. Wpisz #nazwa przy dodawaniu, a powstanie sam.</p>{/if}
     </div>
     {#if look.tags.length}
-      <h2 class="t-section">Tagi</h2>
-      <div class="tags">{#each look.tags as t (t)}<button class={['tap t-chip tag', { on: ui.list === `t:${t}`, over: over === `t:${t}` }]} onclick={() => ui.go('tasks', `t:${t}`)} {@attach target(`t:${t}`)} transition:pop><Icon name="label" size={17} />{t}</button>{/each}</div>
+      <div transition:fold>
+        <h2 class="t-section">Tagi</h2>
+        <div class="tags">{#each look.tags as t (t)}<button class={['tap t-chip tag', { on: ui.list === `t:${t}`, over: over === `t:${t}` }]} onclick={() => ui.go('tasks', `t:${t}`)} {@attach target(`t:${t}`)} transition:pop><Icon name="label" size={17} />{t}</button>{/each}</div>
+      </div>
     {/if}
     {#if archived.length}
       <button class="tap old t-chip" onclick={() => (showOld = !showOld)}><Icon name="archive" size={19} />Archiwum<span class={['turn', { showOld }]}><Icon name="expand_more" size={20} /></span></button>
@@ -86,10 +76,8 @@
   .item:hover :global(.icon) { transform: scale(1.12); }
   .item.on, .item.on .t-row { color: var(--on-secondary-container); }
   .n { font-weight: 700; color: inherit; opacity: 0.75; }
-  .mark { position: absolute; z-index: -1; left: 0; right: 0; border-radius: 24px; background: var(--secondary-container); opacity: 0; }
-  .mark.on { opacity: 1; }
-  .mark.ready { transition: top var(--fast), bottom var(--spatial), opacity var(--fx); }
-  .mark.ready.down { transition: top var(--spatial), bottom var(--fast), opacity var(--fx); }
+  .mark { position: absolute; z-index: -1; left: 0; right: 0; top: 0; border-radius: 24px; background: var(--secondary-container); opacity: 0; transition: opacity var(--fx); }
+  .mark:global(.on) { opacity: 1; }
   .over { background: var(--primary); color: var(--on-primary) !important; transform: scale(1.04); border-radius: 16px; }
   .over .t-row { color: var(--on-primary); }
   .wanted .item:not(.over) { background: var(--pane); }

@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { flip } from 'svelte/animate'
   import { fade } from 'svelte/transition'
   import { clock } from '../../lib/clock.svelte'
   import { dayOfMs } from '../../lib/dates'
   import { freshness, logRhythm, rhythmHue } from '../../lib/life'
   import { ago, look, plural } from '../../lib/look.svelte'
-  import { flipOpts, fold, pop } from '../../lib/motion'
+  import { fold, pop, settle } from '../../lib/motion'
   import { shapeOf } from '../../lib/shapes'
   import { store } from '../../lib/store.svelte'
   import { hue, hues } from '../../lib/theme'
@@ -54,7 +53,7 @@
   <div class={['sheet', { split }]} bind:clientWidth={width}>
     <div class="list scroll">
       {#if all.length}
-        <div class="group">{#each all as r (r.entry.id)}<div animate:flip={flipOpts()} transition:fold>{@render tile(r)}</div>{/each}</div>
+        <div class="group">{#each all as r (r.entry.id)}<div class="folds" animate:settle transition:fold>{@render tile(r)}</div>{/each}</div>
         <p class="t-small hint">Bez serii i bez presji. Liczy się tylko, kiedy ostatnio.</p>
       {:else}
         <section class="intro">

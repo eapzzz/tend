@@ -1,8 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte'
-  import { flip } from 'svelte/animate'
   import type { Check as Item } from '../lib/model'
-  import { flipOpts, fold } from '../lib/motion'
+  import { fold, settle } from '../lib/motion'
   import { newId } from '../lib/store.svelte'
   import Check from '../ui/Check.svelte'
   import Icon from '../ui/Icon.svelte'
@@ -48,9 +47,9 @@
 </script>
 
 <div class="group" bind:this={box}>
-  {#if items.length}<div class="head"><span class="t-row">Kroki</span><span class="bar"><i style="width:{(done / items.length) * 100}%"></i></span><span class="t-small num">{done}/{items.length}</span></div>{/if}
+  {#if items.length}<div class="head" transition:fold><span class="t-row">Kroki</span><span class="bar"><i style="width:{(done / items.length) * 100}%"></i></span><span class="t-small num">{done}/{items.length}</span></div>{/if}
   {#each items as c, i (c.id)}
-    <div class={['step', { held: held === c.id }]} animate:flip={flipOpts()} in:fold out:fold>
+    <div class={['step folds', { held: held === c.id }]} animate:settle transition:fold>
       <Check done={!!c.done} size={22} label={c.title} onchange={(d) => patch(c.id, { done: d || undefined })} />
       <input class={{ done: c.done }} value={c.title} aria-label="Krok {i + 1}" oninput={(e) => patch(c.id, { title: e.currentTarget.value })} onkeydown={(e) => key(e, i)} />
       <span class="end"><IconButton icon="close" label="Usuń krok" size={30} onclick={() => onchange(items.filter((x) => x.id !== c.id))} /><span class="grip" role="presentation" onpointerdown={(e) => grab(e, c.id)}><Icon name="drag_indicator" size={20} /></span></span>

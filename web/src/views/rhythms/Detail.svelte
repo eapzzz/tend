@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { flip } from 'svelte/animate'
   import { clock } from '../../lib/clock.svelte'
   import { addDays, cap, dayOfMs, diffDays, long, short } from '../../lib/dates'
   import { byDays, eventsOf, freshness, logRhythm, planRhythm, rhythmHue } from '../../lib/life'
   import { plural, type RhythmState } from '../../lib/look.svelte'
-  import { flipOpts, fold } from '../../lib/motion'
+  import { fold, settle } from '../../lib/motion'
   import type { ShapeName } from '../../lib/shapes'
   import { store } from '../../lib/store.svelte'
   import { hue } from '../../lib/theme'
@@ -74,7 +73,7 @@
   </section>
 
   {#if last.length >= 2}
-    <section class="card">
+    <section class="card" transition:fold>
       <h3 class="t-section">Przerwy między razami{#if r.lo !== undefined}<span class="t-small"><i class="band"></i>zwykły odstęp</span>{/if}</h3>
       <div class="gaps">
         {#if r.lo !== undefined}<span class="usual" style="bottom:{(100 * r.lo) / top}%;height:{Math.max(2, (100 * (r.hi! - r.lo)) / top)}%"></span>{/if}
@@ -88,9 +87,9 @@
     {#if !events.length}<p class="t-meta">Zapisz pierwszy raz, a tu pojawi się historia.</p>{/if}
     <ul>{#each all ? events : events.slice(0, 6) as e (e.id)}
       {const d = $derived(dayOfMs(e.value.at))}
-      <li animate:flip={flipOpts()} transition:fold><i></i><span class="t-row">{cap(long(d))}</span><span class="t-small">{e.value.sourceTaskId ? 'z zadania' : short(d, clock.today)}</span><IconButton icon="close" label="Usuń wpis" size={34} onclick={() => store.act('Usunięty wpis', () => store.removeEvent(e))} /></li>
+      <li class="folds" animate:settle transition:fold><i></i><span class="t-row">{cap(long(d))}</span><span class="t-small">{e.value.sourceTaskId ? 'z zadania' : short(d, clock.today)}</span><IconButton icon="close" label="Usuń wpis" size={34} onclick={() => store.act('Usunięty wpis', () => store.removeEvent(e))} /></li>
     {/each}</ul>
-    {#if events.length > 6}<Button kind="plain" size="s" onclick={() => (all = !all)}>{all ? 'Zwiń' : `Wszystkie ${events.length}`}</Button>{/if}
+    {#if events.length > 6}<div transition:fold><Button kind="plain" size="s" onclick={() => (all = !all)}>{all ? 'Zwiń' : `Wszystkie ${events.length}`}</Button></div>{/if}
   </section>
 </article>
 

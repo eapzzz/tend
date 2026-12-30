@@ -54,14 +54,18 @@
 </div>
 
 <style>
-  .row { border-radius: inherit; display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 10px 12px 10px 16px; cursor: pointer; background: var(--card); }
+  .row { --bg: var(--card); border-radius: inherit; display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 10px 12px 10px 16px; cursor: pointer; background: var(--bg); }
   .slim { min-height: 48px; padding: 8px 10px 8px 14px; gap: 10px; }
   .mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .s { font-size: 14.5px; }
-  .acts { display: flex; margin-right: -4px; width: 0; overflow: hidden; opacity: 0; transition: opacity var(--fx); }
-  @media (hover: hover) { .row:hover .acts { width: auto; opacity: 1; } .row:hover .acts > :global(*) { animation: act var(--fast) backwards; } .row:hover .acts > :global(:nth-child(2)) { animation-delay: 25ms; } .row:hover .acts > :global(:nth-child(3)) { animation-delay: 50ms; } }
-  @keyframes act { from { transform: translateX(16px) scale(0.5); } }
-  .row.open, .row.picked { background: var(--secondary-container); border-radius: 20px; }
+  /* Over the end of the words, which fade out under them: were they to take room, the row would wrap anew and shove the page down. */
+  .acts { position: absolute; right: 58px; top: 0; bottom: 0; display: flex; align-items: center; padding-left: 30px; border-radius: inherit; background: linear-gradient(to right, transparent, color-mix(in srgb, currentColor 8%, var(--bg)) 28px); opacity: 0; pointer-events: none; transition: opacity var(--fx); }
+  .slim .acts { right: 6px; }
+  .acts > :global(*) { translate: 14px 0; transition: translate var(--fast), background-color var(--fx), color var(--fx), transform var(--fast), border-radius var(--fast); }
+  .acts:focus-within { opacity: 1; }
+  @media (hover: hover) { .row:hover .acts { opacity: 1; pointer-events: auto; } }
+  .row:hover .acts > :global(*), .acts:focus-within > :global(*) { translate: none; }
+  .row.open, .row.picked { --bg: var(--secondary-container); border-radius: 20px; }
   .picked .ttl { color: var(--on-secondary-container); }
   .row.cursor::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--secondary); border-radius: inherit; pointer-events: none; }
   .away { opacity: 0.35; }

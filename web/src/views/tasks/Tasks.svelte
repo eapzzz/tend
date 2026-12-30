@@ -94,7 +94,7 @@
             </div>
             {#if done.length && id !== 'done'}
               <button class="tap done t-section" aria-expanded={showDone} onclick={() => (showDone = !showDone)}><Icon name="task_alt" size={21} fill={showDone} />Zrobione <span class="n"><Rolling n={done.length} /></span><span class={['turn', { showDone }]}><Icon name="expand_more" size={22} /></span></button>
-              {#if showDone}<div class="group old" transition:fold>{#each done as e (e.id)}<div in:fold out:fold><TaskRow {e} project={!project} /></div>{/each}</div>{/if}
+              {#if showDone}<div class="group old" transition:fold>{#each done as e (e.id)}<div transition:fold><TaskRow {e} project={!project} /></div>{/each}</div>{/if}
             {/if}
           </div>
         </div>
@@ -111,7 +111,7 @@
   .sheet { flex: 1; min-height: 0; display: grid; background: var(--pane); border-radius: var(--r-xl); overflow: hidden; transition: background-color var(--fxslow), box-shadow var(--fx); }
   .tinted { background: color-mix(in srgb, var(--c-box) 22%, var(--pane)); }
   .hot { box-shadow: inset 0 0 0 3px var(--primary); }
-  .page { grid-area: 1 / 1; min-width: 0; min-height: 0; padding: 20px 20px 40px; }
+  .page { grid-area: 1 / 1; min-width: 0; min-height: 0; padding: 20px 10px 40px 20px; }
   .in.single { max-width: 860px; margin: 0 auto; }
   .cols { display: flex; gap: 20px; align-items: flex-start; }
   .col { flex: 1; min-width: 0; }

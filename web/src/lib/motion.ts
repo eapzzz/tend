@@ -1,8 +1,9 @@
 import { tick } from 'svelte'
+import type { AnimationConfig } from 'svelte/animate'
 import type { TransitionConfig } from 'svelte/transition'
 
 // One spring per job, the same numbers as Motion.kt on the phone: [damping ratio, stiffness].
-const SPRINGS = {
+export const SPRINGS = {
   /** Small things under the cursor: buttons, chips, checks. */
   fast: [0.6, 800],
   /** Things that travel: cards, panes, dragged pills. */
@@ -54,18 +55,21 @@ export function installSprings(less: boolean) {
 
 // Svelte transitions
 
-const met = new WeakSet<Element>()
-/** `transition:` never says which way it goes; the second call for the same element is its way out. */
-export const leaving = (node: Element, direction?: 'in' | 'out' | 'both') => direction === 'out' || (direction === 'both' && (met.has(node) || !met.add(node)))
+/** `transition:` never says which way it goes, but what is on its way out has already been made inert. */
+export const leaving = (node: Element, direction?: 'in' | 'out' | 'both') => direction === 'out' || (direction === 'both' && (node as HTMLElement).inert)
 
 interface Pop { from?: number; x?: number; y?: number; delay?: number; spring?: SpringName }
 /** In: grows and settles. Out: gone quickly, without a bounce. */
 export function pop(node: Element, { from = 0.8, x = 0, y = 0, delay = 0, spring: name = 'fast' }: Pop = {}, { direction }: { direction?: 'in' | 'out' | 'both' } = {}): TransitionConfig {
   const out = leaving(node, direction)
   const { duration, easing } = spring(out ? 'fx' : name)
+  // Something half see-through (a past task, one just dragged away) stays so instead of flashing in full.
+  const full = parseFloat(getComputedStyle(node).opacity) || 1
   return {
-    delay: reduced() ? 0 : delay, duration, easing,
-    css: (t, u) => `transform: translate(${x * u}px, ${y * u}px) scale(${from + (1 - from) * t}); opacity: ${Math.min(1, Math.max(0, out ? t : t * 2.2))}`,
+    delay: out || reduced() ? 0 : delay, duration, easing,
+    css: (t, u) => `transform: translate(${x * u}px, ${y * u}px) scale(${from + (1 - from) * t})` +
+      // Once in view its own opacity takes over, which may have changed meanwhile.
+      (!out && t * 2.2 >= 1 ? '' : `; opacity: ${full * Math.max(0, out ? Math.min(1, t) : t * 2.2)}`),
   }
 }
 
@@ -77,11 +81,13 @@ export function fold(node: Element, { delay = 0, axis = 'y' }: { delay?: number;
   const len = px(s[size]), pa = px(s[`padding${a}`]), pb = px(s[`padding${b}`]), ma = px(s[`margin${a}`]), mb = px(s[`margin${b}`])
   const low = (v: string) => v.toLowerCase()
   const { duration, easing } = spring('spatial')
+  // The space its list keeps between rows comes and goes with the row, not in one step at the end.
+  const gap = node.parentElement ? px(getComputedStyle(node.parentElement)[axis === 'y' ? 'rowGap' : 'columnGap']) : 0
   return {
     delay: reduced() ? 0 : delay, duration, easing,
     css: (t) => {
       const k = Math.max(0, t)
-      return `overflow: hidden; opacity: ${Math.min(1, k * 1.6)}; ${size}: ${len * k}px; min-${size}: 0; padding-${low(a)}: ${pa * k}px; padding-${low(b)}: ${pb * k}px; margin-${low(a)}: ${ma * k}px; margin-${low(b)}: ${mb * k}px`
+      return `overflow: hidden; opacity: ${Math.min(1, k * 1.6)}; ${size}: ${len * k}px; min-${size}: 0; padding-${low(a)}: ${pa * k}px; padding-${low(b)}: ${pb * k}px; margin-${low(a)}: ${ma * k}px; margin-${low(b)}: ${mb * k - gap * Math.max(0, 1 - k)}px`
     },
   }
 }
@@ -91,6 +97,36 @@ export function reveal(node: Element, { x, y }: { x: number; y: number }, { dire
   const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 20
   const out = leaving(node, direction)
   return { duration: reduced() ? 1 : out ? 340 : 620, easing: (t) => (out ? t * t : 1 - (1 - t) ** 3.2), css: (t) => `clip-path: circle(${far * t}px at ${x}px ${y}px)` }
+}
+
+/**
+ * `animate:` for rows that also `fold`. A row that comes or goes already moves its neighbours by its
+ * height, so this one looks where a row stands only after the folds have begun: with `animate:flip`
+ * the neighbours moved twice and jumped over each other. The rows need the class `folds`.
+ */
+export const settle = ((node: Element, { from }: { from: DOMRect }) => () => {
+  const to = node.getBoundingClientRect()
+  const x = from.left - to.left, y = from.top - to.top
+  if (Math.abs(x) + Math.abs(y) < 0.5) return { duration: 0 }
+  return { ...spring('spatial'), css: (_: number, u: number) => `transform: translate(${x * u}px, ${y * u}px)` }
+}) as unknown as (node: Element, rects: { from: DOMRect; to: DOMRect }) => AnimationConfig
+
+/** For a grid or wrapping chips: when a whole row comes or goes, what stands below glides instead of jumping. */
+export function glide(node: HTMLElement) {
+  node.style.alignContent = 'start'
+  let height = node.offsetHeight, width = node.offsetWidth, run: Animation | undefined
+  const look = () => {
+    if (run) return
+    const from = height, resized = width !== node.offsetWidth
+    height = node.offsetHeight; width = node.offsetWidth
+    if (resized || Math.abs(from - height) < 1) return
+    run = node.animate([{ height: `${from}px` }, { height: `${height}px` }], timing('spatial'))
+    // Another card may have come or gone meanwhile.
+    run.onfinish = () => { run = undefined; look() }
+  }
+  const ro = new ResizeObserver(look)
+  ro.observe(node)
+  return () => { ro.disconnect(); run?.cancel() }
 }
 
 /** Options for `animate:flip`. */
@@ -104,7 +140,7 @@ export class Follow {
   value: number
   velocity = 0
   goal: number
-  constructor(start: number, private ratio = 0.8, private stiffness = 600) { this.value = this.goal = start }
+  constructor(start: number, public ratio = 0.8, public stiffness = 600) { this.value = this.goal = start }
   step(dt: number) {
     // Fixed small steps: stable however long the frame took.
     for (let left = Math.min(dt, 0.064); left > 0; left -= 0.004) {

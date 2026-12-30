@@ -10,7 +10,7 @@
   import { shapeOf } from '../lib/shapes'
   import { store } from '../lib/store.svelte'
   import { hue } from '../lib/theme'
-  import { layers, leave, origin } from '../lib/touch'
+  import { leave, openModal, origin, shutModal } from '../lib/touch'
   import { ui } from '../lib/ui.svelte'
   import Button from '../ui/Button.svelte'
   import Icon from '../ui/Icon.svelte'
@@ -58,12 +58,12 @@
   $effect(() => { document.title = running ? `${digits} ${t!.title}` : over ? `Czas minął: ${t!.title}` : (t?.title ?? 'Tend') })
   $effect(() => { if (!e) close() })
 
-  function show(node: HTMLDialogElement) { node.showModal(); node.focus(); layers.push(node); return () => leave(node) }
+  const show = (node: HTMLDialogElement) => { openModal(node, node); return () => leave(node) }
 </script>
 
 {#if t}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <dialog tabindex="-1" data-quiet aria-label="Fokus: {t.title}" class={{ side, over, done }} style={hue(look.hue(t))} {@attach show} transition:reveal|global={from} onoutrostart={(ev) => leave(ev.currentTarget)}
+  <dialog tabindex="-1" data-quiet aria-label="Fokus: {t.title}" class={{ side, over, done }} style={hue(look.hue(t))} {@attach show} transition:reveal|global={from} onoutrostart={(ev) => shutModal(ev.currentTarget)} onintrostart={(ev) => openModal(ev.currentTarget, ev.currentTarget)}
     oncancel={(ev) => { ev.preventDefault(); close() }} onkeydown={(ev) => { ev.stopPropagation(); if (ev.key === 'Escape') { ev.preventDefault(); close() } }}>
     <span class="sky"><i style="clip-path:var(--s-{shapeOf(id)})"></i></span>
     <span class="x"><IconButton icon="close_fullscreen" label="Wróć do planu" shortcut="Esc" kind="hue" size={52} onclick={close} /></span>

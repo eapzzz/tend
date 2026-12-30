@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import { pop } from '../lib/motion'
-  import { leave, outside } from '../lib/touch'
+  import { layers, leave, outside } from '../lib/touch'
 
   /** A menu or a small form that grows out of what opened it. */
   let { anchor, onclose, children, side = 'bottom', align = 'start', pad = 8, label, width }: {
@@ -46,8 +46,8 @@
   }
 </script>
 
-<div bind:this={layer} popover="manual" role="dialog" aria-label={label} class="layer" style="left:{at.x}px;top:{at.y}px" {@attach place} {@attach outside(onclose)}>
-  <div class="box scroll" style="padding:{pad}px;max-height:{at.max}px;transform-origin:{at.ox}px {at.oy}px;{width ? `width:${width}px` : ''}" transition:pop|global={{ from: 0.6 }} onoutrostart={() => layer && leave(layer)}>
+<div bind:this={layer} popover="manual" role="dialog" aria-label={label} class="layer" style="left:{at.x}px;top:{at.y}px" {@attach place} {@attach outside(() => onclose(), () => anchor)}>
+  <div class="box scroll" style="padding:{pad}px;max-height:{at.max}px;transform-origin:{at.ox}px {at.oy}px;{width ? `width:${width}px` : ''}" transition:pop|global={{ from: 0.6 }} onoutrostart={() => layer && leave(layer)} onintrostart={() => layer && !layers.includes(layer) && layers.push(layer)}>
     {@render children()}
   </div>
 </div>

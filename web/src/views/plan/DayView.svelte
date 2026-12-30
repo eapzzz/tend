@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { flip } from 'svelte/animate'
+  import { manualSchool } from '@tend/core'
   import { place } from '../../lib/actions'
   import { clock } from '../../lib/clock.svelte'
   import { dayShort, hhmm } from '../../lib/dates'
   import { drag, spot } from '../../lib/drag.svelte'
   import { durationLabel, look } from '../../lib/look.svelte'
-  import { flipOpts, fold, pop } from '../../lib/motion'
+  import { fold, pop, settle } from '../../lib/motion'
   import type { Day } from '../../lib/model'
   import { ui } from '../../lib/ui.svelte'
   import Chip from '../../ui/Chip.svelte'
@@ -29,7 +29,7 @@
   /** What is due this day belongs to it even when it waits elsewhere; not when it is late anyway. */
   const due = $derived(look.open.filter(({ value: t }) => !t.seriesId && t.plannedDate !== day && t.deadline && (t.deadline === day || (day === today && t.deadline < day)) && !(t.plannedDate && t.plannedDate < today)))
   const loose = $derived(look.sorted([...list.filter((e) => !e.value.plannedTime), ...due]))
-  const missed = $derived(day === today ? timed.filter((s) => !s.done && !s.school && s.phase === 'past').map((s) => s.e) : [])
+  const missed = $derived(day === today ? timed.filter((s) => !s.done && !s.school && s.phase === 'past' && !manualSchool(s.e.value.title)).map((s) => s.e) : [])
   const spare = $derived(day === today && look.open.some((e) => !e.value.plannedTime && !e.value.seriesId))
 
   let bound: 'wake' | 'bed' | null = $state(null)
@@ -39,7 +39,7 @@
   let overLoose = $state(false)
   /** Rows of a day that just opened rise one after another; later arrivals only make room for themselves. */
   let fresh = $state(true)
-  $effect(() => { const t = setTimeout(() => (fresh = false), 700); return () => clearTimeout(t) })
+  $effect(() => { const t = setTimeout(() => (fresh = false), 900); return () => clearTimeout(t) })
 
   // Today opens at this moment, not at the wake-up.
   $effect(() => {
@@ -55,7 +55,7 @@
   function minuteAt(y: number): { y: number; min: number } | null {
     if (!track) return null
     const all = [...track.querySelectorAll<HTMLElement>('[data-from]')].map((n) => ({ r: n.getBoundingClientRect(), from: +n.dataset.from!, to: +n.dataset.to! })).filter((s) => s.r.height > 0)
-    if (!all.length) return { y: 0, min: day === today ? Math.min(1435, Math.ceil((now + 5) / 15) * 15) : 9 * 60 }
+    if (!all.length) return { y: 0, min: look.first(day) }
     const s = all.findLast((x) => x.r.top <= y) ?? all[0]
     const span = Math.max(0, s.to - s.from), step = span >= 60 ? 15 : 5
     const raw = s.from + span * Math.min(1, Math.max(0, (y - s.r.top) / s.r.height))
@@ -88,7 +88,7 @@
       <h2 class="t-section">Bez godziny <span class="n"><Rolling n={loose.filter((e) => !e.value.completedAt).length} /></span></h2>
       {#if loose.length}
         <div class="group">
-          {#each loose as e (e.id)}<div class="it" animate:flip={flipOpts()} in:fold out:fold><TaskRow {e} date={e.value.plannedDate !== day} slim /></div>{/each}
+          {#each loose as e (e.id)}<div class="folds" animate:settle transition:fold><TaskRow {e} date={e.value.plannedDate !== day} slim /></div>{/each}
         </div>
       {:else}
         <button class="tap none t-meta" onclick={(e) => add(null, e)}><Icon name="add" size={20} />{drag.on ? 'Upuść tutaj, jeśli bez godziny' : 'Coś na ten dzień, kiedykolwiek'}</button>
@@ -101,10 +101,10 @@
     <div class="linebox scroll"><section class="line" bind:this={track} aria-label="Oś dnia">
       {#if !timed.length && !look.bounds(day)}
         <div class="blank t-meta"><Icon name={day < today ? 'bedtime' : 'auto_awesome'} size={20} />{day < today ? 'Ten dzień jest już za tobą.' : loose.length ? 'Nic o konkretnej godzinie.' : 'Pusty dzień. Co chcesz w nim zrobić?'}</div>
-        {#if day >= today}<div class="blank"><Chip icon="add" label="Dodaj o konkretnej godzinie" onclick={(e) => add(9 * 60, e)} /></div>{/if}
+        {#if day >= today}<div class="blank"><Chip icon="add" label="Dodaj o konkretnej godzinie" onclick={(e) => add(look.first(day), e)} /></div>{/if}
       {/if}
       {#each line as { n, above, below, showStart, showEnd }, i (n.key)}
-        <div class="row {n.type}" data-from={n.start} data-to={n.end} data-now={n.type === 'gap' && n.now || n.type === 'slot' && n.s.phase === 'running' || undefined} style="--i:{Math.min(i, 16)}" animate:flip={flipOpts()} in:fold out:fold>
+        <div class="row folds {n.type}" data-from={n.start} data-to={n.end} data-now={n.type === 'gap' && n.now || n.type === 'slot' && n.s.phase === 'running' || undefined} style="--i:{Math.min(i, 16)}" animate:settle transition:fold>
           {#if n.type !== 'gap'}
             {#if above}<span class={['ln up', { dashed: above.dashed }]} style="--l:{above.color}"></span>{/if}
             {#if below}<span class={['ln dn', { dashed: below.dashed }]} style="--l:{below.color}"></span>{/if}
@@ -162,7 +162,7 @@
   .none { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 16px; border-radius: 24px; color: var(--text3); box-shadow: inset 0 0 0 1.5px var(--outline-variant); }
   .line { position: relative; flex: 1; padding-top: 6px; }
   @container (min-width: 860px) {
-    .day { overflow: hidden; }
+    .day { overflow: hidden; scrollbar-gutter: auto; }
     .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 8px; padding: 0; height: 100%; }
     .linebox, .loosebox { overflow: auto; }
     .linebox { order: 0; padding: 26px 8px 60px 26px; }
@@ -187,6 +187,7 @@
   .plus { display: inline-flex; align-items: center; gap: 4px; color: var(--primary); opacity: 0; transform: translateX(-10px); transition: opacity var(--fx), transform var(--fast); }
   .fill:hover .plus, .fill:focus-visible .plus { opacity: 1; transform: none; }
   .what { position: absolute; right: 20px; top: 50%; transform: translateY(-50%); }
+  @container (max-width: 480px) { .plus { display: none; } .what { right: 6px; } .fill:has(+ .what) { padding-right: 128px; } }
   .dot { position: absolute; left: calc(var(--gl) + var(--pw) / 2 - 6px); width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: var(--primary); }
   .dot::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--primary); animation: halo 1.7s ease-out infinite; }
   @keyframes halo { from { opacity: 0.45; } to { transform: scale(3.2); opacity: 0; } }

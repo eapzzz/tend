@@ -31,7 +31,7 @@
     if (!title.trim()) return
     const g: Game = withStatus({ title: title.trim(), steamAppId, createdAt: Date.now(), platform: steamAppId ? 'PC' : undefined }, now)
     store.act(now === 'PLAYING' ? `Grasz: ${g.title}` : `W kolejce: ${g.title}`, () => { ui.arrive(store.saveGame(null, g)) })
-    close()
+    ui.done()
   }
   function keys(e: KeyboardEvent) {
     const n = found.length + 1

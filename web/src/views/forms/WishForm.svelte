@@ -54,13 +54,13 @@
     let key = ''
     store.act(was ? '' : `Na liście: ${title.trim()}`, () => { key = store.saveWish(was?.id ?? null, value()) })
     if (!was) ui.arrive(key)
-    close()
+    ui.done()
   }
   function bought(e: MouseEvent) {
     const on = !old!.purchasedAt
     if (on) party((e.currentTarget as HTMLElement).getBoundingClientRect())
     store.act(on ? `Kupione: ${title}` : `Znowu na liście: ${title}`, () => store.saveWish(was!.id, { ...value(), purchasedAt: on ? Date.now() : undefined }))
-    close()
+    ui.done()
   }
 </script>
 
@@ -93,7 +93,7 @@
         {#if was}
           <Button icon={old!.purchasedAt ? 'undo' : 'check'} onclick={bought}>{old!.purchasedAt ? 'Wróć na listę' : 'Kupione'}</Button>
           {#if linkOf(old!.link)}<Button icon="open_in_new" onclick={() => window.open(linkOf(old!.link), '_blank', 'noopener,noreferrer')}>Sklep</Button>{/if}
-          <Button kind="danger" icon="delete" onclick={() => { close(); store.act(`Usunięte: ${old!.title}`, () => store.put('wish', was.id, old!, true)) }}>Usuń</Button>
+          <Button kind="danger" icon="delete" onclick={() => { ui.done(); store.act(`Usunięte: ${old!.title}`, () => store.put('wish', was.id, old!, true)) }}>Usuń</Button>
         {/if}
       </div>
     </div>

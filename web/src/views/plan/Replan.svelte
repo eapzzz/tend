@@ -21,7 +21,7 @@
   let target: Target = $state('now')
   // The list as it was when the dialog opened; it must not move while you decide.
   // svelte-ignore state_referenced_locally
-  const all = [...missed, ...look.late.filter((e) => !e.value.seriesId)]
+  const all = [...missed, ...look.overdue]
   const today = clock.today, now = clock.minute
   const picked = new SvelteSet(all.map((e) => e.id))
   const movable = (e: Entry<Task>) => target === 'now' || !e.value.seriesId
@@ -29,7 +29,7 @@
   const busy = slots(look.on(today), today, today, now).filter((s) => !s.done && !all.some((e) => e.id === s.e.id))
   const placed = $derived.by(() => {
     if (target !== 'now') return new Map<string, number | null>()
-    const r = replanPlace(chosen.map((e) => e.id), chosen.map((e) => (e.value.plannedTime ? minutesOf(e.value.plannedTime) : 0)), chosen.map((e) => e.value.durationMin ?? 15), busy.map((b) => b.start), busy.map((b) => b.len), now)
+    const r = replanPlace(chosen.map((e) => e.id), chosen.map((e) => (e.value.plannedTime ? minutesOf(e.value.plannedTime) : 0)), chosen.map((e) => e.value.durationMin ?? 15), busy.map((b) => b.start), busy.map((b) => b.len), Math.max(now, look.bounds(today)?.wakeMin ?? 0))
     return new Map(chosen.map((e, i) => [e.id, r[i]]))
   })
   function becomes(e: Entry<Task>): string {
@@ -41,10 +41,11 @@
   }
   function go() {
     const list = chosen
+    const tomorrow = addDays(today, 1), wake = hhmm(look.bounds(tomorrow)?.wakeMin ?? 0)
     store.act(`Przeplanowane: ${count(list.length)}`, () => list.forEach((e) => {
       const at = placed.get(e.id)
       const t = e.value
-      store.edit(e, target === 'inbox' ? { ...t, plannedDate: undefined, plannedTime: undefined } : target === 'now' && at != null ? { ...t, plannedDate: today, plannedTime: hhmm(at) } : { ...t, plannedDate: addDays(today, 1) })
+      store.edit(e, target === 'inbox' ? { ...t, plannedDate: undefined, plannedTime: undefined } : target === 'now' && at != null ? { ...t, plannedDate: today, plannedTime: hhmm(at) } : { ...t, plannedDate: tomorrow, plannedTime: t.plannedTime && t.plannedTime < wake ? wake : t.plannedTime })
     }))
     onclose()
   }

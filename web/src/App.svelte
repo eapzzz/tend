@@ -29,10 +29,31 @@
   import Side from './views/Side.svelte'
   import Tasks from './views/tasks/Tasks.svelte'
   import Plan from './views/plan/Plan.svelte'
-  import { screen } from './lib/screen'
+  import { gone, screen } from './lib/screen'
 
   /** Plan and Zadania keep the right column; elsewhere it comes only with an open task. */
   const column = $derived(ui.wide && (ui.open !== null || (ui.local.side && (ui.view === 'plan' || ui.view === 'tasks'))))
+
+  /**
+   * The screen on the page. In a quick run through the dock only the one it stops at gets built:
+   * building every screen on the way made the page blink and the clicks wait for each other.
+   */
+  let shown = $state(ui.view)
+  let since = 0
+  $effect.pre(() => {
+    const next = ui.view
+    const show = () => { since = performance.now(); shown = next }
+    if (next === untrack(() => shown)) return
+    const wait = since + 240 - performance.now()
+    if (wait <= 0) return show()
+    const t = setTimeout(show, wait)
+    return () => clearTimeout(t)
+  })
+
+  /** On one screen the page makes room for the right column in a glide; a new screen starts in its own width. */
+  let settled = $state(ui.view)
+  const stays = $derived(settled === ui.view) // false in the same breath as the change, or the glide would already have begun
+  $effect(() => { const v = ui.view, t = setTimeout(() => (settled = v), 400); return () => clearTimeout(t) })
 
   watchAlerts()
   watchTab()
@@ -56,16 +77,16 @@
 
 <svelte:window onkeydown={keys} />
 
-<div class={['app', { narrow: ui.narrow, column }]}>
+<div class={['app', { narrow: ui.narrow, column, stays }]}>
   <Dock />
   <main class="stage">
-    {#key ui.view}
-      <div class="screen" in:screen={{ dir: ui.dir }} out:fade={{ duration: 90 }}>
-        {#if ui.view === 'plan'}<Plan />{:else if ui.view === 'tasks'}<Tasks />{:else if ui.view === 'rhythms'}<Rhythms />{:else if ui.view === 'shop'}<Shop />{:else if ui.view === 'games'}<Games />{:else if ui.view === 'stats'}<Stats />{:else}<Settings />{/if}
+    {#key shown}
+      <div class="screen" in:screen={{ dir: ui.dir }} out:gone>
+        {#if shown === 'plan'}<Plan />{:else if shown === 'tasks'}<Tasks />{:else if shown === 'rhythms'}<Rhythms />{:else if shown === 'shop'}<Shop />{:else if shown === 'games'}<Games />{:else if shown === 'stats'}<Stats />{:else}<Settings />{/if}
       </div>
     {/key}
   </main>
-  {#if column}<div class="col" in:pop={{ from: 0.96, x: 40, spring: 'spatial' }} out:fade={{ duration: 80 }}><Side /></div>
+  {#if column}<div class="col" transition:pop={{ from: 0.96, x: 40, spring: 'spatial' }}><Side /></div>
   {:else if ui.open}
     <button class="veil" aria-label="Zamknij" onclick={() => ui.show(null)} transition:fade={{ duration: 160 }}></button>
     <div class="drawer" transition:pop={{ from: 0.98, x: 80, spring: 'spatial' }}><Side /></div>
@@ -84,12 +105,15 @@
 <Tips />
 
 <style>
-  .app { height: 100%; display: grid; grid-template-columns: 96px minmax(0, 1fr); }
-  .column { grid-template-columns: 96px minmax(0, 1fr) 384px; }
-  .col { padding: 12px 12px 12px 0; min-height: 0; }
+  .app { position: relative; height: 100%; display: grid; grid-template-columns: 96px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .column { padding-right: 384px; }
+  .stays { transition: padding-right var(--spatial); }
+  /* Out of the grid: a column on its way out would wrap into a second row and shove the whole page up. */
+  .col { position: absolute; right: 0; top: 0; bottom: 0; width: 384px; padding: 12px 12px 12px 0; }
   .drawer { position: fixed; z-index: 11; right: 12px; top: 12px; bottom: 12px; width: min(400px, calc(100vw - 24px)); }
   .veil { position: fixed; inset: 0; z-index: 10; background: #00000073; cursor: default; }
-  .stage { display: grid; min-width: 0; min-height: 0; }
+  /* Fixed tracks: a wide screen on its way out must not stretch the one arriving. */
+  .stage { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; }
   .screen { grid-area: 1 / 1; min-width: 0; min-height: 0; padding: 12px 12px 12px 0; }
   .narrow { grid-template-columns: minmax(0, 1fr); }
   .narrow .screen { padding: 0; }

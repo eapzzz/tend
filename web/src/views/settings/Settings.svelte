@@ -76,7 +76,7 @@
                 <Icon name="bedtime" size={23} /><span class="t-row">Sen {spanLabel(day.sleepMin)}</span>
                 <input type="range" min="360" max="540" step="15" value={day.sleepMin} aria-label="Długość snu" style="--v:{(day.sleepMin - 360) / 180}" onchange={(e) => put({ day: { ...day, sleepMin: +e.currentTarget.value } })} />
               </div>
-              {@render toggle('alarm', 'Bierz godzinę z budzika', day.fromAlarm, (v) => put({ day: { ...day, fromAlarm: v } }), 'Gdy budzik w telefonie jest ustawiony, on wygrywa')}
+              <div transition:fold>{@render toggle('alarm', 'Bierz godzinę z budzika', day.fromAlarm, (v) => put({ day: { ...day, fromAlarm: v } }), 'Gdy budzik w telefonie jest ustawiony, on wygrywa')}</div>
             {/if}
           </div>
         </section>

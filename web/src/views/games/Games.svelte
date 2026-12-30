@@ -3,7 +3,7 @@
   import { shelves, statusOf } from '../../lib/life'
   import { plural } from '../../lib/look.svelte'
   import type { Entry, Game } from '../../lib/model'
-  import { flipOpts, fold, pop } from '../../lib/motion'
+  import { flipOpts, fold, glide, pop } from '../../lib/motion'
   import { store } from '../../lib/store.svelte'
   import { ui } from '../../lib/ui.svelte'
   import Button from '../../ui/Button.svelte'
@@ -41,11 +41,11 @@
             <h2 class="t-nav"><Icon name={s.icon} size={24} fill />{s.label}<span class="t-chip num">{s.games.length}</span></h2>
             {#if !s.games.length}<p class="t-meta none">{s.id === 'playing' && !queue.length ? 'Dodaj coś do kolejki i zacznij, kiedy masz ochotę.' : s.text}</p>{/if}
             {#if s.id === 'playing'}
-              <div class="wide">{#each s.games as g (g.id)}<div animate:flip={flipOpts()} in:pop={{ from: 0.9, y: 20, spring: 'spatial' }} out:pop={{ from: 0.9 }}><Playing {g} onopen={(r) => show(g, r)} /></div>{/each}</div>
+              <div class="wide" {@attach glide}>{#each s.games as g (g.id)}<div animate:flip={flipOpts()} transition:pop={{ from: 0.9, y: 20, spring: 'spatial' }}><Playing {g} onopen={(r) => show(g, r)} /></div>{/each}</div>
             {:else}
-              <div class="shelf">
+              <div class="shelf" {@attach glide}>
                 {#each s.games as g, i (g.id)}
-                  <button class="g" style="--i:{Math.min(i, 14)}" aria-label={g.value.title} animate:flip={flipOpts()} in:pop={{ from: 0.7, y: 30, delay: Math.min(i, 14) * 30, spring: 'spatial' }} out:pop={{ from: 0.7 }} onclick={(e) => show(g, at(e))}>
+                  <button class="g" style="--i:{Math.min(i, 14)}" aria-label={g.value.title} animate:flip={flipOpts()} transition:pop={{ from: 0.7, y: 30, delay: Math.min(i, 14) * 30, spring: 'spatial' }} onclick={(e) => show(g, at(e))}>
                     <Cover {g} dim={s.id === 'shelved'} />
                     <span class="t-row cut">{g.value.title}</span>
                     <span class="t-small cut">{#if g.value.rating}<span class="st">{#each { length: g.value.rating } as _, n (n)}<Icon name="star" size={15} fill />{/each}</span>{:else}{g.value.platform ?? ''}{/if}</span>
@@ -63,8 +63,8 @@
 
 <style>
   .games { height: 100%; display: flex; flex-direction: column; }
-  .games :global(.dice:hover .icon) { animation: shake 0.6s; }
-  @keyframes shake { 20% { transform: rotate(-24deg); } 50% { transform: rotate(20deg) translateY(-3px); } 75% { transform: rotate(-9deg); } }
+  .games :global(.dice .icon) { transition: transform var(--glide); }
+  .games :global(.dice:hover .icon) { transform: rotate(-22deg) scale(1.12); }
   .sheet { flex: 1; min-height: 0; padding: 22px 24px 50px; background: var(--pane); border-radius: var(--r-xl); }
   section { padding-bottom: 30px; }
   h2 { display: flex; align-items: center; gap: 10px; padding: 0 4px 14px; }

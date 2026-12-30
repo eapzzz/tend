@@ -23,7 +23,8 @@
       on = true
     }, on ? 60 : 450)
   }
-  const hide = () => { clearTimeout(timer); current = null; on = false }
+  // It stays the current one: after a press the tip waits until the cursor leaves and comes back.
+  const hide = () => { clearTimeout(timer); on = false }
   // What it pointed at may be gone after a change of the screen.
   $effect(() => { void [ui.view, ui.mode, ui.day, ui.list, ui.open, ui.quick, ui.form]; untrack(hide) })
   /** Above dialogs and menus, which live in the browser's top layer. */
@@ -42,7 +43,7 @@
 
 <style>
   .tip { position: fixed; left: 0; top: 0; pointer-events: none; transition: transform var(--glide); }
-  .at { transform: translate(-50%, -100%); }
+  .at { transform: translate(-50%, -100%); transition: transform var(--glide); }
   .at.below { transform: translate(-50%, 0); }
   .box { display: flex; align-items: center; gap: 8px; background: var(--inverse-surface); color: var(--surface); font-size: 13px; font-weight: 650; padding: 6px 11px; border-radius: 10px; white-space: nowrap; box-shadow: var(--shadow); }
   kbd { font: inherit; font-size: 11.5px; background: #0000001f; padding: 1px 6px; border-radius: 5px; margin-right: -4px; }

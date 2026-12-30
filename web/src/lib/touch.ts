@@ -24,9 +24,18 @@ export function installRipples() {
 }
 
 /** Runs [fn] when a press lands outside [node], also inside a layer opened from it only if it is not one of its children. */
-export function outside(fn: () => void) {
+export function outside(fn: () => void, opener?: () => unknown) {
   return (node: HTMLElement) => {
-    const down = (e: PointerEvent) => { if (layers.at(-1) === node && !node.contains(e.target as Node)) fn() }
+    const down = (e: PointerEvent) => {
+      if (layers.at(-1) !== node || node.contains(e.target as Node)) return
+      fn()
+      // Its own button closes it, so the click that ends this press must not open it again.
+      const by = opener?.()
+      if (!(by instanceof Element) || !by.contains(e.target as Node)) return
+      const eat = (c: Event) => { c.stopPropagation(); c.preventDefault() }
+      addEventListener('click', eat, { capture: true, once: true })
+      addEventListener('pointerup', () => setTimeout(() => removeEventListener('click', eat, true)), { capture: true, once: true })
+    }
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && layers.at(-1) === node) { e.preventDefault(); e.stopPropagation(); fn() } }
     layers.push(node)
     // The press that opened it must not close it.
@@ -39,5 +48,22 @@ export function outside(fn: () => void) {
 export const layers: HTMLElement[] = []
 /** On its way out a layer no longer takes keys or presses. */
 export const leave = (node: HTMLElement) => { const i = layers.indexOf(node); if (i >= 0) layers.splice(i, 1) }
+
+/** Puts a `<dialog>` on top of the page, also one called back while it was still going away. */
+export function openModal(node: HTMLDialogElement, first?: HTMLElement | null) {
+  if (node.matches(':modal')) return
+  node.removeAttribute('open')
+  node.style.pointerEvents = ''
+  node.showModal()
+  if (first) focusNow(first)
+  layers.push(node)
+}
+/** While it goes away the page under it is already in use again. */
+export function shutModal(node: HTMLDialogElement) {
+  leave(node)
+  node.close()
+  node.setAttribute('open', '')
+  node.style.pointerEvents = 'none'
+}
 
 export const focusNow = (node: HTMLElement) => { node.focus({ preventScroll: true }); if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) node.setSelectionRange(node.value.length, node.value.length) }

@@ -5,7 +5,7 @@
   import { clock } from '../lib/clock.svelte'
   import { addDays, dayMonth, hhmm, minutesOf, short, weekday, cap } from '../lib/dates'
   import { durationLabel, isSchool, look, plural } from '../lib/look.svelte'
-  import { flipOpts, pop } from '../lib/motion'
+  import { flipOpts, fold, glide, pop } from '../lib/motion'
   import { shapeOf } from '../lib/shapes'
   import { hue } from '../lib/theme'
   import { ui } from '../lib/ui.svelte'
@@ -35,7 +35,7 @@
 <div class="now scroll">
   {#if current}
     {const t = $derived(current.value)}
-    <section class="card run" style={hue(look.hue(t))}>
+    <section class="card run" transition:fold style={hue(look.hue(t))}>
       <WavyRing size={188} stroke={9} part={(now - start) / t.durationMin!}>
         <span class="core"><i style="clip-path:var(--s-{shapeOf(current.id)})"></i><Icon name={look.icon(t) ?? 'circle'} size={46} fill /></span>
       </WavyRing>
@@ -46,7 +46,7 @@
       {/if}
     </section>
   {:else}
-    <section class="card free">
+    <section class="card free" transition:fold>
       <span class="clock t-large num">{#each hhmm(now).split('') as c, i (i)}{#key c}<b class={{ colon: c === ':' }}>{c}</b>{/key}{/each}</span>
       <p class="t-meta">{until === null ? 'Do końca dnia nic już nie goni' : `${cap(durationLabel(until))} dla ciebie`}</p>
     </section>
@@ -54,7 +54,7 @@
 
   {#if next}
     {const n = $derived(next.value)}
-    <button class="tap card nxt" style={hue(look.hue(n))} onclick={() => { if (!isSchool(next.id)) ui.show(next.id) }}>
+    <button class="tap card nxt" transition:fold style={hue(look.hue(n))} onclick={() => { if (!isSchool(next.id)) ui.show(next.id) }}>
       <span class="ic"><Icon name={look.icon(n) ?? 'circle'} size={24} fill /></span>
       <span class="tx"><span class="t-small num">Potem, o {n.plannedTime}</span><span class="t-row cut">{n.title}</span></span>
       <span class="t-small num">za {durationLabel(until!)}</span>
@@ -62,7 +62,7 @@
   {/if}
 
   {#if loose}
-    <button class="tap card what" onclick={() => (ui.whatNow = true)}>
+    <button class="tap card what" transition:fold onclick={() => (ui.whatNow = true)}>
       <span class="wand"><i></i><Icon name="wand_stars" size={26} fill /></span>
       <span class="tx"><span class="t-title">Co teraz?</span><span class="t-small">Podpowiem jedną rzecz na początek</span></span>
       <Icon name="chevron_right" size={24} />
@@ -70,13 +70,13 @@
   {/if}
 
   {#if school}
-    <section class="card">
+    <section class="card" transition:fold>
       <h3 class="t-section">{school.d === clock.today ? 'Lekcje' : 'Jutro w szkole'}<span class="t-small num">{school.l[0].start}–{school.l.at(-1)!.end}</span></h3>
       <ul>{#each school.l as l, i (i)}<li class={{ was: school.d === clock.today && minutesOf(l.end) <= now, is: school.d === clock.today && minutesOf(l.start) <= now && minutesOf(l.end) > now }}><span class="t-small num">{l.start}</span><span class="cut">{lessonLabel(l)}</span>{#if l.test}<em>{l.test}</em>{/if}{#if l.change === 'SUBSTITUTION'}<em class="sub">zast.</em>{/if}</li>{/each}</ul>
     </section>
   {/if}
   {#if exams.length}
-    <section class="card">
+    <section class="card" transition:fold>
       <h3 class="t-section">Sprawdziany</h3>
       <ul>{#each exams as x, i (i)}<li><Icon name="priority_high" size={18} /><span class="cut">{x.subject}{x.topic ? `, ${x.topic}` : ''}</span><span class="t-small">{short(x.date, clock.today)}</span></li>{/each}</ul>
     </section>
@@ -85,9 +85,9 @@
   <section class="card garden">
     <h3 class="t-section">Zrobione dziś <span class="n"><Rolling n={done.length} /></span></h3>
     {#if done.length}
-      <div class="shapes">
+      <div class="shapes" {@attach glide}>
         {#each done as e (e.id)}
-          <button aria-label={e.value.title} data-tip={e.value.title} style={hue(look.hue(e.value))} onclick={() => ui.show(e.id)} animate:flip={flipOpts()} in:pop={{ from: 0, delay: 260 }} out:pop><i style="clip-path:var(--s-{shapeOf(e.id)})"></i><Icon name={look.icon(e.value) ?? 'check'} size={20} fill /></button>
+          <button aria-label={e.value.title} data-tip={e.value.title} style={hue(look.hue(e.value))} onclick={() => ui.show(e.id)} animate:flip={flipOpts()} transition:pop={{ from: 0, delay: 260 }}><i style="clip-path:var(--s-{shapeOf(e.id)})"></i><Icon name={look.icon(e.value) ?? 'check'} size={20} fill /></button>
         {/each}
       </div>
     {:else}<p class="t-small">Tu wyrośnie kształt za każdą skończoną rzecz.</p>{/if}
@@ -123,8 +123,8 @@
   .wand > :global(*) { grid-area: 1 / 1; }
   .wand i { width: 48px; height: 48px; background: var(--tertiary); clip-path: var(--s-cookie9); animation: turn 24s linear infinite; transition: clip-path var(--spatial); }
   .what:hover .wand i { clip-path: var(--s-burst); }
-  .what:hover .wand :global(.icon) { animation: wave 600ms var(--ease, ease-in-out); }
-  @keyframes wave { 30% { transform: rotate(-22deg) scale(1.15); } 65% { transform: rotate(16deg) scale(1.15); } }
+  .wand :global(.icon) { transition: transform var(--glide); }
+  .what:hover .wand :global(.icon) { transform: rotate(-18deg) scale(1.15); }
   h3 { display: flex; align-items: baseline; justify-content: space-between; color: var(--primary); padding-bottom: 8px; }
   .garden h3 { justify-content: flex-start; gap: 7px; }
   .n { color: var(--text3); }

@@ -23,7 +23,7 @@
     if (!name.trim()) return
     const v = { createdAt: Date.now(), ...was?.value, name: name.trim(), hue: color, emoji, reminderDays: days }
     store.act(was ? '' : `Nowy rytm: ${v.name}`, () => { ui.sel = store.saveRhythm(was?.id ?? null, v) })
-    close()
+    ui.done()
   }
 </script>
 

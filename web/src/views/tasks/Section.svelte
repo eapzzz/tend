@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { flip } from 'svelte/animate'
-  import { flipOpts, fold, pop } from '../../lib/motion'
+  import { fold, pop, settle } from '../../lib/motion'
   import Icon from '../../ui/Icon.svelte'
   import Rolling from '../../ui/Rolling.svelte'
   import TaskRow from '../../ui/TaskRow.svelte'
@@ -12,7 +11,7 @@
   const more = $derived(s.first ? s.list.length - s.first : 0)
 </script>
 
-<section style="--d:{delay * 45}ms" out:fold>
+<section style="--d:{delay * 45}ms" transition:fold>
   {#if s.title}
     <h2 class="t-section"><span class="cut" style:color={s.color}>{s.title}</span>{#if s.list.length}<span class="n"><Rolling n={s.list.length} /></span>{/if}
       {#if s.action}<button class="tap t-chip act" onclick={s.action.run} transition:pop>{s.action.label}</button>{/if}
@@ -20,9 +19,9 @@
   {/if}
   {#each s.exams ?? [] as x, i (i)}<p class="exam t-row"><Icon name="priority_high" size={20} /><span class="cut">{x.kind}: {x.subject}{x.topic ? `, ${x.topic}` : ''}</span></p>{/each}
   <div class="group">
-    {#each shown as e (e.id)}<div animate:flip={flipOpts()} in:fold out:fold><TaskRow {e} date={s.date ?? true} project={s.project ?? true} /></div>{/each}
+    {#each shown as e (e.id)}<div class="folds" animate:settle transition:fold><TaskRow {e} date={s.date ?? true} project={s.project ?? true} /></div>{/each}
   </div>
-  {#if more > 0}<button class="tap more t-chip" onclick={() => (all = !all)}><span class={['turn', { all }]}><Icon name="expand_more" size={20} /></span>{all ? 'Zwiń' : `Jeszcze ${more}`}</button>{/if}
+  {#if more > 0}<button class="tap more t-chip" transition:fold onclick={() => (all = !all)}><span class={['turn', { all }]}><Icon name="expand_more" size={20} /></span>{all ? 'Zwiń' : `Jeszcze ${more}`}</button>{/if}
 </section>
 
 <style>
@@ -34,7 +33,7 @@
   .act { margin-left: auto; height: 32px; padding: 0 14px; border-radius: 16px; background: var(--secondary-container); color: var(--on-secondary-container); transition: border-radius var(--fast), transform var(--fast); }
   .act:hover { border-radius: 10px; }
   .act:active { transform: scale(0.94); }
-  .more { display: inline-flex; align-items: center; gap: 6px; height: 36px; margin-top: 6px; padding: 0 14px 0 10px; border-radius: 18px; color: var(--text2); }
+  .more { display: flex; width: max-content; align-items: center; gap: 6px; height: 36px; margin-top: 6px; padding: 0 14px 0 10px; border-radius: 18px; color: var(--text2); }
   .turn { display: grid; transition: transform var(--fast); }
   .turn.all { transform: rotate(180deg); }
   .exam { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 8px 18px; margin-bottom: 2px; border-radius: 16px; background: color-mix(in srgb, var(--error-container) 34%, var(--card)); }

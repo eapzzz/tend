@@ -53,7 +53,7 @@
         <div class="chips">{#each platforms as p (p)}<Chip small check label={p} on={g.value.platform === p} onclick={() => put({ platform: g.value.platform === p ? undefined : p })} />{/each}</div>
         <div class="act">
           {#if g.value.steamAppId}<Button icon="open_in_new" onclick={() => window.open(`https://store.steampowered.com/app/${g.value.steamAppId}`, '_blank', 'noopener,noreferrer')}>Steam</Button>{/if}
-          <Button kind="danger" icon="delete" onclick={() => { const v = g.value; ui.form = null; store.act(`Usunięte: ${v.title}`, () => store.put('game', id, v, true)) }}>Usuń</Button>
+          <Button kind="danger" icon="delete" onclick={() => { const v = g.value; ui.done(); store.act(`Usunięte: ${v.title}`, () => store.put('game', id, v, true)) }}>Usuń</Button>
           <span class="t-small kept"><Icon name="check" size={16} />Zapisuje się samo</span>
         </div>
       </div>

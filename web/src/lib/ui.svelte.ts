@@ -32,6 +32,16 @@ interface Local {
 }
 const LOCAL: Local = { tray: true, side: true, calm: false, celebrate: true, notify: false, hour: 54, hideDone: false }
 
+/** A dialog of the rhythm, wish or game with this id; '' is a new one. */
+interface Form { kind: 'rhythm' | 'wish' | 'game' | 'project'; id: string; from?: HTMLElement; text?: string }
+
+/**
+ * The same thing asked for once more is the same object. While its dialog is still closing, Svelte
+ * then turns that one around instead of opening a second one over it.
+ */
+const again = <T extends Draft | Form>(last: T | null, next: T): T =>
+  last && last.from === next.from && JSON.stringify({ ...last, from: 0 }) === JSON.stringify({ ...next, from: 0 }) ? last : next
+
 class Ui {
   view: View = $state('plan')
   mode: Mode = $state('day')
@@ -44,14 +54,19 @@ class Ui {
   /** The rhythm shown in detail. */
   sel: string | null = $state(null)
   picked = new SvelteSet<string>()
-  quick: Draft | null = $state.raw(null)
+  #quick: Draft | null = $state.raw(null)
+  #draft: Draft | null = null
+  get quick() { return this.#quick }
+  set quick(v) { this.#quick = v && (this.#draft = again(this.#draft, v)) }
   palette = $state(false)
   help = $state(false)
   focus: string | null = $state(null)
   whatNow = $state(false)
   replan = $state(false)
-  /** A dialog of the rhythm, wish or game with this id; '' is a new one. */
-  form: { kind: 'rhythm' | 'wish' | 'game' | 'project'; id: string; from?: HTMLElement; text?: string } | null = $state.raw(null)
+  #form: Form | null = $state.raw(null)
+  #asked: Form | null = null
+  get form() { return this.#form }
+  set form(v) { this.#form = v && (this.#asked = again(this.#asked, v)) }
   /** A change of a repeating task waits for the answer how far it reaches. */
   ask: { title: string; danger?: boolean; noThis?: boolean; run: (s: Scope) => void } | null = $state.raw(null)
   toasts: Toast[] = $state([])
@@ -130,6 +145,8 @@ class Ui {
 
   show(id: string | null) { this.open = id; if (id) this.cursor = id }
   pick(id: string, on = !this.picked.has(id)) { if (on) this.picked.add(id); else this.picked.delete(id) }
+  /** A form has done its job: the next one starts from nothing instead of turning this one around. */
+  done() { this.#draft = this.#asked = null; this.quick = this.form = null }
   /** Opens quick add out of [from], or out of the round button. Without a [base] it starts from what is on screen. */
   add(base?: Partial<Task>, from?: HTMLElement, text?: string) {
     this.quick = { base: base ?? this.here(), from: from ?? document.querySelector<HTMLElement>('.fab') ?? undefined, text }

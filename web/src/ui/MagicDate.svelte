@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { reduced } from '../lib/motion'
 
   /**
    * The big date. Its letters are one variable font, so each of them can get lighter as the cursor
-   * comes near, as if pressed from below; a new date rolls in letter by letter.
+   * comes near, as if pressed from below. In a new date only the letters that differ roll in, so paging
+   * quickly through days does not blink.
    */
   let { text, dir = 1, class: cls = 't-date' }: { text: string; dir?: number; class?: string } = $props()
 
@@ -11,7 +13,7 @@
     if (!matchMedia('(hover: hover)').matches) return
     let x = 0, y = 0, near = false, raf = 0
     const letters = () => [...node.querySelectorAll<HTMLElement>('i')]
-    const now = new Map<HTMLElement, number>()
+    const now = new WeakMap<HTMLElement, number>()
     const paint = () => {
       raf = 0
       let moving = false
@@ -44,9 +46,7 @@
 </script>
 
 <h1 class={cls} aria-label={text} {@attach feel}>
-  {#key text}
-    <span aria-hidden="true" style:--dir={dir}>{#each text.split(' ') as word, w (w)}{const before = $derived(text.split(' ').slice(0, w).join(' ').length)}<b>{#each word as ch, i (i)}<i style="animation-delay:{(before + i) * 14}ms">{ch}</i>{/each}</b>{' '}{/each}</span>
-  {/key}
+  <span aria-hidden="true">{#each text.split(' ') as word, w (w)}<b>{#each word as ch, i (i)}{#key ch}<i style="--dir:{untrack(() => dir)};animation-delay:{(w * 3 + i) * 14}ms">{ch}</i>{/key}{/each}</b>{' '}{/each}</span>
 </h1>
 
 <style>

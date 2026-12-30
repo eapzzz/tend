@@ -32,7 +32,8 @@ class Drag {
   /** The ghost's element, moved directly, not through state: this runs on every frame. */
   ghost: HTMLElement | null = null
 
-  has(id: string) { return this.list.some((e) => e.id === id) }
+  /** In the air; once let go, the task fades in at its place while the ghost fades out there. */
+  has(id: string) { return !this.landing && this.list.some((e) => e.id === id) }
   get on() { return this.list.length > 0 && !this.landing }
 
   /** Watches a pressed element and lifts its task once the pointer really moves (touch: after a long press). */

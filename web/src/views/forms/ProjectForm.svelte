@@ -20,10 +20,10 @@
     const known = !was && store.projectNamed(name.trim())
     let key = known ? known.id : (was?.id ?? '')
     if (!known) store.act(was ? '' : `Nowy projekt: ${name.trim()}`, () => { key = store.saveProject(was?.id ?? null, { order: store.projects.length, ...was?.value, name: name.trim(), hue: color, emoji }) })
-    close()
+    ui.done()
     if (!was) ui.go('tasks', `p:${key}`)
   }
-  function remove() { close(); store.act(`Usunięty projekt: ${was!.value.name}. Zadania zostały`, () => store.removeProject(was!.id)); ui.go('tasks', 'today') }
+  function remove() { ui.done(); store.act(`Usunięty projekt: ${was!.value.name}. Zadania zostały`, () => store.removeProject(was!.id)); ui.go('tasks', 'today') }
 </script>
 
 <Dialog bare label={was ? 'Projekt' : 'Nowy projekt'} width={480} {from} onclose={close}>
@@ -34,7 +34,7 @@
       <div class="act">
         <Button kind="hue" onclick={save} disabled={!name.trim()}>{was ? 'Zapisz' : 'Utwórz'}</Button>
         {#if was}
-          <Button icon={was.value.archived ? 'unarchive' : 'archive'} onclick={() => { close(); store.act(was.value.archived ? `Przywrócony projekt: ${name}` : `W archiwum: ${name}`, () => store.saveProject(was.id, { ...was.value, archived: !was.value.archived || undefined })); if (!was.value.archived) ui.go('tasks', 'today') }}>{was.value.archived ? 'Przywróć' : 'Archiwizuj'}</Button>
+          <Button icon={was.value.archived ? 'unarchive' : 'archive'} onclick={() => { ui.done(); store.act(was.value.archived ? `Przywrócony projekt: ${name}` : `W archiwum: ${name}`, () => store.saveProject(was.id, { ...was.value, archived: !was.value.archived || undefined })); if (!was.value.archived) ui.go('tasks', 'today') }}>{was.value.archived ? 'Przywróć' : 'Archiwizuj'}</Button>
           <Button kind="danger" icon="delete" onclick={remove}>Usuń</Button>
         {/if}
       </div>

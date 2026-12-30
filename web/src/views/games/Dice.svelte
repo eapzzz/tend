@@ -29,7 +29,8 @@
     const anim = strip.animate([{ transform: `translateX(${-STEP * 1}px)` }, { transform: `translateX(${-STEP * LAST - 14}px)`, offset: 0.93 }, { transform: `translateX(${-STEP * LAST}px)` }], { duration: 2300, easing: 'cubic-bezier(0.1, 0.65, 0.12, 1)', fill: 'forwards' })
     await anim.finished.catch(() => {})
     landed = true
-    party(strip.closest('.window')?.getBoundingClientRect(), 22)
+    // It may have been closed before the reel stopped.
+    if (strip?.closest('dialog:modal')) party(strip.closest('.window')?.getBoundingClientRect(), 22)
   }
   onMount(roll)
   function start() { const g = winner; onclose(); store.act(`Zaczynasz: ${g.value.title}`, () => store.saveGame(g.id, withStatus(g.value, 'PLAYING'))) }

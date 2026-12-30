@@ -1,4 +1,4 @@
-import { agoLabel, iconGuess, morningNote, dayBounds, pluralPl, rhythmSummary, schoolBlock, taskRank } from '@tend/core'
+import { agoLabel, firstStart, iconGuess, manualSchool, morningNote, dayBounds, pluralPl, replanPlace, rhythmSummary, schoolBlock, taskRank } from '@tend/core'
 import { clock } from './clock.svelte'
 import { addDays, dayOfMs, diffDays, minutesOf, monthStart, short, weekStart } from './dates'
 import type { Day, Entry, Project, Rhythm, Task } from './model'
@@ -50,6 +50,8 @@ class Look {
   /** Planned for today or earlier, or due by today without a later plan. */
   today = $derived(this.open.filter(({ value: t }) => (t.plannedDate ? t.plannedDate <= clock.today : !!t.deadline && t.deadline <= clock.today)))
   late = $derived(this.today.filter((e) => e.value.plannedDate && e.value.plannedDate < clock.today))
+  /** What slipped and can be moved. Repeating tasks never carry over, and school does not wait for anyone. */
+  overdue = $derived(this.late.filter((e) => !e.value.seriesId && !manualSchool(e.value.title)))
   important = $derived(this.open.filter((e) => !e.value.seriesId && this.rank(e.value) < 4))
   tags = $derived([...new Set(this.open.flatMap((e) => e.value.tags ?? []))].sort((a, b) => a.localeCompare(b)))
   doneToday = $derived(store.done.filter((e) => dayOfMs(e.value.completedAt!) === clock.today))
@@ -63,6 +65,14 @@ class Look {
   // The day's edges
 
   bounds(day: Day) { return store.prefs.day.on ? dayBounds(store.prefs.day, day, sync.feed?.wakes ?? {}) : null }
+  /** The first hour worth offering on [day]: after the wake-up and, today, not in the past. */
+  first(day: Day) { return firstStart(this.bounds(day)?.wakeMin ?? null, day === clock.today ? clock.minute : null) }
+  /** Where [len] minutes fit first on [day] before the bedtime, not counting the task [id] itself; null when it is full. */
+  free(day: Day, len: number, id?: string): number | null {
+    const busy = [...store.expand(day, day), ...this.blocks].filter(({ id: x, value: t }) => x !== id && t.plannedDate === day && t.plannedTime && !t.completedAt)
+    const at = replanPlace(['x'], [0], [len], busy.map((e) => minutesOf(e.value.plannedTime!)), busy.map((e) => e.value.durationMin ?? 0), this.first(day))[0]
+    return at === null || at + len > (this.bounds(day)?.bedMin ?? 1440) ? null : at
+  }
   lessons(day: Day) { return !store.prefs.school ? undefined : sync.feed?.school?.find((d) => d.date === day) }
   exams(day: Day) { return !store.prefs.school ? [] : (sync.feed?.exams ?? []).filter((e) => e.date === day) }
   note = $derived(morningNote(clock.today, this.open.map((e) => ({ id: e.id, task: e.value })), sync.feed ?? null))

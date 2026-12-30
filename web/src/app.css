@@ -75,6 +75,8 @@ input:focus-visible, textarea:focus-visible, [data-quiet]:focus-visible { outlin
 
 .scroll { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: transparent transparent; transition: scrollbar-color 0.3s; }
 .scroll:hover, .scroll:focus-within { scrollbar-color: var(--control) transparent; }
+/* A scrollbar that comes and goes with a folding row must not make the whole pane narrower for a moment. */
+main .scroll, .side .scroll { scrollbar-gutter: stable; }
 
 /* Material's segmented list: pieces of one group, 2 px apart; a piece rounds itself under the cursor. */
 .group { display: flex; flex-direction: column; gap: 2px; }
@@ -82,6 +84,9 @@ input:focus-visible, textarea:focus-visible, [data-quiet]:focus-visible { outlin
 .group > :first-child { border-top-left-radius: var(--r-l); border-top-right-radius: var(--r-l); }
 .group > :last-child { border-bottom-left-radius: var(--r-l); border-bottom-right-radius: var(--r-l); }
 @media (hover: hover) { .group > .tap:hover { border-radius: var(--r-m); } }
+
+/* Svelte takes a leaving row of an animated list out of the flow; a folding one has to keep its place in it. */
+.folds { position: relative !important; }
 
 .sent { position: fixed; pointer-events: none; padding: 9px 16px; border-radius: 20px; background: var(--c-box); color: var(--c-onbox); box-shadow: var(--shadow); }
 

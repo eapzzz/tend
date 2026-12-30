@@ -1,15 +1,14 @@
 <script lang="ts">
   import { trash } from '../lib/actions'
   import { drag, spot } from '../lib/drag.svelte'
+  import { mark } from '../lib/mark.svelte'
   import { ui, VIEWS } from '../lib/ui.svelte'
   import Icon from '../ui/Icon.svelte'
   import Tools from './Tools.svelte'
 
   let hot = $state(false)
   const at = $derived(VIEWS.findIndex((v) => v.id === ui.view))
-  let last = -1
-  let down = $state(true)
-  $effect.pre(() => { if (at >= 0) { down = at >= last; last = at } })
+  let items: HTMLElement[] = $state([])
 </script>
 
 <nav aria-label="Główna nawigacja">
@@ -23,9 +22,9 @@
   </button>
 
   <div class="dock" style:--n={VIEWS.length}>
-    {#if at >= 0}<span class={['mark', { down }]} style="--i:{at}"></span>{/if}
+    <span class="mark" {@attach mark(() => items[at], () => ui.narrow)}></span>
     {#each VIEWS as v, i (v.id)}
-      <button data-view={v.id} class={["tap item", { on: i === at }]} aria-current={i === at ? 'page' : undefined} onclick={() => ui.go(v.id)} data-tip={ui.narrow ? undefined : v.label} data-key={v.key}>
+      <button bind:this={items[i]} data-view={v.id} class={["tap item", { on: i === at }]} aria-label={v.label} aria-current={i === at ? 'page' : undefined} onclick={() => ui.go(v.id)} data-tip={ui.narrow ? undefined : v.label} data-key={v.key}>
         <Icon name={v.icon} size={26} fill={i === at} />
         <span class="lab">{v.label}</span>
       </button>
@@ -60,13 +59,8 @@
   .item:active :global(.icon) { transform: scale(0.85); }
   .lab { font-size: 11px; font-weight: 750; font-stretch: 105%; --rond: 60; letter-spacing: 0.005em; }
   .on { color: var(--on-primary); }
-  .mark {
-    position: absolute; z-index: -1; left: 8px; right: 8px; border-radius: 30px; background: var(--primary);
-    top: calc(8px + var(--i) * var(--h)); bottom: calc(8px + (var(--n) - 1 - var(--i)) * var(--h));
-    /* The leading edge runs ahead, the trailing one catches up: the mark stretches on its way. */
-    transition: top var(--fast), bottom var(--spatial);
-  }
-  .mark.down { transition: top var(--spatial), bottom var(--fast); }
+  .mark { position: absolute; z-index: -1; left: 8px; right: 8px; top: 0; border-radius: 30px; background: var(--primary); opacity: 0; scale: 0.6; transition: opacity var(--fx), scale var(--fast); }
+  .mark:global(.on) { opacity: 1; scale: 1; }
 
   .end { display: flex; flex-direction: column; align-items: center; gap: 4px; }
   @media (max-height: 760px) { .dock { --h: 56px; } }
@@ -79,7 +73,6 @@
     .dock { flex-direction: row; padding: 6px; border-radius: 32px; --w: min(56px, (100vw - 110px) / var(--n)); }
     .item { width: var(--w); height: 52px; }
     .lab { display: none; }
-    .mark { top: 6px; bottom: 6px; left: calc(6px + var(--i) * var(--w)); right: calc(6px + (var(--n) - 1 - var(--i)) * var(--w)); transition: left var(--fast), right var(--spatial); }
-    .mark.down { transition: left var(--spatial), right var(--fast); }
+    .mark { top: 6px; bottom: 6px; left: 0; right: auto; }
   }
 </style>

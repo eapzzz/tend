@@ -4,7 +4,7 @@
   import { clock } from '../../lib/clock.svelte'
   import { drag, spot } from '../../lib/drag.svelte'
   import { look, projectHue } from '../../lib/look.svelte'
-  import { flipOpts, fold } from '../../lib/motion'
+  import { flipOpts, fold, pop, settle } from '../../lib/motion'
   import { ui } from '../../lib/ui.svelte'
   import Chip from '../../ui/Chip.svelte'
   import Icon from '../../ui/Icon.svelte'
@@ -33,9 +33,9 @@
         <div class="chips">
           {#if all.some((e) => e.value.plannedDate)}<Chip small label="Z wcześniej" on={only === 'late'} onclick={() => flick('late')} />{/if}
           <Chip small label="Inbox" on={only === 'inbox'} onclick={() => flick('inbox')} />
-          {#each projects as p (p.id)}<Chip small label={p.value.name} hue={projectHue(p)} on={only === p.id} onclick={() => flick(p.id)} />{/each}
+          {#each projects as p (p.id)}<span animate:flip={flipOpts()} transition:pop><Chip small label={p.value.name} hue={projectHue(p)} on={only === p.id} onclick={() => flick(p.id)} /></span>{/each}
         </div>
-        <div class="group">{#each list.slice(0, 40) as e (e.id)}<div animate:flip={flipOpts()} in:fold out:fold><TaskRow {e} slim project={!only || only === 'late'} /></div>{/each}</div>
+        <div class="group">{#each list.slice(0, 40) as e (e.id)}<div class="folds" animate:settle transition:fold><TaskRow {e} slim project={!only || only === 'late'} /></div>{/each}</div>
       {:else}<p class="t-meta">Wszystko ma swoje miejsce.</p>{/if}
     </div>
   {/if}

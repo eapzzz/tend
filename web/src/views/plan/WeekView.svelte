@@ -1,13 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { flip } from 'svelte/animate'
   import { isDone, place, save, toggleDone } from '../../lib/actions'
   import { clock } from '../../lib/clock.svelte'
-  import { addDays, dayNumber, daysTwo, hhmm, long, short } from '../../lib/dates'
+  import { addDays, dayNumber, daysTwo, hhmm, long, minutesOf, short } from '../../lib/dates'
   import { drag, spot } from '../../lib/drag.svelte'
   import { durationLabel, isSchool, look } from '../../lib/look.svelte'
   import type { Day, Entry, Task } from '../../lib/model'
-  import { flipOpts, fold, pop } from '../../lib/motion'
+  import { fold, pop, settle } from '../../lib/motion'
   import { hue } from '../../lib/theme'
   import { ui } from '../../lib/ui.svelte'
   import Icon from '../../ui/Icon.svelte'
@@ -52,6 +51,10 @@
     grid.scrollTop = Math.max(0, (at / 60) * ui.local.hour - 24)
   })
 
+  /** Blocks of a week that just opened grow one after another; the class goes away before it could replay. */
+  let entering = $state(true)
+  $effect(() => { const t = setTimeout(() => (entering = false), 1000); return () => clearTimeout(t) })
+
   let aim: { i: number; min: number; len: number; hue: string } | null = $state(null)
   let hotLoose = $state(-1)
   const snap = (m: number) => Math.max(0, Math.min(1425, Math.round(m / 15) * 15))
@@ -59,7 +62,8 @@
   const drop = (i: number) => {
     let col: HTMLElement
     // The ghost's top edge says the hour, not the cursor in the middle of it.
-    const at = (y: number) => snap(minuteAt(col, y - 24))
+    // Nothing lands before the wake-up, unless it already stood there.
+    const at = (y: number) => Math.max(snap(minuteAt(col, y - 24)), Math.min(look.bounds(days[i])?.wakeMin ?? 0, ...drag.list.flatMap((e) => (e.value.plannedTime ? [minutesOf(e.value.plannedTime)] : []))))
     const s = spot({
       over: (_, y) => { const t = drag.list[0]?.value; aim = { i, min: at(y), len: t?.durationMin ?? 30, hue: hue(t && look.hue(t)) }; return `${short(days[i], today)}, ${hhmm(aim.min)}` },
       leave: () => { aim = null },
@@ -137,13 +141,13 @@
         {#each days as d, i (d)}
           <div class={['cell', { hot: hotLoose === i, wanted: drag.on }]} {@attach dropLoose(i)}>
             {#each loose[i] as e (e.id)}
-              <button class={['tap chip', { done: isDone(e), open: ui.open === e.id, picked: ui.picked.has(e.id), away: drag.has(e.id) }]} data-task={e.id} data-land={e.id} style={hue(look.hue(e.value))} onclick={(ev) => click(ev, e)} onpointerdown={(p) => drag.press(p, e)} animate:flip={flipOpts()} in:pop out:pop><Strike text={e.value.title} done={isDone(e)} /></button>
+              <button class={['tap chip folds', { done: isDone(e), open: ui.open === e.id, picked: ui.picked.has(e.id), away: drag.has(e.id) }]} data-task={e.id} data-land={e.id} style={hue(look.hue(e.value))} onclick={(ev) => click(ev, e)} onpointerdown={(p) => drag.press(p, e)} animate:settle transition:fold><Strike text={e.value.title} done={isDone(e)} /></button>
             {/each}
           </div>
         {/each}
       </div>
     {/if}
-    <div class="grid scroll" bind:this={grid} style="--h:{H}px" {@attach wheelZoom}>
+    <div class={['grid scroll', { entering }]} bind:this={grid} style="--h:{H}px" {@attach wheelZoom}>
       <div class="hours">{#each { length: 23 } as _, i (i)}<span class={['t-hour num', { gone: days.includes(today) && Math.abs(now / 60 - i - 1) * H < 16 }]} style="top:{(i + 1) * H - 8}px">{hhmm((i + 1) * 60)}</span>{/each}
         {#if days.includes(today)}<b class="t-hour num nowt" style="top:{(now / 60) * H - 9}px">{hhmm(now)}</b>{/if}</div>
       {#each days as d, i (d)}
@@ -159,6 +163,7 @@
               class={['tap block', { done: isDone(s.e), past: s.phase === 'past', running: s.phase === 'running' && d === today, school: s.school, open: ui.open === s.e.id, picked: ui.picked.has(s.e.id), cursor: ui.cursor === s.e.id, away: drag.has(s.e.id), fresh: ui.fresh.has(s.e.id), small: h < 40, pulling: pulled?.id === s.e.id, clash: s.clash }]}
               style="{hue(look.hue(t))};top:{(s.start / 60) * H}px;height:{h}px;left:calc({(s.lane / s.of) * 100}% + 2px);width:calc({100 / s.of}% - 4px);--i:{i * 2 + j}"
               data-task={s.school ? undefined : s.e.id} data-land={s.e.id} role="button" tabindex="0" data-quiet onclick={(ev) => click(ev, s.e)} onkeydown={(k) => { if (k.key === 'Enter' && k.target === k.currentTarget) ui.show(s.e.id) }} onpointerdown={(p) => { p.stopPropagation(); drag.press(p, s.e) }}
+              transition:pop
             >
               <span class="ttl"><Strike text={t.title} done={isDone(s.e)} /></span>
               {#if h >= 40}<span class="tm num">{hhmm(s.start)}{len ? `–${hhmm(s.start + len)}` : ''}</span>{/if}
@@ -169,7 +174,7 @@
               {/if}
             </div>
           {/each}
-          {#if fresh?.i === i}<div class="new" style="top:{(fresh.a / 60) * H}px;height:{((fresh.b - fresh.a) / 60) * H - 2}px" in:pop={{ from: 0.9 }} out:pop><b class="num">{hhmm(fresh.a)}–{hhmm(fresh.b)}</b></div>{/if}
+          {#if fresh?.i === i}<div class="new" style="top:{(fresh.a / 60) * H}px;height:{((fresh.b - fresh.a) / 60) * H - 2}px" transition:pop={{ from: 0.9 }}><b class="num">{hhmm(fresh.a)}–{hhmm(fresh.b)}</b></div>{/if}
           {#if aim?.i === i && drag.on}<div class="new aim" style="{aim.hue};top:{(aim.min / 60) * H}px;height:{(Math.max(20, aim.len) / 60) * H - 2}px" transition:pop={{ from: 0.9 }}><b class="num">{hhmm(aim.min)}</b></div>{/if}
         </div>
       {/each}
@@ -218,7 +223,8 @@
   .sleep { position: absolute; left: 0; right: 0; pointer-events: none; background: color-mix(in srgb, var(--bg) 62%, transparent); border-radius: 0 0 14px 14px; }
   .late { border-radius: 14px 14px 0 0; }
 
-  .block { container: block / inline-size; position: absolute; padding: 5px 9px; border-radius: 12px; background: var(--c-box); color: var(--c-onbox); overflow: hidden; cursor: pointer; line-height: 1.2; transition: top var(--spatial), height var(--spatial), left var(--spatial), width var(--spatial), border-radius var(--fast), opacity var(--fx), background-color var(--fx); animation: pop var(--spatial) backwards; animation-delay: calc(var(--i) * 12ms); }
+  .block { container: block / inline-size; position: absolute; padding: 5px 9px; border-radius: 12px; background: var(--c-box); color: var(--c-onbox); overflow: hidden; cursor: pointer; line-height: 1.2; transition: top var(--spatial), height var(--spatial), left var(--spatial), width var(--spatial), border-radius var(--fast), opacity var(--fx), background-color var(--fx); }
+  .entering .block { animation: pop var(--spatial) backwards; animation-delay: calc(var(--i) * 12ms); }
   @keyframes pop { from { transform: scale(0.7); opacity: 0; } }
   .block:hover { border-radius: 18px; z-index: 3; }
   .block:active { transform: scale(0.98); }

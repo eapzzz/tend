@@ -3,7 +3,6 @@
   import { duplicate, isDone, place, toggleDone, trash } from '../lib/actions'
   import { clock } from '../lib/clock.svelte'
   import { cap, dayOfMs, hhmm, long, minutesOf, short } from '../lib/dates'
-  import { fly, landing } from '../lib/fly'
   import { rhythmHue } from '../lib/life'
   import { deadlineLabel, durationLabel, look, projectHue } from '../lib/look.svelte'
   import type { Entry, Scope, Task } from '../lib/model'
@@ -61,6 +60,8 @@
     else ui.ask = { title: 'Zapisać zmiany?', noThis: r, run: (s) => commit(was, now, s, r) }
   })
 
+  /** The task whose hour is only the first good one of its day, so another day brings its own. */
+  let follows = ''
   type Menu = 'date' | 'time' | 'deadline' | 'repeat' | 'alerts' | 'project' | 'tags' | 'energy' | 'style' | 'more'
   let menu: Menu | null = $state(null)
   let anchor: HTMLElement | undefined = $state()
@@ -91,7 +92,7 @@
     </div>
     <div class="top">
       <div class="pill" style="height:{start !== null && len ? 96 + Math.min(len, 120) * 0.35 : 68}px">
-        <button class={['tap ico', { lit: done }]} aria-label="Kolor i ikona" data-tip="Kolor i ikona" onclick={open('style')} {@attach (n) => fly(n, landing(e.id))}>
+        <button class={['tap ico', { lit: done }]} aria-label="Kolor i ikona" data-tip="Kolor i ikona" onclick={open('style')}>
           {#key look.icon(t) ?? t.emoji}<span>{#if t.emoji && !look.icon(t)}{t.emoji}{:else}<Icon name={look.icon(t) ?? 'circle'} size={32} fill={done} />{/if}</span>{/key}
         </button>
         <button class="brush" aria-label="Kolor i ikona" tabindex="-1" onclick={open('style')}><Icon name="palette" size={18} fill /></button>
@@ -147,9 +148,9 @@
 {#if menu}
   {#key menu}
     <Popover {anchor} onclose={close} side={menu === 'more' || menu === 'style' ? 'bottom' : 'left'} align={menu === 'more' ? 'end' : 'start'}>
-      {#if menu === 'date'}<PickDate value={t.plannedDate} none="Bez daty, do Inboxu" onpick={(d) => { change({ plannedDate: d, plannedTime: d ? t.plannedTime : undefined }); close() }} />
+      {#if menu === 'date'}<PickDate value={t.plannedDate} none="Bez daty, do Inboxu" onpick={(d) => { change({ plannedDate: d, plannedTime: !d ? undefined : t.plannedTime && follows === e.id ? hhmm(look.first(d)) : t.plannedTime }); close() }} />
       {:else if menu === 'deadline'}<PickDate value={t.deadline} none="Bez terminu" onpick={(d) => { change({ deadline: d }); close() }} />
-      {:else if menu === 'time'}<PickTime task={t} onchange={(c) => { change({ plannedDate: t.plannedDate ?? clock.today, ...c }); if ('plannedTime' in c && !c.plannedTime) close() }} />
+      {:else if menu === 'time'}<PickTime task={t} id={e.id} onchange={(c, f) => { if ('plannedTime' in c) follows = f ? e.id : ''; change({ plannedDate: t.plannedDate ?? clock.today, ...c }); if ('plannedTime' in c && !c.plannedTime) close() }} />
       {:else if menu === 'repeat'}<PickRepeat task={t} rule={t.repeat} onchange={change} />
       {:else if menu === 'alerts'}<PickAlerts value={t.alerts ?? store.prefs.defaultAlerts} onchange={(a) => change({ alerts: a })} />
       {:else if menu === 'project'}<PickProject value={t.projectId} onpick={(p) => { change({ projectId: p }); close() }} />
@@ -187,7 +188,7 @@
   .name textarea:hover { box-shadow: 0 2px 0 -0.5px color-mix(in srgb, currentColor 30%, transparent); }
   .name textarea:focus { box-shadow: 0 2px 0 -0.5px currentColor; }
   .name textarea::placeholder { color: inherit; opacity: 0.5; }
-  .body { flex: 1; min-height: 0; padding: 16px 14px 20px; display: flex; flex-direction: column; gap: 14px; }
+  .body { flex: 1; min-height: 0; padding: 16px 4px 20px 14px; display: flex; flex-direction: column; gap: 14px; }
   .body > :global(*) { flex: none; animation: rise var(--spatial) backwards; }
   .body > :global(:nth-child(2)) { animation-delay: 30ms; } .body > :global(:nth-child(3)) { animation-delay: 60ms; } .body > :global(:nth-child(4)) { animation-delay: 90ms; } .body > :global(:nth-child(n + 5)) { animation-delay: 120ms; }
   @keyframes rise { from { transform: translateY(24px); opacity: 0; } }

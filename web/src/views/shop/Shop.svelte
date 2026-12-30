@@ -4,7 +4,7 @@
   import { relativeTime } from '../../lib/dates'
   import { isLink, linkOf, money, usable, verdict, wishHue } from '../../lib/life'
   import type { Entry, Wish } from '../../lib/model'
-  import { flipOpts, fold, pop } from '../../lib/motion'
+  import { flipOpts, fold, glide, pop } from '../../lib/motion'
   import { party } from '../../lib/party'
   import { sync } from '../../lib/session.svelte'
   import { shapeOf } from '../../lib/shapes'
@@ -82,7 +82,7 @@
       {:else}<p class="t-row none"><Icon name="savings" size={26} />{why}</p>{/if}
     </section>
     {#if open.length}
-      <div class="grid">{#each open as { w, v }, i (w.id)}<div animate:flip={flipOpts()} in:pop={{ from: 0.86, y: 20, delay: Math.min(i, 12) * 35, spring: 'spatial' }} out:pop={{ from: 0.8 }}>{@render card(w, v, i)}</div>{/each}</div>
+      <div class="grid" {@attach glide}>{#each open as { w, v }, i (w.id)}<div animate:flip={flipOpts()} transition:pop={{ from: 0.86, y: 20, delay: Math.min(i, 12) * 35, spring: 'spatial' }}>{@render card(w, v, i)}</div>{/each}</div>
       <p class="t-small hint">Każda rzecz jest porównana z całym saldem osobno, nic nie jest rezerwowane. Link do produktu możesz po prostu wkleić na tej stronie.</p>
     {:else}
       <Empty icon="shopping_bag" shape="cookie7" title="Lista jest pusta" text="Wklej tu link do produktu, a Tend pobierze nazwę, zdjęcie i cenę."><Button kind="filled" icon="add" onclick={add}>Nowe życzenie</Button></Empty>

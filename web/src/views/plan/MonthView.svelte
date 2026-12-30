@@ -44,7 +44,7 @@
             <span class="plus" role="presentation" onclick={(e) => e.stopPropagation()}><IconButton icon="add" label="Dodaj" size={28} onclick={(e) => ui.add({ plannedDate: d }, (e.currentTarget as HTMLElement))} /></span>
           </div>
           {#each shown as e (e.id)}
-            <button class={['tap chip', { done: isDone(e), timed: e.value.plannedTime, open: ui.open === e.id, picked: ui.picked.has(e.id), away: drag.has(e.id), fresh: ui.fresh.has(e.id) }]} data-task={e.id} data-land={e.id} style={hue(look.hue(e.value))} onclick={(ev) => click(ev, e)} onpointerdown={(p) => { p.stopPropagation(); drag.press(p, e) }} animate:flip={flipOpts()} in:pop={{ from: 0.6 }} out:pop>
+            <button class={['tap chip', { done: isDone(e), timed: e.value.plannedTime, open: ui.open === e.id, picked: ui.picked.has(e.id), away: drag.has(e.id), fresh: ui.fresh.has(e.id) }]} data-task={e.id} data-land={e.id} style={hue(look.hue(e.value))} onclick={(ev) => click(ev, e)} onpointerdown={(p) => { p.stopPropagation(); drag.press(p, e) }} animate:flip={flipOpts()} transition:pop={{ from: 0.6 }}>
               {#if e.value.plannedTime}<i></i><span class="num tm">{e.value.plannedTime}</span>{/if}<span class="cut"><Strike text={e.value.title} done={isDone(e)} /></span>
             </button>
           {/each}

@@ -1,16 +1,20 @@
 <script lang="ts">
-  import { flip } from 'svelte/animate'
-  import { flipOpts, pop } from '../lib/motion'
+  import { pop } from '../lib/motion'
   import { ui } from '../lib/ui.svelte'
   import Icon from './Icon.svelte'
 
   const raise = (n: HTMLElement) => { n.showPopover() }
+  /** Comes up from below while the older ones make room, all in one move: `flip` fought with `pop` over the same transform. */
+  function stack(n: HTMLElement, _?: unknown, way: { direction?: 'in' | 'out' | 'both' } = {}) {
+    const p = pop(n, { from: 0.7, y: 30, spring: 'spatial' }, way), room = n.offsetHeight + 8
+    return { ...p, css: (t: number, u: number) => `${p.css!(t, u)}; margin-top: ${-room * u}px` }
+  }
 </script>
 
 {#if ui.toasts.length}
   <div popover="manual" class={['toasts', { up: ui.picked.size }]} role="status" {@attach raise}>
     {#each ui.toasts as t (t.id)}
-      <div class="toast" animate:flip={flipOpts()} in:pop={{ from: 0.7, y: 40, spring: 'spatial' }} out:pop={{ from: 0.9, y: 10 }}>
+      <div class="toast" transition:stack|global>
         {#if t.icon}<Icon name={t.icon} size={20} fill />{/if}
         <span class="cut">{t.text}</span>
         {#if t.action}<button class="tap t-chip" onclick={() => { t.run?.(); ui.hush(t.id) }}>{t.action}</button>{/if}

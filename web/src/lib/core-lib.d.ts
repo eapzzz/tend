@@ -20,6 +20,8 @@ export function nextUp(tasks: Item[], today: Day, freeMin: number | null): strin
 export function replanPlace(ids: string[], starts: number[], lengths: number[], busyStarts: number[], busyLengths: number[], now: number): (number | null)[]
 export function fullPrefs(prefs: AppPrefs): AppPrefs & Required<Pick<AppPrefs, 'defaultAlerts' | 'energyOn' | 'morningNote' | 'eveningNote' | 'school'>> & { day: DayPlan & Required<Omit<DayPlan, 'wakeOn' | 'bedOn'>> }
 export function dayBounds(bounds: DayPlan, date: Day, wakes: Record<Day, string>): { wakeMin: number; bedMin: number; wakeFrom: 'PLAN' | 'MOVED' | 'ALARM'; bedMoved: boolean; nextWake: number }
+export function firstStart(wakeMin: number | null, nowMin: number | null): number
+export function manualSchool(title: string): boolean
 export function schoolBlock(day: SchoolDay): { id: string; task: Task } | null
 export function lessonLabel(lesson: Lesson): string
 export function morningNote(date: Day, tasks: Item[], feed: DayFeed | null): { title: string; text: string } | null
