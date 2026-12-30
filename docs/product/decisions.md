@@ -62,6 +62,9 @@ implementation. Entries are paraphrased; examples elsewhere are synthetic.
 | C52 | Phone and browser share one accent colour as a synced preference; without a choice it is the deep blue. The scheme follows the 2021 Material tones (2026-12-29). | A computer has no wallpaper colours. A phone that uses its wallpaper keeps doing so. |
 | C53 | Wpłatomaty stays on the phone (2026-12-29). | It answers "where do I walk now", which nobody asks a desk computer. |
 | C54 | The phone app stays upright (2026-12-30, chosen while fixing bugs, open to the owner's veto). Large screens ignore this. | Sideways the keyboard covered the field being typed in, on every screen with text. |
+| C55 | PE from Librus does not count as school (2026-12-30): the server leaves it out, so it neither lengthens the block nor shows up in notes. A "Szkoła" made by hand is never offered for replanning once it is over. | Asked for by the owner. Refines C35. |
+| C56 | No hour is suggested before the wake-up of its day, nor in the past: defaults, "Wolna luka", replanning and dragging all start there, and a suggested hour follows when the day changes (2026-12-30). An earlier hour can still be set on the wheel or typed. | Asked for by the owner. One rule in `core` `Day.firstStart`. |
+| C57 | "Tryb demo", a switch in Ustawienia on the phone and on the web, fills the screens with a made-up life for showing Tend to others (2026-12-30). The owner's data is neither shown nor changed meanwhile; sync, reminders, widgets and capture over other apps stay with it. Changes made in the demo vanish. | Asked for by the owner. One source, `core` `Demo.kt`. On the phone the switch survives a restart; on the web it lasts as long as the page. Wpłatomaty still shows the real map. |
 
 ## Selected engineering defaults
 

@@ -13,7 +13,8 @@ npm run dev          # http://localhost:5173/?demo
 npm run check && npm test && npm run build
 ```
 
-`?demo` fills a separate local database with made-up data and never talks to a server.
+`?demo` fills a separate local database with made-up data and never talks to a server. It is also what the
+switch "Tryb demo" in Ustawienia opens (C57); the data comes from `core` `Demo.kt`, the same as on the phone.
 Against a real server: build, then start the server with `TEND_WEB_DIR=web/dist` and
 `TEND_DEV_NO_AUTH=true`. The Docker image does all of this by itself.
 
@@ -57,12 +58,27 @@ Springs come from `motion.ts`: the same stiffness and damping as on the phone, t
   took 40 ms a frame. They remain only for the change of colour, where the whole page changes.
 - **What follows the cursor** has its own spring in code (`Follow`), which keeps its speed.
 - **Never in the way.** The page is usable from the first frame; closing something frees the keys at once.
+- **Lists that change.** Rows that `fold` in and out take `animate:settle` and the class `folds`, never `animate:flip`:
+  with that one the neighbours moved twice and jumped. A grid or wrapping chips that can lose a whole row take `{@attach glide}`.
+- **Turned around, not started over.** Use `transition:` for what a second click can undo: it reverses from where it is.
+  An `in:` and `out:` pair starts from zero and stacks a second copy. A dialog on its way out opens again as the same one,
+  so its opener must stay clickable (`filter`, not `visibility`), and `ui.quick`/`ui.form` hand back the same request until `ui.done()`.
+- **One mark.** What shows the chosen item in a dock, a segmented button or a list is `mark(...)` from `mark.svelte.ts`:
+  two springs, one per edge, that keep their speed through any number of clicks. No CSS transition on it.
+- **Hover paints, never lays out.** Buttons that appear on hover lie over the row (`.acts` in `TaskRow.svelte`).
+- **What leaves takes no room.** The right column is outside the grid and `.stage` has fixed tracks, so a screen or a
+  column on its way out can neither push nor stretch the one arriving. A direction used in a keyframe (`--dir`) is read once, with `untrack`.
 - **Less motion.** The system setting or the switch in Ustawienia turns movement off everywhere through
   `reduced()` and the `data-motion` attribute.
 
 `transition:` in Svelte does not tell a function whether it opens or closes; use `leaving(node, direction)`.
 
 ## Checked and not checked
+
+2026-12-30, made-up data, the production build in Chromium at 360, 390, 600, 950, 1300 and 1920: every frame measured while
+the dock, "+", days, modes, lists, task panel and pickers were clicked every 90 to 260 ms. Nothing moved further in one
+frame than its neighbours in time, and the end state was always the last click's. Building a heavy screen still costs one frame of 40 to
+110 ms before anything moves. Not repeated in Zen.
 
 2026-12-29, made-up data and a local server: Chromium and Zen (Firefox 162), widths 390, 820, 1100, 1440,
 1600 and 1920; 60 frames a second in all transitions on a desktop graphics card, single frames of 33 ms on

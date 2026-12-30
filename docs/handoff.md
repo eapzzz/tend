@@ -108,6 +108,20 @@ Everything drawn outside the app takes its project's colour (`coloured` in `ui/T
 Checked in a shrunk build on an Android 16 emulator and in Chromium, with made-up data. Unverified: the Pixel.
 Known and left: a late `afterDone` day is in Zadania but not in Plan's "czeka" card; a new project with the name of an archived one brings that one back.
 
+0.12 (2026-12-30), first half: the owner's list from Tend itself. PE is left out in `server` `HomeAssistant.kt` (C55), hours start
+at the wake-up (C56, `core` `Day.firstStart`), both apps got the same hour picker with 12 lengths and steps of 5 minutes
+(`TimeBlock` in `ui/Editor.kt`, web `ui/pick/PickTime.svelte`), and the editor's header scrolls with the page: it used to fold by itself, which on
+some tasks pulled the page back before "Usuń zadanie" could be reached. On the web, rows moved twice when a neighbour
+appeared (`animate:flip` together with `in:fold`): such lists now use `settle` with the class `folds`, and grids that gain or lose a row use `glide`
+(`lib/motion.ts`). Checked in Chromium by measuring every frame and on an Android 16 emulator, with made-up data. The PE rule needs the
+server, the rest needs both apps. Unverified: the Pixel, Zen, and live Librus data through the new server.
+
+0.12, second half: demo mode on both (C57) and a sweep of the web's animations. On the phone the screens read
+`ui.data` (`data/Shown.kt`: repo, feed, balance, wake-ups), which is the owner's or the demo's in-memory database; `app.repo` and
+`app.settings.feed` are always the owner's, so use them only outside the screens. On the web `lib/demo.ts` has the switch. What was wrong with the
+animations and the rules that came of it are under "Motion" in [web.md](engineering/web.md). Demo checked on the emulator: on, off, three quick taps,
+a restart in demo, a task added in it, the real Live Update meanwhile. Unverified: the Pixel and Zen.
+
 ## Facts to preserve
 
 - Tend replaces Todoist for one person; tasks are recreated manually.
