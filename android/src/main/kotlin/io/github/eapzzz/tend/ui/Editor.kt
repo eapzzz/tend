@@ -6,14 +6,12 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,6 +25,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -76,6 +75,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -121,8 +122,6 @@ private fun relative(d: LocalDate, today: LocalDate): String {
     return when (n) { 0L -> "Dziś"; 1L -> "Jutro"; -1L -> "Wczoraj"; in 2..Long.MAX_VALUE -> "Za ${Pl.days(n)}"; else -> "${Pl.days(-n)} temu" }
 }
 
-private fun nextQuarter(): Int = LocalTime.now().let { ((it.hour * 60 + it.minute) / 15 + 1) * 15 }.coerceAtMost(23 * 60 + 45)
-
 /**
  * Everything about one task, full height: a header in the task colour with the big pill, then
  * grouped cards. New tasks arrive here only from quick add's "more".
@@ -152,6 +151,8 @@ fun Editor(target: EditTarget, onClose: () -> Unit) {
     /** A step typed but not confirmed yet; it counts when the editor closes. */
     var step by remember { mutableStateOf("") }
     var closed by remember { mutableStateOf(false) }
+    /** The hour is only the first good one of its day, so another day brings its own. */
+    var follows by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val look = remember(tasks, done, projects) { TaskLookup(tasks, done, projects) }
     val color = Palette.key(task.color)?.let { Tok.palette(it) } ?: look.project(task)?.let { hueOf(it).color } ?: Tok.accent
@@ -216,19 +217,33 @@ fun Editor(target: EditTarget, onClose: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(Tok.sheet)) {
         // ------------------------------------------------ header
-        val expanded by remember { derivedStateOf { scroll.value < 60 } }
-        Box(Modifier.fillMaxWidth().background(header)) {
-            Column(Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    GlassCircle("close", tint = ink, label = "Zamknij") { close() }
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        androidx.compose.animation.AnimatedVisibility(!expanded, enter = fadeIn(), exit = fadeOut()) {
-                            Text(task.title.ifBlank { "Nowe zadanie" }, style = Ty.navTitle, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp))
-                        }
-                    }
-                    if (!isNew) GlassCircle("more_vert", tint = ink, label = "Więcej") { sheet = "more" } else Spacer(Modifier.size(44.dp))
+        // Only the bar stays; the rest scrolls away with the page. A header that folded on its own
+        // changed the room for scrolling, and on tasks of middling length it pulled the page back up.
+        val gone = with(LocalDensity.current) { 84.dp.toPx() }
+        val named by remember { derivedStateOf { scroll.value > gone } }
+        Row(
+            Modifier.fillMaxWidth().background(header).drawBehind {
+                // The timeline runs up into the bar while the pill it leads to is there.
+                val x = 67.5.dp.toPx()
+                drawLine(ink.copy(alpha = 0.18f * (1f - scroll.value / 60.dp.toPx()).coerceIn(0f, 1f)), Offset(x, 32.dp.toPx()), Offset(x, size.height), 3.dp.toPx())
+            }.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GlassCircle("close", tint = ink, label = "Zamknij") { close() }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                androidx.compose.animation.AnimatedVisibility(named, enter = fadeIn(Motion.effect()) + slideInVertically(Motion.spatial()) { it / 2 }, exit = fadeOut(Motion.fastEffect()) + slideOutVertically(Motion.spatial()) { it / 2 }) {
+                    Text(task.title.ifBlank { "Nowe zadanie" }, style = Ty.navTitle, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp))
                 }
-                AnimatedVisibility(expanded, enter = expandVertically(Motion.spatial()) + fadeIn(Motion.effect()), exit = shrinkVertically(Motion.spatial()) + fadeOut(Motion.fastEffect())) {
+            }
+            if (!isNew) GlassCircle("more_vert", tint = ink, label = "Więcej") { sheet = "more" } else Spacer(Modifier.size(44.dp))
+        }
+
+        // ------------------------------------------------ body
+        DetailsStep(
+            task, look, look.children[id].orEmpty(), today, prefs.energyOn, isNew, scroll, Modifier.weight(1f),
+            step, onStep = { step = it },
+            top = {
+                Box(Modifier.fillMaxWidth().background(header)) {
                     HeaderBody(
                         task, color, ink, glyph, past, isNew,
                         onTitle = { task = task.copy(title = it) },
@@ -237,13 +252,7 @@ fun Editor(target: EditTarget, onClose: () -> Unit) {
                         onSubmit = { focusManager.clearFocus() },
                     )
                 }
-            }
-        }
-
-        // ------------------------------------------------ body
-        DetailsStep(
-            task, look, look.children[id].orEmpty(), today, prefs.energyOn, isNew, scroll, Modifier.weight(1f),
-            step, onStep = { step = it },
+            },
             onTask = { task = it }, onSheet = { sheet = it }, onLink = { close(); if (closed) ui.openLink(it) },
             onDelete = { if (before?.seriesId != null) askScope = "delete" else { ui.launch { ui.repo.deleteTask(Entry(id, 0, before!!)) }; ui.undoable("Usunięte: ${before!!.title}") { ui.repo.restoreTask(Entry(id, 0, before)) }; finish() } },
         )
@@ -253,9 +262,12 @@ fun Editor(target: EditTarget, onClose: () -> Unit) {
     }
 
     when (sheet) {
-        "date" -> DatePickSheet("Data", date, allowNone = true, onDismiss = { sheet = null }) { d -> task = if (d == null) task.dateless() else task.copy(plannedDate = d.toString()); sheet = null }
+        "date" -> DatePickSheet("Data", date, allowNone = true, onDismiss = { sheet = null }) { d ->
+            task = if (d == null) task.dateless() else task.copy(plannedDate = d.toString(), plannedTime = if (follows && task.plannedTime != null) Dates.hhmm(ui.firstStart(d)) else task.plannedTime)
+            sheet = null
+        }
         "deadline" -> DatePickSheet("Termin", Dates.parse(task.deadline), allowNone = true, onDismiss = { sheet = null }) { d -> task = task.copy(deadline = d?.toString()); sheet = null }
-        "time" -> TimeSheet(task, onDismiss = { sheet = null }) { task = it }
+        "time" -> TimeSheet(id, task, onDismiss = { sheet = null }) { t, first -> if (t.plannedTime != task.plannedTime) follows = first; task = t }
         "repeat" -> RepeatSheet(task.repeat, Dates.parse(before?.occurrenceDate) ?: date ?: today, onDismiss = { sheet = null }) { r -> task = task.copy(repeat = r, plannedDate = task.plannedDate ?: if (r != null) today.toString() else null) }
         "alerts" -> AlertsSheet(task.alerts ?: prefs.defaultAlerts, onDismiss = { sheet = null }) { task = task.copy(alerts = it) }
         "style" -> StyleSheet(task, tasks + done, onDismiss = { sheet = null }) { task = it }
@@ -312,11 +324,11 @@ private fun HeaderBody(
     val h by animateDpAsState(if (capsule) (160f + (len ?: 0).coerceAtMost(120) * 0.35f).dp else 75.dp, Motion.slowSpatial(), label = "pill")
     val filled = past || task.completedAt != null
     Row(
-        Modifier.fillMaxWidth().padding(start = 30.dp, end = 14.dp, top = 14.dp, bottom = 24.dp)
+        Modifier.fillMaxWidth().padding(start = 30.dp, end = 14.dp, top = 8.dp, bottom = 24.dp)
             .drawBehind {
                 // The header continues the timeline through the pill.
-                val x = 30.dp.toPx() + 37.5.dp.toPx() - 30.dp.toPx()
-                drawLine(ink.copy(alpha = 0.18f), Offset(x, -40.dp.toPx()), Offset(x, size.height + 24.dp.toPx()), 3.dp.toPx())
+                val x = 37.5.dp.toPx()
+                drawLine(ink.copy(alpha = 0.18f), Offset(x, -14.dp.toPx()), Offset(x, size.height + 24.dp.toPx()), 3.dp.toPx())
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -375,8 +387,6 @@ private fun HeaderBody(
     }
 }
 
-/** 0 is a moment: a point in time with no length. */
-private val durations = listOf(0, 5, 15, 30, 45, 60, 90)
 private fun durationChip(m: Int) = when {
     m == 0 -> "Chwila"
     m < 60 -> "$m min"
@@ -385,43 +395,66 @@ private fun durationChip(m: Int) = when {
     else -> durationLabel(m)
 }
 
-/** The "Godzina" wheel and "Czas trwania" chips. */
+/** Hours one tap away, the wheel, and the length: as steps of five minutes and as ready answers. */
 @Composable
-private fun TimeBlock(task: Task, onTask: (Task) -> Unit) {
-    SectionLabel("Godzina", trailing = {
-        Text(
-            if (task.plannedTime == null) "Ustaw" else "Bez godziny", style = Ty.chip, color = Tok.accent,
-            modifier = Modifier.clip(CircleShape).clickable { onTask(task.copy(plannedTime = if (task.plannedTime == null) Dates.hhmm(nextQuarter()) else null)) }.padding(horizontal = 10.dp, vertical = 4.dp),
-        )
-    })
-    if (task.plannedTime != null) {
-        CardGroup(plain = true) {
-            TimeWheel(Dates.minutesOf(task.plannedTime!!), task.durationMin ?: 0) { onTask(task.copy(plannedTime = Dates.hhmm(it))) }
+private fun TimeBlock(id: String, task: Task, day: LocalDate, onTask: (Task, Boolean) -> Unit) {
+    val ui = LocalUi.current
+    val start = Dates.minutesOf(task.plannedTime!!)
+    val len = task.durationMin?.takeIf { it > 0 } ?: 0
+    val first = remember { ui.firstStart(day) }
+    val free = remember(len) { freeSlot(ui, day, len.takeIf { it > 0 } ?: 30, id) }
+    val awake = day == Dates.today() && LocalTime.now().let { it.hour * 60 + it.minute } >= ui.dayEdges(day).first
+    fun hour(m: Int, isFirst: Boolean = false) = onTask(task.copy(plannedTime = Dates.hhmm(m)), isFirst)
+    fun length(m: Int) = onTask(task.copy(durationMin = m.takeIf { it > 0 }), false)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        HourTile(if (awake) "schedule" else "wb_twilight", first, if (awake) "Zaraz" else "Po pobudce", start, first) { hour(first, true) }
+        HourTile("event_available", free, "Wolna luka", start, 0) { hour(it) }
+        HourTile("wb_sunny", 15 * 60, "Po południu", start, first) { hour(it) }
+        HourTile("bedtime", 19 * 60, "Wieczorem", start, first) { hour(it) }
+    }
+    Spacer(Modifier.height(10.dp))
+    TimeWheel(start, len) { hour(it) }
+    Spacer(Modifier.height(10.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        RoundButton("remove", 44.dp, label = "Krócej o 5 min") { if (len > 0) length((len + 4) / 5 * 5 - 5) }
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(if (len == 0) "Chwila" else durationLabel(len), style = Ty.rowStrong)
+            Text(if (len == 0) "punkt w czasie, bez długości" else "do ${Dates.hhmm(start + len)}", style = Ty.footnote, color = Tok.text2)
         }
-        SectionLabel("Czas trwania")
-        val cur = task.durationMin?.takeIf { it > 0 } ?: 0
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            (durations + listOfNotNull(cur.takeIf { it !in durations })).forEach { m ->
-                val sel = cur == m
-                val bg by animateColorAsState(if (sel) Tok.accent else Tok.card, Motion.effect(), label = "dur")
-                val fg by animateColorAsState(if (sel) Tok.onAccent else Tok.text, Motion.effect(), label = "durInk")
-                val r by animateDpAsState(if (sel) 22.dp else 12.dp, Motion.fastSpatial(), label = "durShape")
-                Row(
-                    Modifier.height(44.dp).clip(RoundedCornerShape(r)).background(bg).clickable { onTask(task.copy(durationMin = m.takeIf { it > 0 })) }.padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AnimatedVisibility(sel, enter = expandHorizontally(Motion.fastSpatial()) + fadeIn(), exit = shrinkHorizontally(Motion.fastSpatial()) + fadeOut()) {
-                        Glyph(if (m == 0) "radio_button_checked" else "check", Modifier.padding(end = 6.dp), size = 18.dp, tint = fg, weight = 600)
-                    }
-                    Text(durationChip(m), style = Ty.chip, color = fg)
-                }
+        RoundButton("add", 44.dp, label = "Dłużej o 5 min") { length((len / 5 * 5 + 5).coerceAtMost(24 * 60 - start)) }
+    }
+    Spacer(Modifier.height(10.dp))
+    // Cells of one size, so a choice never pushes the others around.
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        lengths.chunked(4).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { m -> Tile(len == m, Modifier.weight(1f).height(42.dp), Tok.accent, onClick = { length(m) }) { Text(durationChip(m), style = Ty.chip, color = if (len == m) Tok.onAccent else Tok.text, maxLines = 1) } }
             }
         }
-        Text(
-            if (cur == 0) "Chwila to punkt w czasie, bez długości: telefon, leki, wyjście z domu." else "Od ${task.plannedTime} do ${Dates.hhmm(Dates.minutesOf(task.plannedTime!!) + cur)}.",
-            style = Ty.footnote, color = Tok.text3, modifier = Modifier.padding(start = 8.dp, top = 10.dp),
-        )
     }
+}
+
+/** An hour with its reason; grey when it has passed or there is none. */
+@Composable
+private fun RowScope.HourTile(glyph: String, at: Int?, label: String, current: Int, first: Int, onPick: (Int) -> Unit) {
+    val ok = at != null && at >= first
+    val on = ok && at == current
+    val ink = if (on) Tok.onSecondaryContainer else Tok.text
+    Tile(on, Modifier.weight(1f).height(76.dp).alpha(if (ok) 1f else 0.4f), Tok.secondaryContainer, enabled = ok, onClick = { onPick(at!!) }) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Glyph(glyph, size = 20.dp, tint = ink)
+            Text(at?.let(Dates::hhmm) ?: "brak", style = Ty.chip, color = ink)
+            Text(label, style = Ty.footnote.copy(fontSize = 11.sp), color = if (on) ink else Tok.text2, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun Tile(on: Boolean, modifier: Modifier, color: Color, enabled: Boolean = true, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val haptics = rememberHaptics()
+    val bg by animateColorAsState(if (on) color else Tok.card, Motion.effect(), label = "tile")
+    val r by animateDpAsState(if (on) 21.dp else 12.dp, Motion.fastSpatial(), label = "tileShape")
+    Box(modifier.clip(RoundedCornerShape(r)).background(bg).clickable(enabled) { haptics.tick(); onClick() }.semantics { selected = on }, contentAlignment = Alignment.Center) { content() }
 }
 
 /** A 5-minute wheel; the centred start shows the whole range in an app-colour capsule. */
@@ -433,12 +466,19 @@ internal fun TimeWheel(startMin: Int, len: Int, onChange: (Int) -> Unit) {
     val state = rememberLazyListState(initialFirstVisibleItemIndex = (startMin / 5).coerceIn(0, 287))
     val fling = rememberSnapFlingBehavior(state)
     var centre by remember { mutableIntStateOf(startMin / 5) }
+    var steered by remember { mutableStateOf(false) }
     val change by rememberUpdatedState(onChange)
     LaunchedEffect(state) {
         snapshotFlow { state.firstVisibleItemIndex + if (state.firstVisibleItemScrollOffset > rowPx / 2) 1 else 0 }
             .distinctUntilChanged().collect { i ->
-                if (i != centre) { centre = i; haptics.tick(); change(i * 5) }
+                if (i != centre) { centre = i; if (!steered) { haptics.tick(); change(i * 5) } }
             }
+    }
+    // An hour chosen beside the wheel turns it there; the hours it passes are not choices.
+    LaunchedEffect(startMin) {
+        if (startMin / 5 == centre) return@LaunchedEffect
+        steered = true
+        try { state.animateScrollToItem(startMin / 5); centre = startMin / 5 } finally { steered = false }
     }
     Box(Modifier.fillMaxWidth().height(rowH * 5), contentAlignment = Alignment.Center) {
         Box(Modifier.width(196.dp).height(48.dp).clip(CircleShape).background(Tok.accentContainer))
@@ -462,12 +502,14 @@ internal fun TimeWheel(startMin: Int, len: Int, onChange: (Int) -> Unit) {
 @Composable
 private fun DetailsStep(
     task: Task, look: TaskLookup, children: List<Entry<Task>>, today: LocalDate, energyOn: Boolean, isNew: Boolean, scroll: androidx.compose.foundation.ScrollState, modifier: Modifier,
-    step: String, onStep: (String) -> Unit, onTask: (Task) -> Unit, onSheet: (String) -> Unit, onLink: (String) -> Unit, onDelete: () -> Unit,
+    step: String, onStep: (String) -> Unit, top: @Composable () -> Unit, onTask: (Task) -> Unit, onSheet: (String) -> Unit, onLink: (String) -> Unit, onDelete: () -> Unit,
 ) {
     val ui = LocalUi.current
     val haptics = rememberHaptics()
     val d = Dates.parse(task.plannedDate)
-    Column(modifier.fillMaxWidth().then(if (isNew) Modifier else Modifier.imePadding()).verticalScroll(scroll).padding(horizontal = 16.dp)) {
+    Column(modifier.fillMaxWidth().then(if (isNew) Modifier else Modifier.imePadding()).verticalScroll(scroll)) {
+        top()
+        Column(Modifier.padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(18.dp))
         PriorityChoices(task.priority, idle = Tok.card) { onTask(task.copy(priority = it)) }
         Spacer(Modifier.height(14.dp))
@@ -550,6 +592,7 @@ private fun DetailsStep(
             PrimaryButton("Usuń zadanie", color = Tok.dangerContainer, glyph = "delete", onClick = onDelete)
         }
         Spacer(Modifier.height(40.dp))
+        }
     }
 }
 
@@ -632,13 +675,22 @@ fun DatePickSheet(title: String, initial: LocalDate?, allowNone: Boolean, onDism
 }
 
 @Composable
-private fun TimeSheet(task: Task, onDismiss: () -> Unit, onTask: (Task) -> Unit) {
-    var t by remember { mutableStateOf(task) }
-    FloatingSheet(onDismiss, scroll = false) {
-        SheetTitle("Godzina", onDismiss)
-        TimeBlock(t) { t = it; onTask(it) }
-        Spacer(Modifier.height(14.dp))
-        PrimaryButton("Gotowe", onClick = onDismiss)
+private fun TimeSheet(id: String, task: Task, onDismiss: () -> Unit, onTask: (Task, Boolean) -> Unit) {
+    val ui = LocalUi.current
+    val day = Dates.parse(task.plannedDate) ?: Dates.today()
+    // Opening the clock is already a choice of the first good hour; leaving it takes one press.
+    var t by remember { mutableStateOf(if (task.plannedTime != null) task else task.copy(plannedDate = day.toString(), plannedTime = Dates.hhmm(ui.firstStart(day)))) }
+    LaunchedEffect(Unit) { if (t != task) onTask(t, true) }
+    FloatingSheet(onDismiss) {
+        val close = LocalSheetClose.current
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Godzina", style = Ty.navTitle, modifier = Modifier.weight(1f))
+            Text("Bez godziny", style = Ty.chip, color = Tok.accent, modifier = Modifier.clip(CircleShape).clickable { onTask(t.copy(plannedTime = null), false); close() }.padding(horizontal = 14.dp, vertical = 10.dp))
+        }
+        Spacer(Modifier.height(12.dp))
+        TimeBlock(id, t, day) { next, first -> t = next; onTask(next, first) }
+        Spacer(Modifier.height(16.dp))
+        PrimaryButton("Gotowe", onClick = close)
     }
 }
 

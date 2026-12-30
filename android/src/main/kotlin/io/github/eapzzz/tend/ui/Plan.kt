@@ -148,9 +148,7 @@ import kotlinx.datetime.toKotlinLocalDate
 import kotlinx.datetime.toKotlinTimeZone
 import tend.core.Day
 import tend.core.DayFeed
-import tend.core.Freq
 import tend.core.Pl
-import tend.core.Repeat
 import tend.core.Rhythm
 import tend.core.Rhythms
 import tend.core.School
@@ -597,8 +595,8 @@ private fun DayTimeline(d: LocalDate, today: LocalDate, listed: List<Entry<Task>
         bounds?.let { add(Node.Bed(it.bedMin, it.bedMoved, Day.wake(prefs.day, d.plusDays(1).toKotlinLocalDate(), wakes).first)) }
     }.sortedWith(compareBy<Node> { it.start }.thenBy { if (it is Node.Wake) 0 else if (it is Node.Bed) 2 else 1 })
     // Repeating tasks never carry over: a missed one is simply missed.
-    val missed = if (d == today) slots.filter { !it.done && !it.school && it.phase == Phase.PAST }.map { it.e } else emptyList()
-    val overdue = if (d == today) all.filter { e -> e.value.completedAt == null && e.value.parentId == null && e.value.seriesId == null && Dates.parse(e.value.plannedDate)?.isBefore(today) == true } else emptyList()
+    val missed = if (d == today) slots.filter { !it.done && !it.school && it.phase == Phase.PAST && !School.isManual(it.e.value) }.map { it.e } else emptyList()
+    val overdue = if (d == today) all.filter { e -> e.value.completedAt == null && e.value.parentId == null && e.value.seriesId == null && Dates.parse(e.value.plannedDate)?.isBefore(today) == true && !School.isManual(e.value) } else emptyList()
     val waiting = missed + overdue
     val state = rememberLazyListState()
     LaunchedEffect(waiting.isNotEmpty()) { if (state.firstVisibleItemIndex <= 1) state.scrollToItem(0) }
@@ -616,7 +614,7 @@ private fun DayTimeline(d: LocalDate, today: LocalDate, listed: List<Entry<Task>
         }
     }
     val spare = if (d == today) all.any { it.value.completedAt == null && it.value.plannedTime == null && it.value.parentId == null && it.value.seriesId == null && it.value.repeat == null } else false
-    val series = if (slots.any { it.school } && !device.keepManualSchool) all.firstOrNull { it.value.seriesId != null && School.isManual(it.value.copy(repeat = it.value.repeat ?: Repeat(Freq.DAILY))) && (Dates.parse(it.value.plannedDate) ?: today) >= today } else null
+    val series = if (slots.any { it.school } && !device.keepManualSchool) all.firstOrNull { it.value.seriesId != null && School.isManual(it.value) && (Dates.parse(it.value.plannedDate) ?: today) >= today } else null
     val showReplan = waiting.isNotEmpty() && notNow != "$d/${waiting.size}"
     // Lifting a task out of the stack brings the line to the finger; a change of mind puts the day back.
     val lifted = dragged && lift.fromStack
@@ -692,6 +690,8 @@ private fun DayTimeline(d: LocalDate, today: LocalDate, listed: List<Entry<Task>
                         showEnd = next is Node.Task || next == null || next.start != s.end,
                         modifier = place, onOpen = { ui.openTask(s.e) }, onFocus = { ui.focus(s.e) },
                         drag = lift, onMove = { moveTo(s.e, it) }, onTrash = { trash(s.e) }, onHourless = { dropHour(s.e) },
+                        // Nothing lands before the wake-up, unless it already stood there.
+                        earliest = minOf(bounds?.wakeMin ?: 0, s.start),
                     )
                 }
             }
@@ -807,7 +807,7 @@ private fun BoundRow(wake: Boolean, min: Int, label: String, meta: String, past:
 @Composable
 private fun SlotRow(
     s: Slot, look: TaskLookup, now: Int?, lineAbove: Line?, lineBelow: Line?, showStart: Boolean, modifier: Modifier, showEnd: Boolean = true,
-    onOpen: () -> Unit, onFocus: () -> Unit, drag: TasksState, onMove: (Int) -> Unit, onTrash: () -> Unit, onHourless: () -> Unit,
+    onOpen: () -> Unit, onFocus: () -> Unit, drag: TasksState, onMove: (Int) -> Unit, onTrash: () -> Unit, onHourless: () -> Unit, earliest: Int = 0,
 ) {
     val ui = LocalUi.current
     val haptics = rememberHaptics()
@@ -831,13 +831,14 @@ private fun SlotRow(
     val scope = rememberCoroutineScope()
     val lift by animateFloatAsState(if (lifted) 1f else 0f, Motion.fastSpatial(), label = "lift")
     // Dropped beyond midnight it lands on the edge of the day, so that is what it says.
-    val start = if (lifted) (s.start + delta).coerceIn(0, 24 * 60 - 5) else s.start
+    val start = if (lifted) (s.start + delta).coerceIn(earliest, 24 * 60 - 5) else s.start
     val end = start + (s.len ?: 0)
     // The gesture outlives recompositions; read the latest callbacks, not the first ones.
     val move by rememberUpdatedState(onMove)
     val drop by rememberUpdatedState(onTrash)
     val hourless by rememberUpdatedState(onHourless)
     val from by rememberUpdatedState(s.start)
+    val floor by rememberUpdatedState(earliest)
     val clash = s.clash != null || s.clashed
     Box(
         modifier.fillMaxWidth().heightIn(min = h + 8.dp)
@@ -875,9 +876,9 @@ private fun SlotRow(
                         drag.overStack = Origins.rects["stack"]?.contains(finger) == true
                     },
                     onDragEnd = {
-                        val steps = ((dragY + drag.scrolled) / stepPx).roundToInt() * 5
-                        val moved = !drag.overTrash && !drag.overStack && steps != 0
-                        if (drag.overTrash) drop() else if (drag.overStack) hourless() else if (moved) move(from + steps)
+                        val to = maxOf(from + ((dragY + drag.scrolled) / stepPx).roundToInt() * 5, floor)
+                        val moved = !drag.overTrash && !drag.overStack && to != from
+                        if (drag.overTrash) drop() else if (drag.overStack) hourless() else if (moved) move(to)
                         release(moved)
                     },
                     onDragCancel = { release(false) },
@@ -1233,7 +1234,7 @@ private fun ReplanSheet(today: LocalDate, now: Int, missed: List<Entry<Task>>, o
     val chosen = all.filter { it.id in picked && movable(it) }
     val placed = remember(target, chosen.map { it.id }) {
         if (target != Target.NOW) emptyMap() else tend.core.Replan.place(
-            chosen.map { Triple(it.id, it.value.plannedTime?.let(Dates::minutesOf) ?: 0, it.value.durationMin ?: 15) }, busy, now,
+            chosen.map { Triple(it.id, it.value.plannedTime?.let(Dates::minutesOf) ?: 0, it.value.durationMin ?: 15) }, busy, maxOf(now, ui.dayEdges(today).first),
         ).toMap()
     }
     FloatingSheet(onDone) {
@@ -1285,11 +1286,14 @@ private fun ReplanSheet(today: LocalDate, now: Int, missed: List<Entry<Task>>, o
         Spacer(Modifier.height(18.dp))
         PrimaryButton(if (chosen.isEmpty()) "Nic nie zaznaczone" else "Przeplanuj: ${chosen.size}", enabled = chosen.isNotEmpty(), glyph = "event_repeat") {
             val before = chosen.toList()
+            val tomorrow = today.plusDays(1)
+            val wake = Dates.hhmm(ui.dayEdges(tomorrow).first)
+            fun later(t: Task) = t.copy(plannedDate = tomorrow.toString(), plannedTime = t.plannedTime?.let { maxOf(it, wake) })
             ui.launch {
                 before.forEach { e ->
                     val moved = when (target) {
-                        Target.NOW -> placed[e.id]?.let { e.value.copy(plannedDate = today.toString(), plannedTime = Dates.hhmm(it)) } ?: e.value.copy(plannedDate = today.plusDays(1).toString())
-                        Target.TOMORROW -> e.value.copy(plannedDate = today.plusDays(1).toString())
+                        Target.NOW -> placed[e.id]?.let { e.value.copy(plannedDate = today.toString(), plannedTime = Dates.hhmm(it)) } ?: later(e.value)
+                        Target.TOMORROW -> later(e.value)
                         Target.INBOX -> e.value.copy(plannedDate = null, plannedTime = null)
                     }
                     if (e.value.seriesId != null) ui.repo.saveEdit(e.id, e.value, moved, Scope.THIS) else ui.repo.saveTask(e.id, moved)

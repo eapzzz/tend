@@ -109,6 +109,10 @@ class Ui(val app: Tend, private val snackbar: SnackbarHostState?) {
         return Day.bounds(b, day.toKotlinLocalDate(), app.alarm.wakes.value).let { it.wakeMin to it.bedMin }
     }
 
+    /** The first hour worth offering on [day]: after the wake-up and, today, not in the past. */
+    fun firstStart(day: LocalDate, step: Int = 15): Int =
+        Day.firstStart(dayEdges(day).first, if (day == Dates.today()) java.time.LocalTime.now().let { it.hour * 60 + it.minute } else null, step)
+
     /** What stands on the line of [day] and is not done, school included. */
     fun timed(day: LocalDate): List<Entry<Task>> =
         (repo.expand(repo.tasks.value, repo.stored.value, day, day) + app.settings.feed.value.blocks(repo.prefs.value.school))

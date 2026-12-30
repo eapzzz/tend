@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.eapzzz.tend.data.Entry
 import java.time.LocalDate
-import java.time.LocalTime
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import tend.core.Replan
@@ -108,25 +106,28 @@ fun PriorityChoices(selected: Int, modifier: Modifier = Modifier, idle: Color = 
     }
 }
 
-/** Half hours of the day; typing "17:20" sets anything finer. */
+/** Half hours from the wake-up (or now) on, the first free one ahead of them; typing "17:20" sets anything finer or earlier. */
 @Composable
-fun HourChoices(selected: String?, day: LocalDate?, pad: Dp, onPick: (String?) -> Unit) {
-    val now = LocalTime.now().let { it.hour * 60 + it.minute }
-    val today = day == null || day == Dates.today()
-    val from = if (today) (now / 30 + 1) * 30 else 6 * 60
-    val hours = (from until 24 * 60 step 30).map(Dates::hhmm)
-    val state = rememberLazyListState(if (today) 0 else 5)
-    LazyRow(state = state, horizontalArrangement = rowGap, contentPadding = PaddingValues(horizontal = pad)) {
+fun HourChoices(selected: String?, day: LocalDate?, minutes: Int, pad: Dp, onPick: (String?) -> Unit) {
+    val ui = LocalUi.current
+    val on = day ?: Dates.today()
+    val hours = (ui.firstStart(on, 30) until 24 * 60 step 30).map(Dates::hhmm)
+    val free = remember(on, minutes) { freeSlot(ui, on, minutes)?.let(Dates::hhmm) }
+    LazyRow(horizontalArrangement = rowGap, contentPadding = PaddingValues(horizontal = pad)) {
         item { Choice("Bez godziny", selected == null) { onPick(null) } }
-        if (selected != null && selected !in hours) item { Choice(selected, true) { } }
+        if (selected != null && selected !in hours && selected != free) item { Choice(selected, true) { } }
+        if (free != null) item { Choice("Wolne od $free", free == selected, "event_available") { onPick(free) } }
         items(hours) { h -> Choice(h, h == selected) { onPick(h) } }
     }
 }
 
+/** Lengths one tap away; 0 is a moment, a point in time with no length. */
+val lengths = listOf(0, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240)
+
 @Composable
 fun LengthChoices(selected: Int?, pad: Dp, onPick: (Int?) -> Unit) {
     LazyRow(horizontalArrangement = rowGap, contentPadding = PaddingValues(horizontal = pad)) {
-        items(listOf(5, 15, 30, 45, 60, 90, 120, 180)) { m -> Choice(durationLabel(m), m == selected, "timelapse") { onPick(if (m == selected) null else m) } }
+        items(lengths.drop(1)) { m -> Choice(durationLabel(m), m == selected, "timelapse") { onPick(if (m == selected) null else m) } }
     }
 }
 
@@ -142,11 +143,11 @@ fun ProjectChoices(selected: String?, pad: Dp, onNew: () -> Unit, onPick: (Strin
     }
 }
 
-/** First free start on [day] for [minutes], between now (or the wake-up) and bedtime; null when it is full. */
-fun freeSlot(ui: Ui, day: LocalDate, minutes: Int): Int? {
+/** First free start on [day] for [minutes], between now (or the wake-up) and bedtime, not counting the task [except]; null when it is full. */
+fun freeSlot(ui: Ui, day: LocalDate, minutes: Int, except: String? = null): Int? {
     val (wake, bed) = ui.dayEdges(day)
-    val from = if (day == Dates.today()) maxOf(wake, LocalTime.now().let { it.hour * 60 + it.minute }) else wake
-    val busy = ui.timed(day).map { Dates.minutesOf(it.value.plannedTime!!) to (it.value.durationMin ?: 0) }
+    val from = if (day == Dates.today()) ui.firstStart(day, 5) else wake
+    val busy = ui.timed(day).filter { it.id != except }.map { Dates.minutesOf(it.value.plannedTime!!) to (it.value.durationMin ?: 0) }
     return Replan.place(listOf(Triple("x", 0, minutes)), busy, from).single().second?.takeIf { it + minutes <= bed }
 }
 

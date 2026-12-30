@@ -302,7 +302,7 @@ fun QuickAddPanel(start: Task, grow: Modifier, onMore: (Task) -> Unit, onClose: 
                             Tray.PRIORITY -> PriorityChoices(task.priority, Modifier.padding(horizontal = pad)) { p -> choose(TokenKind.PRIORITY) { it.copy(priority = p) }; tray = null }
                             Tray.DEADLINE -> DayChoices(Dates.parse(task.deadline), "Bez terminu", pad, color = priorityColor(2), onCalendar = { sheet = "deadline" }) { d -> choose(TokenKind.DEADLINE) { it.copy(deadline = d?.toString()) } }
                             Tray.HOUR -> {
-                                HourChoices(task.plannedTime, Dates.parse(task.plannedDate), pad) { h -> choose(TokenKind.TIME) { it.copy(plannedTime = h, plannedDate = it.plannedDate ?: if (h != null) today.toString() else null, durationMin = it.durationMin ?: if (h != null) 30 else null) } }
+                                HourChoices(task.plannedTime, Dates.parse(task.plannedDate), task.durationMin?.takeIf { it > 0 } ?: 30, pad) { h -> choose(TokenKind.TIME) { it.copy(plannedTime = h, plannedDate = it.plannedDate ?: if (h != null) today.toString() else null, durationMin = it.durationMin ?: if (h != null) 30 else null) } }
                                 LengthChoices(task.durationMin, pad) { m -> choose(TokenKind.DURATION) { it.copy(durationMin = m) } }
                             }
                             Tray.PROJECT -> ProjectChoices(task.projectId, pad, onNew = { sheet = "project" }) { id -> choose(TokenKind.PROJECT) { it.copy(projectId = id) }; tray = null }
