@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
@@ -68,8 +69,11 @@ fun SignIn(nav: MiniNav) {
     var seen by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val keys = LocalSoftwareKeyboardController.current
     fun go() {
         if (busy || login.isBlank() || password.isEmpty()) return
+        // What comes of it is written where the keyboard is now.
+        keys?.hide()
         busy = true; error = null
         ui.launch {
             try { ui.data.school.signIn(login.trim(), password); haptics.complete() } catch (e: LibrusError) { error = if (e.kind == "credentials") "Librus nie przyjął loginu lub hasła. To ma być konto Synergia, nie konto LIBRUS z adresem e-mail." else trouble(e.kind); haptics.thud() } finally { busy = false }

@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -88,10 +89,15 @@ fun HomeSignIn(nav: MiniNav, onIn: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var may by remember { mutableStateOf(mayLookAround(context)) }
     var then by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { may = it; then?.invoke(); then = null }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        may = it
+        if (it) then?.invoke() else if (then != null) { haptics.thud(); error = "Android nie wpuszcza mnie do domowej sieci. Zezwól na urządzenia w pobliżu: ustawienia Androida, Aplikacje, Tend, Uprawnienia." }
+        then = null
+    }
     val around = remember { mutableStateListOf<Nearby>() }
     LaunchedEffect(may) { if (may && known == null) nearby(context).collect { n -> if (around.none { it.ways.first() == n.ways.first() }) around.add(n) } }
 
+    val keys = LocalSoftwareKeyboardController.current
     fun go() {
         if (busy) return
         busy = true; error = null
@@ -111,6 +117,8 @@ fun HomeSignIn(nav: MiniNav, onIn: () -> Unit) {
         }
     }
     fun enter() {
+        // What comes of it is written where the keyboard is now.
+        keys?.hide()
         val near = (chosen?.ways ?: Address.tries(address)).any { Address.near(Address.host(it)) }
         if (near && !may) { then = ::go; ask.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) } else go()
     }
