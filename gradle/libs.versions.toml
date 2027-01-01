@@ -21,6 +21,7 @@ securityCrypto = "1.1.0"
 coil = "3.7.0"
 glance = "1.2.0"
 maplibre = "13.8.1"
+chaquopy = "17.2.0"
 
 [libraries]
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
@@ -69,3 +70,4 @@ kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "ko
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 ktor = { id = "io.ktor.plugin", version.ref = "ktor" }
+chaquopy = { id = "com.chaquo.python", version.ref = "chaquopy" }

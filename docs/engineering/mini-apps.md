@@ -1,7 +1,8 @@
 # Mini-apps
 
 A mini-app is a tool that lives inside Tend, owns the whole screen while open, and does
-not touch the planner (C38). The first is Wpłatomaty (`id` `cash`). This page says how the
+not touch the planner (C38). There are two: Szkoła (`id` `school`, see
+[Librus](integrations.md#librus-from-the-phone)) and Wpłatomaty (`id` `cash`). This page says how the
 frame works and how to add the next one.
 
 ## Add one
@@ -55,7 +56,8 @@ If the glyph is new, add it to `scripts/build_icons.py` and run the script.
 - **Server help** goes through `SyncClient.ask(path)` and its own routes under `/api/<id>`.
 - Colours, shapes, type, springs and haptics come from `Tok`, `Tones`, `Ty`, `Motion` and
   `rememberHaptics`. Respect `reducedMotion()`.
-- No task, reminder or notification without the owner tapping for it.
+- No task, reminder or notification without the owner tapping for it. Signing in to Librus is such a tap:
+  Szkoła then tells what is new, with a switch for each kind.
 
 ## Opening and closing
 
@@ -82,9 +84,12 @@ name but easy to feel.
   strip, a middle and a full position. It follows the finger, hands the scroll to its list
   only at the top, and has actions for screen readers.
 - `MiniHome`, `MiniNav`, `MiniHost` (`ui/mini/MiniApp.kt`).
+- `Dock` (`ui/Dock.kt`): Tend's own dock, for a mini-app with more than one place.
+- Cards that grow into screens inside a mini-app: `seedCard`, `grownCard`, `samePart` and `onCard` in
+  `ui/school/SchoolKit.kt`. The surface is drawn once, by the screen; the card only lends it its colour and
+  corners. Keep scroll positions in a `SaveableStateHolder`, or there is no card to shrink back into.
 
-There is no plugin loading, no module per mini-app and no settings framework. Add one only
-when a second mini-app really needs it.
+There is no plugin loading and no module per mini-app.
 
 ## Wpłatomaty, as an example
 

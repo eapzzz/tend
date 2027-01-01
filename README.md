@@ -19,7 +19,7 @@ against a Sure account balance, and keeps a game queue picked from the Steam cat
 | Rhythms | One tap logs "done"; see time since last and the typical interval. Reminders optional. |
 | Wishlist | Each item's price compared with one Sure account balance. |
 | Games | Real games and covers from the Steam catalogue, with status, platform, stars and where you left off. A dice picks tonight's game. |
-| Mini-apps | Full-screen tools with their own tile. First: Wpłatomaty, the nearest machine that takes a cash deposit to your bank, with the walk, fee and hours; ATMs on request, a 3D city, and mapped malls floor by floor with the way inside. |
+| Mini-apps | Full-screen tools with their own tile. Szkoła: Librus without its app, with grades, a grade simulator, attendance, timetable changes, tests and messages. Wpłatomaty: the nearest machine that takes a cash deposit to your bank, with the walk, fee and hours; ATMs on request, a 3D city, and mapped malls floor by floor with the way inside. |
 
 Design: native Material 3 Expressive in dark, colours from the wallpaper, a
 floating dock, and motion that never blocks the next action. Calm by default.
@@ -75,7 +75,7 @@ docs/      product, design and engineering decisions
 
 ## Build
 
-Requires JDK 21+ and the Android SDK (`ANDROID_HOME` or `local.properties`).
+Requires JDK 21+, Python 3.13 and the Android SDK (`ANDROID_HOME` or `local.properties`).
 
 ```sh
 ./gradlew test                     # core + server tests

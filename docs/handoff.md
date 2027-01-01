@@ -122,6 +122,14 @@ server, the rest needs both apps. Unverified: the Pixel, Zen, and live Librus da
 animations and the rules that came of it are under "Motion" in [web.md](engineering/web.md). Demo checked on the emulator: on, off, three quick taps,
 a restart in demo, a task added in it, the real Live Update meanwhile. Unverified: the Pixel and Zen.
 
+0.13 (2027-01-01), branch `szkola`: Szkoła, the Librus app inside Tend (C58–C60; parts and rules in
+[integrations](engineering/integrations.md#librus-from-the-phone)). `Tend.feed` is now the server's feed with Librus' school on top:
+read that instead of `settings.feed`. Also fixed: turning the demo off from inside a mini-app left the rest of Tend blank, because its tile
+stayed "away" (`ui/Growth.kt`). Checked on an Android 16 emulator: Python and its connection to Librus in the debug and the shrunk
+release build, the whole path from signing in to the plan, background checks and notifications with a made-up diary in place of Librus'
+answers, every screen, text at 150 %, the transitions frame by frame. Unverified: a real account, hence real answers, writing and sending
+messages, attachments; the Pixel.
+
 ## Facts to preserve
 
 - Tend replaces Todoist for one person; tasks are recreated manually.

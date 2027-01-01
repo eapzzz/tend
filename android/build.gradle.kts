@@ -9,7 +9,11 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.chaquopy)
 }
+
+// The release key stays outside the repo; its path and passwords live in the gitignored local.properties.
+val tendKeys = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
 
 android {
     namespace = "io.github.eapzzz.tend"
@@ -22,11 +26,12 @@ android {
         // F-Droid offers an update only when versionCode grows, so every build takes its build time.
         val built = ZonedDateTime.now(ZoneId.of("Europe/Warsaw"))
         versionCode = (built.toEpochSecond() - 1_767_222_000).toInt() // seconds since 2026-01-01 00:00 Warsaw
-        versionName = "0.12 (" + built.format(DateTimeFormatter.ofPattern("d.MM HH:mm")) + ")"
+        versionName = "0.13 (" + built.format(DateTimeFormatter.ofPattern("d.MM HH:mm")) + ")"
+        // x86_64 is the emulator. Python and the map engine are native code and take their ABIs from here only,
+        // so a release asks for the phone's alone.
+        ndk { abiFilters += if (gradle.startParameter.taskNames.any { "Release" in it }) listOf("arm64-v8a") else listOf("arm64-v8a", "x86_64") }
     }
 
-    // The release key stays outside the repo; its path and passwords live in the gitignored local.properties.
-    val tendKeys = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
     signingConfigs {
         if (tendKeys.getProperty("tend.storeFile") != null) create("release") {
             storeFile = file(tendKeys.getProperty("tend.storeFile"))
@@ -37,10 +42,8 @@ android {
     }
     buildTypes {
         // Installs next to the real app, so it can hold synthetic data without touching the owner's.
-        // x86_64 is the emulator; the map engine is native code, so each ABI adds about 11 MB.
-        debug { applicationIdSuffix = ".dev"; ndk { abiFilters += listOf("arm64-v8a", "x86_64") } }
+        debug { applicationIdSuffix = ".dev" }
         release {
-            ndk { abiFilters += "arm64-v8a" }
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -54,6 +57,17 @@ android {
 }
 
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
+
+// Librus speaks through its maintained Python client, unmodified: a fix upstream is a new version number here.
+chaquopy {
+    defaultConfig {
+        version = "3.13"
+        tendKeys.getProperty("tend.python")?.let { buildPython(it) }
+        pip {
+            install("-r", "requirements.txt")
+        }
+    }
+}
 
 dependencies {
     implementation(project(":core"))

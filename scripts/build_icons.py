@@ -50,6 +50,10 @@ UI = [
     "keyboard", "keyboard_command_key", "select_all", "close_fullscreen", "open_in_full", "left_panel_close", "left_panel_open",
     "login", "colorize", "star", "image", "search_off", "calendar_view_day", "redo", "archive", "unarchive", "bar_chart",
     "trophy", "videogame_asset", "shopping_cart_checkout", "trending_up", "savings", "sync_problem", "install_desktop", "mouse",
+    # Szkoła.
+    "mail", "send", "campaign", "workspace_premium", "how_to_reg", "swap_horiz", "edit_square", "attach_file", "logout", "visibility",
+    "trending_down", "sentiment_satisfied", "thumb_up", "thumb_down", "sports_gymnastics", "music_note", "computer", "groups",
+    "health_and_safety", "calendar_clock", "celebration", "edit_calendar", "sort", "error",
 ]
 
 

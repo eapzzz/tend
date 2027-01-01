@@ -11,12 +11,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -26,12 +24,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -89,8 +85,6 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -324,9 +318,10 @@ fun Shell(app: Tend, data: Shown, asked: MutableStateFlow<String?>) {
                         Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Dock(tab, tasksState.week && tab == Tab.PLAN) {
-                            if (it == tab && it == Tab.PLAN) tasksState.week = !tasksState.week
-                            tab = it; ui.stack.clear()
+                        Dock(Tab.entries.map { DockPlace(it.label, if (it == Tab.PLAN && tab == it && tasksState.week) "calendar_view_week" else it.glyph) }, tab.ordinal) { i ->
+                            val to = Tab.entries[i]
+                            if (to == tab && to == Tab.PLAN) tasksState.week = !tasksState.week
+                            tab = to; ui.stack.clear()
                         }
                         Spacer(Modifier.weight(1f))
                         CaptureButton(tasksState.dragging != null, tasksState.overTrash) {
@@ -445,46 +440,6 @@ private fun GrownRoute(route: Route?, home: Boolean, back: Boolean, onBack: () -
             try { held.collect { growth.loosen(); growth.lean(it.progress) }; onBack() } catch (e: CancellationException) { scope.launch { growth.grow() }; throw e }
         }
         Grow(growth) { screen(r) }
-    }
-}
-
-/**
- * The dock: a floating toolbar in the primary container colour. The open place is a pill in the
- * primary colour with a filled icon and its name, which slides out with a little bounce.
- */
-@Composable
-private fun Dock(selected: Tab, week: Boolean, onSelect: (Tab) -> Unit) {
-    val haptics = rememberHaptics()
-    Row(
-        Modifier.height(68.dp).clip(CircleShape).background(Tok.accentContainer).padding(horizontal = 6.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Tab.entries.forEach { t ->
-            val active = t == selected
-            val bg by animateColorAsState(if (active) Tok.accent else Tok.accent.copy(alpha = 0f), Motion.effect(), label = "pill")
-            val tint by animateColorAsState(if (active) Tok.onAccent else Tok.onAccentContainer, Motion.effect(), label = "tint")
-            val fill by animateFloatAsState(if (active) 1f else 0f, Motion.effect(), label = "fill")
-            val source = remember { MutableInteractionSource() }
-            val pressed by source.collectIsPressedAsState()
-            val squash by animateFloatAsState(if (pressed) 0.9f else 1f, Motion.fastSpatial(), label = "squash")
-            Row(
-                Modifier.fillMaxHeight().graphicsLayer { scaleX = squash; scaleY = squash }.clip(CircleShape).background(bg)
-                    .clickable(source, ripple(color = Tok.onAccentContainer), onClickLabel = t.label) { if (!active) haptics.tick(); onSelect(t) }
-                    .semantics { this.selected = active }
-                    .padding(horizontal = 13.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Glyph(if (t == Tab.PLAN && week) "calendar_view_week" else t.glyph, size = 26.dp, tint = tint, fill = fill, weight = if (active) 600 else 500)
-                AnimatedVisibility(
-                    active,
-                    enter = expandHorizontally(Motion.indicator(), expandFrom = Alignment.Start) + fadeIn(tween(160, 60)) + slideInHorizontally(Motion.indicator()) { -it / 3 },
-                    exit = shrinkHorizontally(Motion.spatial(), shrinkTowards = Alignment.Start) + fadeOut(tween(90)),
-                ) {
-                    Text(t.label, style = Ty.tab, color = tint, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp, end = 4.dp))
-                }
-            }
-        }
     }
 }
 

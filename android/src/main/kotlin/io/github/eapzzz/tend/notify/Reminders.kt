@@ -85,7 +85,7 @@ object Reminders {
         val zone = TimeZone.currentSystemDefault()
         val today = LocalDate.now()
         val (entries, shared) = app.repo.planNow(today.minusDays(1), today.plusDays(2))
-        val feed = app.settings.feed.value
+        val feed = app.feed.value
         val plan = (entries.coloured(app.repo.projectsNow()) + feed.blocks(shared.school)).map { it.id to it.value }
         val device = app.settings.ui.value
         val sp = app.getSharedPreferences("reminders", Context.MODE_PRIVATE)

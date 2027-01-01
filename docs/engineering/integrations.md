@@ -100,7 +100,37 @@ be locally scheduled until received.
 Completion and snooze actions must operate on a stable occurrence, tolerate repeated
 delivery, and update the same local data used by the app and widgets.
 
+## Librus, from the phone
+
+Serves the mini-app Szkoła (C58, C59). The chain, from the outside in:
+
+| Part | Where |
+| --- | --- |
+| [librus-synergia](https://github.com/MichalZaniewicz/librus-synergia) and its dependencies, pinned | `android/requirements.txt`, built in by Chaquopy (Python 3.13) |
+| The door: one account, one event loop, JSON in and out, errors reduced to one word | `android/src/main/python/tend_librus.py` |
+| Calls from Kotlin; Python starts with the first one | `android` `school/Librus.kt` |
+| Account, stored diary, news, checks | `android` `school/SchoolBook.kt` |
+| When to check, notifications | `android` `school/SchoolPoll.kt`, `core` `Polling` |
+| Averages, forecasts, attendance budget, test material, what is new, the made-up diary | `core` `tend.core.school`, with tests |
+| Screens | `android` `ui/school/` |
+
+- **Taking a new version of the library:** change it in `requirements.txt`, run
+  `scripts/librus_sample.py` (its header says how), then `./gradlew :core:jvmTest`. The script fills
+  every class of the library and `LibrusShapeTest` reads the result, so a renamed field fails there
+  and not on somebody's phone.
+- A quick check is about ten requests, a full read about 35. A full read happens when the quick one
+  found something, when the owner asks, and every six hours.
+- No text of an exception leaves the Python file: it could hold an address with a session.
+- The rules for averages and forecasts follow the same author's
+  [ha-librus-synergia](https://github.com/MichalZaniewicz/ha-librus-synergia) (MIT).
+- The build needs a Python 3.13 on the computer. When it is not on the path, name it in
+  `local.properties`: `tend.python=/path/to/python3.13`.
+- Excusing absences is left out: the app only shows what waits for it.
+
 ## School and wake-up (Home Assistant)
+
+Only for the web and for a phone not signed in to Librus (C58).
+
 
 `GET /api/day` returns `DayFeed` (`core` `School.kt`): school days with lessons and
 their changes, announced tests, wake-ups by date, a status and the fetch time. The

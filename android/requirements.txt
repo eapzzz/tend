@@ -1,0 +1,13 @@
+# The Librus client and everything it needs, pinned so a build today and a build in a year are the same app.
+# To take a new librus-synergia: change its version, build, look at Szkoła.
+librus-synergia==0.3.36
+aiohttp==3.10.10
+aiohappyeyeballs==2.7.1
+aiosignal==1.4.0
+attrs==26.2.0
+frozenlist==1.8.0
+idna==3.22
+multidict==6.9.1
+propcache==0.5.4
+tzdata==2026.6
+yarl==1.25.1

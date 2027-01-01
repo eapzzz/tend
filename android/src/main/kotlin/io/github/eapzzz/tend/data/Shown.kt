@@ -1,5 +1,7 @@
 package io.github.eapzzz.tend.data
 
+import io.github.eapzzz.tend.school.DemoSchool
+import io.github.eapzzz.tend.school.SchoolSource
 import android.content.Context
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +25,7 @@ class Shown(
     val feed: StateFlow<DayFeed?>,
     val balance: StateFlow<BalanceSnapshot?>,
     val wakes: StateFlow<Map<LocalDate, LocalTime>>,
+    val school: SchoolSource,
     val demo: Boolean = false,
 ) {
     companion object {
@@ -32,7 +35,7 @@ class Shown(
             val repo = Repo(TendDatabase.inMemory(context).records(), scope) {}
             repo.applyRemote(made.records)
             repo.tasks.first { it.isNotEmpty() } // so the first frame is a full day
-            return Shown(repo, MutableStateFlow(made.feed), MutableStateFlow(made.balance), MutableStateFlow(emptyMap()), demo = true)
+            return Shown(repo, MutableStateFlow(made.feed), MutableStateFlow(made.balance), MutableStateFlow(emptyMap()), DemoSchool(scope), demo = true)
         }
     }
 }

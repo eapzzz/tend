@@ -172,7 +172,7 @@ fun SettingsScreen() {
                     GroupSwitch(
                         "Lekcje na osi dnia", shared.school,
                         sub = when {
-                            feed == null || feed?.status == "unconfigured" -> "Blok od pierwszej do ostatniej lekcji z Librusa. Serwer nie zna jeszcze Home Assistanta."
+                            feed == null || feed?.status == "unconfigured" -> "Blok od pierwszej do ostatniej lekcji. Najpierw zaloguj się do Librusa w aplikacji Szkoła."
                             else -> "Blok od pierwszej do ostatniej lekcji, z zastępstwami i odwołanymi. W dni wolne go nie ma."
                         },
                         glyph = "school", iconHue = Hue.of("deepblue"),
@@ -255,6 +255,8 @@ fun SettingsScreen() {
                     GroupRow("Google Sans Flex", sub = "Czcionka, SIL Open Font License 1.1", icon = Icons.Rounded.TextFields, onClick = { license = "Google Sans Flex" to R.raw.ofl_sans_flex })
                     GroupDivider()
                     GroupRow("Material Symbols", sub = "Ikony, Apache License 2.0", icon = Icons.Rounded.TextFields, onClick = { license = "Material Symbols" to R.raw.apache_symbols })
+                    GroupDivider()
+                    GroupRow("Python i librus-synergia", sub = "Połączenie Szkoły z Librusem, MIT i inne", glyph = "school", onClick = { license = "Python i librus-synergia" to R.raw.python_parts })
                 }
                 Spacer(Modifier.height(40.dp))
                 Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))

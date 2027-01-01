@@ -172,6 +172,8 @@ private fun part(p: Float, from: Float, to: Float) = ((p - from) / (to - from)).
 @Composable
 internal fun Grow(g: Growth, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val seed = g.seed
+    // Turning the demo on or off rebuilds everything at once, without closing; the tile must not stay away then.
+    DisposableEffect(g) { onDispose { g.gone() } }
     fun start(): Rect = seed!!.whole.let { val dx = it.width * (1 - g.pressed) / 2; val dy = it.height * (1 - g.pressed) / 2; Rect(it.left + dx, it.top + dy, it.right - dx, it.bottom - dy) }
     fun box(size: Size) = lerp(start(), size.toRect(), g.progress)
     val moving = !g.resting

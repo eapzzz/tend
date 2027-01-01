@@ -198,9 +198,16 @@ fun SchoolSheet(date: LocalDate, onDismiss: () -> Unit) {
             val close = LocalSheetClose.current
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { exams.forEachIndexed { i, x -> ExamRow(x, tasks, segment(i, exams.size), showDate = true, onPlan = close) } }
         }
+        // The phone reads Librus itself when signed in there; otherwise school comes from the server.
+        val own = ui.data.school.account.collectAsStateWithLifecycle().value != null
+        if (own) {
+            val close = LocalSheetClose.current
+            SectionLabel("Więcej")
+            CardGroup { CardRow("school", "Oceny, obecność, wiadomości", glyphTint = SchoolColor, onClick = { close(); ui.openLink("mini/school") }) }
+        }
         feed?.let { f ->
             val age = f.fetchedAt?.let { Dates.relativeTime(it) } ?: "nie wiadomo kiedy"
-            Text(if (f.status == "ok") "Z Librusa przez Home Assistant, sprawdzone $age." else "Serwer nie dosięga teraz Home Assistanta. Ostatni odczyt: $age.", style = Ty.footnote, color = Tok.text3, modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 14.dp))
+            Text(if (own) "Z Librusa, sprawdzone $age." else if (f.status == "ok") "Z Librusa przez Home Assistant, sprawdzone $age." else "Serwer nie dosięga teraz Home Assistanta. Ostatni odczyt: $age.", style = Ty.footnote, color = Tok.text3, modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 14.dp))
         }
     }
 }

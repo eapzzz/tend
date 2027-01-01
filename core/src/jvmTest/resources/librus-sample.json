@@ -1,0 +1,547 @@
+{
+ "everything": {
+  "alert_messages": [
+   {
+    "content": "content text",
+    "has_attachment": true,
+    "id": "id text",
+    "mailbox": "mailbox text",
+    "read_date": "2026-11-18",
+    "receiver_name": "receiver_name text",
+    "send_date": "2026-11-18",
+    "sender_name": "sender_name text",
+    "topic": "topic text"
+   }
+  ],
+  "archived_messages": [
+   {
+    "content": "content text",
+    "has_attachment": true,
+    "id": "id text",
+    "mailbox": "mailbox text",
+    "read_date": "2026-11-18",
+    "receiver_name": "receiver_name text",
+    "send_date": "2026-11-18",
+    "sender_name": "sender_name text",
+    "topic": "topic text"
+   }
+  ],
+  "attendance_types": {
+   "7": {
+    "id": "7",
+    "is_excused_absence": false,
+    "is_presence_kind": true,
+    "name": "name text"
+   }
+  },
+  "attendances": [
+   {
+    "date": "2026-11-18",
+    "id": "7",
+    "lesson_id": "7",
+    "lesson_no": 7,
+    "semester": 7,
+    "type_id": "7"
+   }
+  ],
+  "behaviour_grade_categories": {
+   "7": "behaviour_grade_categories text"
+  },
+  "behaviour_grades": [
+   {
+    "add_date": "2026-11-18",
+    "category_id": "7",
+    "comments": [
+     "comments text"
+    ],
+    "display": "short_name text",
+    "grade_id": "7",
+    "id": "7",
+    "name": null,
+    "semester": 7,
+    "short_name": "short_name text",
+    "teacher_id": "7",
+    "text": "text text",
+    "value": 2.5
+   }
+  ],
+  "classrooms": {
+   "7": "classrooms text"
+  },
+  "descriptive_grades": [
+   {
+    "add_date": "2026-11-18",
+    "category_id": "7",
+    "comment_ids": [
+     7
+    ],
+    "comments": [
+     "comments text"
+    ],
+    "date": "2026-11-18",
+    "id": "7",
+    "requirements": [
+     "requirements text"
+    ],
+    "semester": 7,
+    "skill": "skill text",
+    "skill_id": "7",
+    "source": "source text",
+    "subject_id": "7",
+    "teacher_id": "7",
+    "teacher_lid": "teacher_lid text",
+    "value": "value text"
+   }
+  ],
+  "extra_activities": [
+   {
+    "cancelled": true,
+    "classroom": "classroom text",
+    "date": "2026-11-18",
+    "hour_from": "08:00:00",
+    "hour_to": "08:00:00",
+    "id": "id text",
+    "kind": "kind text",
+    "status": "status text",
+    "teacher": "teacher text",
+    "teacher_account_id": "7",
+    "title": "title text"
+   }
+  ],
+  "failed_sections": [],
+  "free_days": [
+   {
+    "date_from": "2026-11-18",
+    "date_to": "2026-11-18",
+    "id": "7",
+    "lesson_no_from": 7,
+    "lesson_no_to": 7,
+    "name": "name text",
+    "type_id": "7",
+    "whole_day": false
+   }
+  ],
+  "grade_categories": {
+   "7": {
+    "count_to_average": true,
+    "id": "7",
+    "name": "name text",
+    "weight": 2.5
+   }
+  },
+  "grades": [
+   {
+    "add_date": "2026-11-18",
+    "category_id": "7",
+    "comments": [
+     "comments text"
+    ],
+    "id": "7",
+    "improves_id": "7",
+    "is_final": true,
+    "is_final_proposition": true,
+    "is_semester": true,
+    "is_semester_proposition": true,
+    "semester": 7,
+    "subject_id": "7",
+    "teacher_id": "7",
+    "value": "value text"
+   }
+  ],
+  "grading_system": {
+   "count_zero": true,
+   "minus_value": 2.5,
+   "plus_value": 2.5
+  },
+  "homework_assignment_categories": {
+   "7": "homework_assignment_categories text"
+  },
+  "homework_assignments": [
+   {
+    "attachments": [
+     {
+      "filename": "filename text",
+      "id": "id text"
+     }
+    ],
+    "category_id": "7",
+    "date": "2026-11-18",
+    "due_date": "2026-11-18",
+    "id": "7",
+    "lesson_id": "7",
+    "teacher_id": "7",
+    "text": "text text",
+    "topic": "topic text"
+   }
+  ],
+  "homework_categories": {
+   "7": "homework_categories text"
+  },
+  "homeworks": [
+   {
+    "category_id": "7",
+    "content": "content text",
+    "date": "2026-11-18",
+    "id": "7",
+    "subject_id": "7",
+    "time_from": "08:00:00"
+   }
+  ],
+  "justification_messages": [
+   {
+    "content": "content text",
+    "has_attachment": true,
+    "id": "id text",
+    "mailbox": "mailbox text",
+    "read_date": "2026-11-18",
+    "receiver_name": "receiver_name text",
+    "send_date": "2026-11-18",
+    "sender_name": "sender_name text",
+    "topic": "topic text"
+   }
+  ],
+  "justifications": [
+   {
+    "date_from": "2026-11-18",
+    "date_to": "2026-11-18",
+    "has_attachment": true,
+    "id": "7",
+    "is_accepted": false,
+    "is_pending": true,
+    "is_rejected": false,
+    "justified_absences": 7,
+    "lessons": [
+     [
+      "lessons text",
+      7
+     ]
+    ],
+    "message": "message text",
+    "posted": "2026-11-18",
+    "status": "status text",
+    "teachers": [
+     "teachers text"
+    ]
+   }
+  ],
+  "lesson_subjects": {
+   "7": "7"
+  },
+  "lesson_topics": [
+   {
+    "date": "2026-11-18",
+    "id": "id text",
+    "is_trip": true,
+    "lesson_id": "7",
+    "lesson_no": 7,
+    "subject_id": "7",
+    "teacher_id": "7",
+    "topic": "topic text"
+   }
+  ],
+  "library_lendings": [
+   {
+    "author": "author text",
+    "due_date": "2026-11-18",
+    "extendable": true,
+    "id": "id text",
+    "kind": "kind text",
+    "lent_on": "lent_on text",
+    "title": "title text"
+   }
+  ],
+  "lucky_number": {
+   "day": "2026-11-18",
+   "number": 7
+  },
+  "me": {
+   "account_id": "7",
+   "display_name": "first_name text last_name text",
+   "first_name": "first_name text",
+   "last_name": "last_name text"
+  },
+  "messages": [
+   {
+    "content": "content text",
+    "has_attachment": true,
+    "id": "id text",
+    "mailbox": "mailbox text",
+    "read_date": "2026-11-18",
+    "receiver_name": "receiver_name text",
+    "send_date": "2026-11-18",
+    "sender_name": "sender_name text",
+    "topic": "topic text"
+   }
+  ],
+  "messages_available": true,
+  "note_categories": {
+   "7": "note_categories text"
+  },
+  "notes": [
+   {
+    "category_id": "7",
+    "date": "2026-11-18",
+    "id": "7",
+    "positive": 7,
+    "sentiment": "neutral",
+    "teacher_id": "7",
+    "text": "text text"
+   }
+  ],
+  "parent_teacher_conferences": [
+   {
+    "date": "2026-11-18",
+    "id": "7",
+    "teacher_id": "7",
+    "time": "08:00:00",
+    "topic": "topic text"
+   }
+  ],
+  "plan_changes": [
+   {
+    "cancelled": true,
+    "classroom": "classroom text",
+    "date": "2026-11-18",
+    "id": "7",
+    "kind": "cancelled",
+    "lesson_no": 7,
+    "original_classroom": "original_classroom text",
+    "original_date": "2026-11-18",
+    "original_lesson_no": 7,
+    "original_subject_id": "7",
+    "original_teacher_id": "7",
+    "shifted": true,
+    "subject_id": "7",
+    "teacher_id": "7"
+   }
+  ],
+  "point_grades": [
+   {
+    "add_date": "2026-11-18",
+    "category": "category text",
+    "category_id": "7",
+    "comments": [
+     "comments text"
+    ],
+    "counts_to_average": true,
+    "id": "7",
+    "max_points": 2.5,
+    "percentage": 100.0,
+    "points": 2.5,
+    "semester": 7,
+    "subject_id": "7",
+    "teacher_id": "7",
+    "value": "value text",
+    "weight": 2.5
+   }
+  ],
+  "school": {
+   "building_number": "building_number text",
+   "email": "email text",
+   "head_teacher_name": "head_teacher_name text",
+   "name": "name text",
+   "phone_number": "phone_number text",
+   "post_code": "post_code text",
+   "street": "street text",
+   "town": "town text"
+  },
+  "school_class": {
+   "begin_school_year": "begin_school_year text",
+   "display_name": "7symbol text",
+   "end_first_semester": "end_first_semester text",
+   "end_school_year": "end_school_year text",
+   "id": "7",
+   "number": 7,
+   "symbol": "symbol text",
+   "tutor_id": "7"
+  },
+  "school_files": [
+   {
+    "added": "added text",
+    "download_path": "download_path text",
+    "id": "id text",
+    "name": "name text"
+   }
+  ],
+  "school_notices": [
+   {
+    "content": "content text",
+    "creation_date": "2026-11-18",
+    "end_date": "2026-11-18",
+    "id": "id text",
+    "start_date": "2026-11-18",
+    "subject": "subject text",
+    "was_read": true
+   }
+  ],
+  "school_trips": [
+   {
+    "coordinator": "coordinator text",
+    "date_from": "2026-11-18",
+    "date_to": "2026-11-18",
+    "destination": "destination text",
+    "id": "7",
+    "route": "route text",
+    "transport": "transport text"
+   }
+  ],
+  "sent_messages": [
+   {
+    "content": "content text",
+    "has_attachment": true,
+    "id": "id text",
+    "mailbox": "mailbox text",
+    "read_date": "2026-11-18",
+    "receiver_name": "receiver_name text",
+    "send_date": "2026-11-18",
+    "sender_name": "sender_name text",
+    "topic": "topic text"
+   }
+  ],
+  "standing_timetable": [
+   {
+    "classroom": "classroom text",
+    "classroom_id": "7",
+    "date_from": "2026-11-18",
+    "date_to": "2026-11-18",
+    "day_of_week": 7,
+    "id": "7",
+    "lesson_id": "7",
+    "lesson_no": 7,
+    "subject_id": "7"
+   }
+  ],
+  "student_number": 7,
+  "subjects": {
+   "7": "subjects text"
+  },
+  "substitution_messages": [
+   {
+    "content": "content text",
+    "has_attachment": true,
+    "id": "id text",
+    "mailbox": "mailbox text",
+    "read_date": "2026-11-18",
+    "receiver_name": "receiver_name text",
+    "send_date": "2026-11-18",
+    "sender_name": "sender_name text",
+    "topic": "topic text"
+   }
+  ],
+  "teachers": {
+   "7": "teachers text"
+  },
+  "text_grades": [
+   {
+    "add_date": "2026-11-18",
+    "category": "category text",
+    "category_id": "7",
+    "counts_to_average": true,
+    "date": "2026-11-18",
+    "id": "7",
+    "lesson_id": "7",
+    "semester": 7,
+    "subject_id": "7",
+    "teacher_id": "7",
+    "value": "value text"
+   }
+  ],
+  "timetable": {
+   "2026-11-18": [
+    {
+     "classroom_id": "7",
+     "hour_from": "08:00:00",
+     "hour_to": "08:00:00",
+     "is_canceled": true,
+     "is_substitution": true,
+     "lesson_no": 7,
+     "original": {
+      "classroom_id": "7",
+      "date": "2026-11-18",
+      "hour_from": "08:00:00",
+      "hour_to": "08:00:00",
+      "lesson_no": 7,
+      "subject_id": "7",
+      "teacher_id": "7"
+     },
+     "room_changed": false,
+     "subject_id": "7",
+     "substitution_note": "substitution_note text",
+     "teacher_id": "7",
+     "teacher_ids": [
+      7
+     ]
+    }
+   ]
+  },
+  "unread_message_count": 7,
+  "unread_messages_by_mailbox": {
+   "key text": 7
+  }
+ },
+ "letter": {
+  "attachments": [
+   {
+    "filename": "filename text",
+    "id": "id text"
+   }
+  ],
+  "can_withdraw": true,
+  "content": "content text",
+  "id": "id text",
+  "mailbox": "mailbox text",
+  "no_reply": true,
+  "read_date": "2026-11-18",
+  "receivers": [
+   {
+    "group": "group text",
+    "name": "name text",
+    "read_date": "2026-11-18"
+   }
+  ],
+  "send_date": "2026-11-18",
+  "sender_id": "sender_id text",
+  "sender_name": "sender_name text",
+  "topic": "topic text",
+  "withdrawn": true
+ },
+ "recipient": {
+  "account_id": "account_id text",
+  "available": true,
+  "group": "group text",
+  "group_name": "group_name text",
+  "name": "name text",
+  "return_at": "return_at text",
+  "subjects": [
+   "subjects text"
+  ]
+ },
+ "week": {
+  "2026-11-18": [
+   {
+    "classroom_id": "7",
+    "hour_from": "08:00:00",
+    "hour_to": "08:00:00",
+    "is_canceled": true,
+    "is_substitution": true,
+    "lesson_no": 7,
+    "original": {
+     "classroom_id": "7",
+     "date": "2026-11-18",
+     "hour_from": "08:00:00",
+     "hour_to": "08:00:00",
+     "lesson_no": 7,
+     "subject_id": "7",
+     "teacher_id": "7"
+    },
+    "room_changed": false,
+    "subject_id": "7",
+    "substitution_note": "substitution_note text",
+    "teacher_id": "7",
+    "teacher_ids": [
+     7
+    ]
+   }
+  ]
+ }
+}

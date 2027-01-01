@@ -42,7 +42,7 @@ object Widgets {
         val today = LocalDate.now()
         val time = LocalTime.now()
         val (entries, prefs) = app.repo.planNow(today, today)
-        val all = entries.coloured(app.repo.projectsNow()) + app.settings.feed.value.blocks(prefs.school)
+        val all = entries.coloured(app.repo.projectsNow()) + app.feed.value.blocks(prefs.school)
         val byId = all.associateBy { it.id }
         val glance = NextUp.glance(all.map { it.id to it.value }, today.toKotlinLocalDate(), time.hour * 60 + time.minute)
         val ui = app.settings.ui.value
