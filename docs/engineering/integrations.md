@@ -156,19 +156,28 @@ Serves the mini-app Dom (C63–C66). Tend's server has no part in it.
 
 ## The alarm
 
-Serves the mini-app Pobudka (C67–C71). It needs nothing outside the phone; the bed and the lamps come through Dom.
+Serves the mini-app Pobudka (C67–C71, C73–C76). It needs nothing outside the phone; the bed and the lamps come through Dom.
 
 | Part | Where |
 | --- | --- |
 | The week, one day differently, what may be changed when, which sensor can be a bed | `core` `tend.core.wake.WakePlan`, with tests |
 | One alarm from its first second to its last: loud, quiet, watching, over | `core` `tend.core.wake.Ring`, with tests |
+| The night: from when to when, what the lamps do, sleep cycles | `core` `tend.core.wake.Night`, with tests |
 | Setting Android's alarms, what is kept | `android` `wake/Wake.kt`, `wake/WakeReceiver.kt` |
 | The ringing itself: a foreground service asking `Ring` twice a second | `android` `wake/WakeService.kt`, `wake/Voice.kt` |
+| The night itself: hears the bed, sets the lamps, asks after the battery | `android` `wake/DuskService.kt` |
 | The screen over the lock screen, the camera and the tag | `android` `RingActivity.kt`, `ui/wake/` |
 
 - **Two alarms in Android**: `setAlarmClock` for the hour itself, which also keeps the phone from sleeping too deeply
   before it, and an earlier exact one for the lamps and for reaching the bed. A third, moved forward while it
   rings, starts the service again should the process die.
+- **The night** is a foreground service of the kind `connectedDevice`, from its hour until the sunrise. It keeps the phone
+  awake only while something is about to happen (and on a charger, where it costs nothing); otherwise the processor sleeps
+  and Home Assistant's next word on the open connection wakes it. An exact alarm every five minutes (nine in deep sleep)
+  starts it again should Android have ended it or the phone have just come home. Without lamps it runs for a few seconds at
+  21:00, to read the battery of the sensor's device.
+- **Lamps** get one command a second, a percent each, because not every lamp knows transitions. A cloud lamp reports up to
+  ten steps late; further off than that is somebody's hand.
 - **Before the first unlock** only device-protected storage is open. `Wake` and `RingActivity` may use nothing else;
   `Tend.open()` does the rest after the unlock. The chosen sound may be out of reach then, so `Voice` falls back to
   the system's alarm and at last to a beep.

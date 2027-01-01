@@ -98,6 +98,8 @@ object Acts {
         else -> power(t, !t.on)
     }
     fun brightness(t: Thing, percent: Int) = if (percent <= 0) power(t, false) else of(t.id, "turn_on", "brightness_pct" to n(percent.coerceAtMost(100)))
+    /** [percent] of its warmest light, for eyes that were shut a moment ago. */
+    fun glow(t: Thing, percent: Int) = brightness(t, percent).let { if (t.warms && percent > 0) it.copy(data = JsonObject(it.data + ("color_temp_kelvin" to n(t.kelvins.first)))) else it }
     fun warmth(t: Thing, kelvin: Int) = of(t.id, "turn_on", "color_temp_kelvin" to n(kelvin))
     fun colour(t: Thing, hue: Int, saturation: Int) = of(t.id, "turn_on", "hs_color" to JsonArray(listOf(n(hue), n(saturation))))
     fun position(t: Thing, percent: Int) = of(t.id, "set_cover_position", "position" to n(percent.coerceIn(0, 100)))

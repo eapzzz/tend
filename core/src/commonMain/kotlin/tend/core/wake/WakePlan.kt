@@ -59,6 +59,7 @@ data class WakePlan(
     val loud: Int = 80,
     val fadeSec: Int = 30,
     val shake: Boolean = true,
+    val night: Night = Night(),
 ) {
     private fun morning(d: LocalDate) = week.getOrNull(d.dayOfWeek.isoDayNumber - 1)
 

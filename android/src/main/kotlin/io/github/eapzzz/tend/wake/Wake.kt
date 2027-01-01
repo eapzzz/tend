@@ -20,20 +20,26 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
 import tend.core.TendJson
+import tend.core.wake.Dark
+import tend.core.wake.Nap
 import tend.core.wake.Off
+import tend.core.wake.Past
 import tend.core.wake.Ring
 import tend.core.wake.WakePlan
 import tend.core.wake.Why
+import tend.core.wake.dark
 
 /** The alarm as the screens see it: the real one, or the made-up one of the demo. */
 interface WakeSource {
     val plan: StateFlow<WakePlan>
-    /** When a nap ends, or null. */
-    val nap: StateFlow<Long?>
+    val nap: StateFlow<Nap?>
+    /** The last alarms, newest first. */
+    val past: StateFlow<List<Past>>
     /** False when it is too late to make the coming alarm easier. */
     fun keep(next: WakePlan): Boolean
-    fun nap(minutes: Int?)
+    fun nap(nap: Nap?)
     /** The next thing to ring for, and why. */
     fun next(): Pair<Long, Why>?
 }
@@ -50,8 +56,10 @@ class Wake(private val app: Tend) : WakeSource {
 
     private val _plan = MutableStateFlow(stored("plan", WakePlan.serializer()) ?: WakePlan())
     override val plan: StateFlow<WakePlan> = _plan
-    private val _nap = MutableStateFlow(store.getLong("nap", 0).takeIf { it > 0 })
-    override val nap: StateFlow<Long?> = _nap
+    private val _nap = MutableStateFlow(store.getLong("nap", 0).takeIf { it > 0 }?.let { Nap(it, store.getBoolean("pair", false)) })
+    override val nap: StateFlow<Nap?> = _nap
+    private val _past = MutableStateFlow(stored("past", ListSerializer(Past.serializer())).orEmpty())
+    override val past: StateFlow<List<Past>> = _past
     /** The alarm going on now. */
     private val _ring = MutableStateFlow(stored("ring", Ring.serializer()))
     val ring: StateFlow<Ring?> = _ring
@@ -68,13 +76,21 @@ class Wake(private val app: Tend) : WakeSource {
         get() = store.getString("sound", null)?.let(Uri::parse)
         set(v) { store.edit().putString("sound", v?.toString()).apply() }
 
+    /** What a nap begins with. */
+    var gentle: Uri?
+        get() = store.getString("gentle", null)?.let(Uri::parse)
+        set(v) { store.edit().putString("gentle", v?.toString()).apply() }
+
     /** The alarm volume as it was before the ringing; also after the process has died in the middle. */
     var volume: Int?
         get() = store.getInt("volume", -1).takeIf { it >= 0 }
         set(v) { store.edit().apply { if (v == null) remove("volume") else putInt("volume", v) }.commit() }
 
     /** Keeps the processor up from the alarm to the end of the watch: a sleeping phone hears no bed. */
-    val awake: PowerManager.WakeLock by lazy { app.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "tend:wake").apply { setReferenceCounted(false) } }
+    val awake: PowerManager.WakeLock by lazy { lock("tend:wake") }
+    /** The same for the night, which must not cut the alarm's short. */
+    val late: PowerManager.WakeLock by lazy { lock("tend:dusk") }
+    private fun lock(name: String) = app.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, name).apply { setReferenceCounted(false) }
 
     val unlocked get() = app.getSystemService(UserManager::class.java).isUserUnlocked
 
@@ -84,21 +100,24 @@ class Wake(private val app: Tend) : WakeSource {
 
     override fun keep(next: WakePlan): Boolean {
         if (!_plan.value.allows(next, now())) return false
+        // What the phone listens to has changed, so it should listen anew at once.
+        if (_plan.value.let { it.night != next.night || it.bed != next.bed || it.off != next.off }) dusked = 0
         write(next); arm(); return true
     }
 
     private fun write(p: WakePlan) { _plan.value = p; store.edit().putString("plan", TendJson.encodeToString(WakePlan.serializer(), p)).commit() }
 
-    override fun nap(minutes: Int?) {
-        val at = minutes?.let { System.currentTimeMillis() + it * 60_000L }
-        _nap.value = at
-        store.edit().apply { if (at == null) remove("nap") else putLong("nap", at) }.commit()
-        arm()
+    override fun nap(nap: Nap?) { write(nap); arm() }
+
+    private fun write(n: Nap?) {
+        _nap.value = n
+        store.edit().apply { if (n == null) remove("nap").remove("pair") else putLong("nap", n.at).putBoolean("pair", n.pair) }.commit()
     }
 
     /** Both the change and its end reach the disk at once: the process may not live to the next second. */
     fun ring(r: Ring?) {
         if (r == _ring.value) return
+        r?.past(System.currentTimeMillis())?.let { p -> _past.value = (listOf(p) + _past.value).take(20); store.edit().putString("past", TendJson.encodeToString(ListSerializer(Past.serializer()), _past.value)).apply() }
         _ring.value = r?.takeIf { !it.over }
         store.edit().apply { _ring.value.let { if (it == null) remove("ring") else putString("ring", TendJson.encodeToString(Ring.serializer(), it)) } }.commit()
     }
@@ -108,12 +127,13 @@ class Wake(private val app: Tend) : WakeSource {
     private fun event(what: String, id: Int, at: Long = 0) =
         PendingIntent.getBroadcast(app, id, Intent(app, WakeReceiver::class.java).setAction(what).putExtra("at", at), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-    override fun next(): Pair<Long, Why>? = listOfNotNull(_plan.value.next(now())?.let { ms(it) to Why.MORNING }, _nap.value?.let { it to Why.NAP }).minByOrNull { it.first }
+    override fun next(): Pair<Long, Why>? = listOfNotNull(_plan.value.next(now())?.let { ms(it) to Why.MORNING }, _nap.value?.let { it.at to it.why }).minByOrNull { it.first }
 
     /** Tells Android about the next alarm; called after every change and every restart. */
     fun arm() {
         write(_plan.value.tidy(now().date))
-        if ((_nap.value ?: Long.MAX_VALUE) < System.currentTimeMillis() - LATE) { _nap.value = null; store.edit().remove("nap").commit() }
+        if ((_nap.value?.at ?: Long.MAX_VALUE) < System.currentTimeMillis() - LATE) write(null as Nap?)
+        armDusk()
         val next = if (shown) next() else null
         store.edit().putLong("armed", next?.first ?: 0).commit()
         if (next == null) { alarms.cancel(event(RING, 1)); alarms.cancel(event(LEAD, 2)); return }
@@ -123,6 +143,42 @@ class Wake(private val app: Tend) : WakeSource {
         val p = _plan.value
         val lead = maxOf(if (p.off == Off.BED) 60_000L else 0, if (p.lamps.isNotEmpty() && why == Why.MORNING) p.sunriseMin * 60_000L else 0)
         if (lead > 0 && at - lead > System.currentTimeMillis()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at - lead, event(LEAD, 2, at)) else alarms.cancel(event(LEAD, 2))
+    }
+
+    // --- the evening
+
+    /** The night going on, while there is something left to listen for. */
+    fun dusk(): Dark? = (if (shown) _plan.value.dark(now()) else null)?.takeIf { it.from <= now() && (_plan.value.night.lamps.isNotEmpty() || asked != it.from.date.toString()) }
+
+    /** The evening on which the bed was last asked how it is, and the one on which its silence was last told. */
+    var asked: String?
+        get() = store.getString("asked", null)
+        set(v) { store.edit().putString("asked", v).apply() }
+    var mute: String?
+        get() = store.getString("mute", null)
+        set(v) { store.edit().putString("mute", v).apply() }
+
+    /** When the night's service was last started. */
+    private var dusked = 0L
+
+    /** From its hour on the night asks for its service again every few minutes: Android may have ended it, the phone may have come home, and a sleeping one hears no clock of its own. */
+    private fun armDusk() {
+        val night = if (shown) _plan.value.dark(now()) else null
+        val at = when {
+            night == null -> null
+            night.from > now() -> ms(night.from)
+            dusk() != null -> maxOf(System.currentTimeMillis() + 1_000, dusked + 5 * 60_000)
+            else -> _plan.value.dark(night.until)?.let { ms(it.from) }
+        }
+        if (at == null) alarms.cancel(event(DUSK, 8)) else alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, event(DUSK, 8))
+    }
+
+    /** Its hour has come. Before the first unlock there is no key to the house, so it is asked again later. */
+    fun fall() {
+        dusked = System.currentTimeMillis()
+        late.acquire(10_000)
+        if (unlocked && dusk() != null) try { app.startForegroundService(Intent(app, DuskService::class.java)) } catch (e: IllegalStateException) { Log.e(TAG, "Android refused to start the night", e) }
+        armDusk()
     }
 
     /** After a restart: one that was going on goes on, and one the phone slept through rings now, late but before school. */
@@ -146,7 +202,7 @@ class Wake(private val app: Tend) : WakeSource {
     /** The alarm of [at] has begun: it will not be rung twice, and the one after it can be set. */
     fun begun(at: Long) {
         store.edit().putLong("rung", at).commit()
-        _nap.value?.let { if (it <= System.currentTimeMillis() + 1_000) { _nap.value = null; store.edit().remove("nap").commit() } }
+        _nap.value?.let { if (it.at <= System.currentTimeMillis() + 1_000) write(null as Nap?) }
     }
 
     /** The alarm Android knows about, or 0. */
@@ -163,7 +219,7 @@ class Wake(private val app: Tend) : WakeSource {
         val t = local(at)
         val h = "${t.hour}:${t.minute.toString().padStart(2, '0')}"
         val days = (t.date.toEpochDays() - now().date.toEpochDays()).toInt()
-        return if (why == Why.NAP) "Drzemka do $h" else when (days) { 0 -> "Dziś $h"; 1 -> "Jutro $h"; else -> DAYS[t.date.dayOfWeek.ordinal] + " $h" }
+        return if (why != Why.MORNING) "Drzemka do $h" else when (days) { 0 -> "Dziś $h"; 1 -> "Jutro $h"; else -> DAYS[t.date.dayOfWeek.ordinal] + " $h" }
     }
 
     companion object {
@@ -171,6 +227,7 @@ class Wake(private val app: Tend) : WakeSource {
         const val RING = "tend.wake.RING"
         const val LEAD = "tend.wake.LEAD"
         const val AGAIN = "tend.wake.AGAIN"
+        const val DUSK = "tend.wake.DUSK"
         private const val LATE = 30 * 60_000L
         private val DAYS = listOf("Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota", "Niedziela")
 

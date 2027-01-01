@@ -95,6 +95,7 @@
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode" />
         <service android:name=".wake.WakeService" android:directBootAware="true" android:exported="false" android:foregroundServiceType="mediaPlayback|connectedDevice" />
+        <service android:name=".wake.DuskService" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <receiver android:name=".wake.WakeReceiver" android:directBootAware="true" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />

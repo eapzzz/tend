@@ -91,6 +91,7 @@ import io.github.eapzzz.tend.ui.Ty
 import io.github.eapzzz.tend.ui.reducedMotionFlag
 import io.github.eapzzz.tend.ui.rememberHaptics
 import io.github.eapzzz.tend.wake.Wake
+import io.github.eapzzz.tend.wake.WakeService
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -150,7 +151,7 @@ fun RingScreen(wake: Wake, onUnlock: () -> Unit, onGone: () -> Unit) {
                 Burst(bursts, warm, Modifier.requiredSize(420.dp))
             }
             Spacer(Modifier.weight(0.5f))
-            AnimatedContent(title(r, ring, loud) to said(r, ring, loud), transitionSpec = { (fadeIn(tween(260, 90)) + slideInVertically(Motion.spatial()) { it / 3 }) togetherWith (fadeOut(tween(110)) + slideOutVertically(tween(160)) { -it / 4 }) }, label = "words") { (t, s) ->
+            AnimatedContent(title(r, ring, loud) to said(r, ring, loud) + if (loud && r.soft(now)) " Łagodnie tylko do ${hour(r.start + r.gentle)}." else "", transitionSpec = { (fadeIn(tween(260, 90)) + slideInVertically(Motion.spatial()) { it / 3 }) togetherWith (fadeOut(tween(110)) + slideOutVertically(tween(160)) { -it / 4 }) }, label = "words") { (t, s) ->
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(t, style = Ty.headerDate, color = Tok.text, textAlign = TextAlign.Center)
                     Text(s, style = Ty.row, color = Tok.text2, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp, start = 12.dp, end = 12.dp))
@@ -164,9 +165,9 @@ fun RingScreen(wake: Wake, onUnlock: () -> Unit, onGone: () -> Unit) {
 
 private fun title(r: Ring, now: Ring?, loud: Boolean) = when {
     !loud && r.why == Why.TEST && now == null -> "Działa"
-    !loud -> if (r.why == Why.NAP) "I już" else "Dzień dobry"
+    !loud -> if (r.nap) "I już" else "Dzień dobry"
     r.backs > 0 -> "Wracasz do łóżka?"
-    r.why == Why.NAP -> "Koniec drzemki"
+    r.nap -> WakeService.napTitle(r.why)
     r.why == Why.TEST -> "To tylko próba"
     r.off == Off.BED -> "Wstań z łóżka"
     else -> "Pobudka"

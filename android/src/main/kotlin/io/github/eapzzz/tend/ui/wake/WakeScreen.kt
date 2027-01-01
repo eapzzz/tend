@@ -102,24 +102,31 @@ import io.github.eapzzz.tend.ui.mini.StatusShade
 import io.github.eapzzz.tend.ui.mini.card
 import io.github.eapzzz.tend.ui.reducedMotionFlag
 import io.github.eapzzz.tend.ui.rememberHaptics
+import io.github.eapzzz.tend.wake.WakeService
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.datetime.toKotlinLocalDate
 import tend.core.Day
+import tend.core.Pl
+import tend.core.wake.Nap
 import tend.core.wake.Off
 import tend.core.wake.Once
+import tend.core.wake.Past
 import tend.core.wake.WakePlan
 import tend.core.wake.Why
+import tend.core.wake.cycles
 
 val WakeApp = MiniApp(
     id = "wake", title = "Pobudka", glyph = "alarm", base = Color(0xFFE0B020), shape = MaterialShapes.Sunny,
-    words = listOf("pobudka", "budzik", "alarm", "wstawanie", "drzemka", "budzenie", "sen", "nfc", "qr"),
+    words = listOf("pobudka", "budzik", "alarm", "wstawanie", "drzemka", "budzenie", "sen", "dobranoc", "nfc", "qr"),
     line = { it.wake.line() },
     shortcut = "Pobudka",
     pitch = Pitch(
@@ -128,7 +135,7 @@ val WakeApp = MiniApp(
             "alarm" to "Inna godzina na każdy dzień i „jutro inaczej” bez psucia tygodnia",
             "qr_code_scanner" to "Wyłącza go przycisk, kod z łazienki albo tag NFC",
             "bed" to "Z matą w łóżku ucicha, gdy wstaniesz, i wraca, gdy się położysz",
-            "wb_twilight" to "Lampy z Domu rozjaśniają się przed budzikiem",
+            "wb_twilight" to "Lampy z Domu gasną, gdy się kładziesz, i rozjaśniają się przed budzikiem",
         ),
         "Działa od razu, bez internetu. Mata i lampy wymagają Home Assistanta w module Dom.",
     ),
@@ -139,11 +146,12 @@ internal val PL: Locale = Locale.forLanguageTag("pl")
 internal val DAYS = listOf("Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota", "Niedziela")
 internal val SHORT = listOf("Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd")
 private val LONG_DAY = DateTimeFormatter.ofPattern("EEEE, d MMMM", PL)
+private val PAST_DAY = DateTimeFormatter.ofPattern("EEEE d.MM", PL)
 
 internal const val TOO_LATE = "Tuż przed pobudką można ją tylko przyspieszyć."
 
 /** What lies open over the screen. */
-private sealed interface Over { data class Of(val day: Int) : Over; data object Other : Over; data object Code : Over; data object Tag : Over; data object Bed : Over; data object Lamps : Over }
+private sealed interface Over { data class Of(val day: Int) : Over; data object Other : Over; data object Code : Over; data object Tag : Over; data object Bed : Over; data object Lamps : Over; data object Nap : Over; data object Night : Over; data object NightBed : Over }
 
 @Composable
 fun WakeScreen(nav: MiniNav) {
@@ -153,6 +161,7 @@ fun WakeScreen(nav: MiniNav) {
     val haptics = rememberHaptics()
     val plan by source.plan.collectAsStateWithLifecycle()
     val nap by source.nap.collectAsStateWithLifecycle()
+    val past by source.past.collectAsStateWithLifecycle()
     var over by remember { mutableStateOf<Over?>(null) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1_000) } }
@@ -173,12 +182,20 @@ fun WakeScreen(nav: MiniNav) {
                 Spacer(Modifier.height(4.dp))
                 Next(source.next().let { remember(plan, nap, now / 1000) { it } }, plan, now, onOther = { over = Over.Other }) { keep(it) }
                 Trouble(plan)
+                AnimatedVisibility(LocalTime.now().hour.let { it >= 18 || it < 4 }, enter = expandVertically(Motion.spatial()) + fadeIn(), exit = shrinkVertically(Motion.spatial()) + fadeOut()) {
+                    Cycles(source.next()?.first, now) { ms ->
+                        val at = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault())
+                        val date = at.toLocalDate().toKotlinLocalDate()
+                        val p = plan
+                        if (keep(p.copy(once = Once(date, at.hour * 60 + at.minute, p.once?.let { it.date == date && it.easy } == true)))) { haptics.complete(); ui.undoable("Pobudka o ${hour(ms)}, tylko raz") { source.keep(p) } }
+                    }
+                }
                 SectionLabel("Tydzień")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     plan.week.forEachIndexed { i, m -> DayPill(SHORT[i], DAYS[i], m.at, m.on, LocalDate.now().dayOfWeek.ordinal == i, Modifier.weight(1f)) { over = Over.Of(i) } }
                 }
                 SectionLabel("Drzemka")
-                Nap(nap, now) { m -> if (m != null) { haptics.complete(); wanted() }; source.nap(m) }
+                Nap(nap, now, { over = Over.Nap }) { n -> if (n != null) { haptics.complete(); wanted() }; source.nap(n) }
                 SectionLabel("Co ją wyłącza")
                 Ends(plan, ui.data.demo, { keep(plan.copy(off = it)) }) { over = when (it) { Off.CODE -> Over.Code; Off.TAG -> Over.Tag; else -> Over.Bed } }
                 AnimatedVisibility(plan.off == Off.BED, enter = expandVertically(Motion.spatial()) + fadeIn(), exit = shrinkVertically(Motion.spatial()) + fadeOut()) {
@@ -188,11 +205,14 @@ fun WakeScreen(nav: MiniNav) {
                     }
                 }
                 Sounds(plan, { keep(it) }) { over = Over.Lamps }
+                SectionLabel("Wieczorem")
+                Group { GroupRow("Dobranoc", sub = if (plan.night.lamps.isEmpty()) "Lampy gasną, gdy się kładziesz" else "Od ${Day.label(plan.night.from)} lampy gasną, gdy się kładziesz", glyph = "bedtime", iconHue = Hue.of("night")) { if (!ui.data.demo) over = Over.Night } }
                 Spacer(Modifier.height(22.dp))
                 if (!ui.data.demo) {
                     PrimaryButton("Zadzwoń na próbę", glyph = "play_arrow") { ui.app.wake.test(); context.startActivity(RingActivity.intent(context)) }
                     Text("Cicho i od razu. Kończy się dokładnie tak, jak prawdziwa.", style = Ty.footnote, color = Tok.text2, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
                 }
+                Before(past)
                 Spacer(Modifier.height(32.dp))
             }
         }
@@ -203,8 +223,12 @@ fun WakeScreen(nav: MiniNav) {
         Over.Other -> OtherSheet(plan, source.next()?.takeIf { it.second == Why.MORNING }?.first, { over = null }) { keep(it) }
         Over.Code -> CodeSheet({ over = null }) { keep(plan.copy(off = Off.CODE, code = it)) }
         Over.Tag -> TagSheet({ over = null }) { keep(plan.copy(off = Off.TAG, tag = it)) }
-        Over.Bed -> BedSheet(plan, { over = null }) { keep(plan.copy(off = Off.BED, bed = it)) }
+        Over.Bed -> BedSheet(plan, false, { over = null }) { keep(plan.copy(off = Off.BED, bed = it)) }
         Over.Lamps -> LampsSheet(plan, { over = null }) { keep(it) }
+        Over.Nap -> NapSheet({ over = null }) { haptics.complete(); wanted(); source.nap(it) }
+        Over.Night -> NightSheet(plan, { over = null }, { over = Over.NightBed }) { keep(it) }
+        // The night needs the bed; what ends the alarm stays as it was.
+        Over.NightBed -> BedSheet(plan, true, { over = Over.Night }) { keep(plan.copy(bed = it)) }
         null -> {}
     }
 }
@@ -219,13 +243,14 @@ private fun Next(next: Pair<Long, Why>?, plan: WakePlan, now: Long, onOther: () 
     val lit by animateColorAsState(if (at != null) Tones.container(yellow) else Tok.card, Motion.slowEffect(), label = "hero")
     val ink = if (at != null) Tones.onContainer(yellow) else Tok.text
     val turn = if (reducedMotionFlag) 0f else rememberInfiniteTransition(label = "sun").animateFloat(0f, 360f, infiniteRepeatable(tween(90_000, easing = LinearEasing)), label = "turn").value
-    val once = plan.once
+    // One that has rung already has nothing left to take back.
+    val once = plan.once?.takeIf { o -> o.at == null || java.time.LocalDate.of(o.date.year, o.date.month.ordinal + 1, o.date.day).atTime(o.at!! / 60, o.at!! % 60).atZone(zone).toInstant().toEpochMilli() > now }
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(lit)) {
         Box(Modifier.matchParentSize().wrapContentSize(Alignment.TopEnd, unbounded = true).offset(54.dp, (-54).dp).size(230.dp).graphicsLayer { rotationZ = turn; alpha = if (at != null) 0.22f else 0.06f }.clip(MaterialShapes.Sunny.toShape()).background(yellow))
         Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 18.dp)) {
             val title = when {
                 at == null -> "Nic nie zadzwoni"
-                next.second == Why.NAP -> "Koniec drzemki"
+                next.second != Why.MORNING -> WakeService.napTitle(next.second)
                 else -> when (ChronoUnit.DAYS.between(LocalDate.now(), at.toLocalDate()).toInt()) { 0 -> "Dziś"; 1 -> "Jutro"; else -> null }?.let { "$it, ${at.format(LONG_DAY)}" } ?: at.format(LONG_DAY).replaceFirstChar { it.uppercase() }
             }
             Text(title, style = Ty.chip, color = ink)
@@ -296,10 +321,61 @@ private fun DayPill(short: String, name: String, at: Int, on: Boolean, today: Bo
 }
 
 @Composable
-private fun Nap(nap: Long?, now: Long, onNap: (Int?) -> Unit) {
+private fun Nap(nap: Nap?, now: Long, onOther: () -> Unit, onNap: (Nap?) -> Unit) {
     AnimatedContent(nap, transitionSpec = { (fadeIn(tween(220, 70)) + slideInVertically(Motion.spatial()) { it / 5 }) togetherWith fadeOut(tween(110)) using SizeTransform(clip = false) }, label = "nap") { until ->
-        if (until == null) Choices(listOf(20 to "20 min", 45 to "45 min", 90 to "1,5 godz."), null, onNap)
-        else Group { GroupRow("Do ${hour(until)}", sub = "Jeszcze ${left(until - now)}", glyph = "hotel", iconHue = Hue.of("night"), chevron = false, trailing = { Pill("Odwołaj") { onNap(null) } }) }
+        if (until == null) Choices(listOf(20 to "20 min", 45 to "45 min", 90 to "1,5 godz.", 0 to "Inna"), null) { if (it == 0) onOther() else onNap(Nap(System.currentTimeMillis() + it * 60_000L)) }
+        else Group { GroupRow("Do ${hour(until.at)}", sub = "Jeszcze ${left(until.at - now)}" + if (until.pair) " · we dwoje" else "", glyph = "hotel", iconHue = Hue.of("night"), chevron = false, trailing = { Pill("Odwołaj") { onNap(null) } }) }
+    }
+}
+
+/** In the evening: where whole sleep cycles end for whoever goes to sleep now. */
+@Composable
+private fun Cycles(next: Long?, now: Long, onPick: (Long) -> Unit) {
+    val haptics = rememberHaptics()
+    val yellow = Tok.palette("yellow")
+    val perRow = if (LocalDensity.current.fontScale >= 1.3f) 2 else 4
+    Column {
+        SectionLabel("Jeśli zaśniesz za 5 minut")
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { cycles(kotlin.time.Instant.fromEpochMilliseconds(now / 60_000 * 60_000)).chunked(perRow).forEach { row -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            row.forEach { (n, t) ->
+                val ms = t.toEpochMilliseconds()
+                val on = next != null && abs(next - ms) < 2 * 60_000
+                val bg by animateColorAsState(if (on) Tones.container(yellow) else Tok.card, Motion.effect(), label = "cycle")
+                val r by animateDpAsState(if (on) 28.dp else 16.dp, Motion.fastSpatial(), label = "cycleShape")
+                val ink = if (on) Tones.onContainer(yellow) else Tok.text
+                val sleep = "${n * 3 / 2}${if (n % 2 == 0) "" else ",5"} godz."
+                Column(
+                    Modifier.weight(1f).height(72.dp).clearAndSetSemantics { role = Role.Button; selected = on; contentDescription = "Obudź o ${hour(ms)}, $sleep snu"; onClick { onPick(ms); true } }.card(bg, RoundedCornerShape(r)) { haptics.tick(); onPick(ms) },
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(hour(ms), style = Ty.rowStrong, color = ink, maxLines = 1, softWrap = false)
+                    Text(sleep, style = Ty.footnote, color = if (on) ink else Tok.text2, maxLines = 1, softWrap = false)
+                }
+            }
+        } } }
+        Text("Koniec pełnego cyklu snu, więc wstaje się lżej.", style = Ty.footnote, color = Tok.text2, modifier = Modifier.padding(top = 8.dp, start = 8.dp))
+    }
+}
+
+/** How the last mornings went. */
+@Composable
+private fun Before(past: List<Past>) {
+    if (past.isEmpty()) return
+    SectionLabel("Ostatnie pobudki")
+    Group {
+        past.take(5).forEachIndexed { i, p ->
+            if (i > 0) GroupDivider()
+            val day = Instant.ofEpochMilli(p.at).atZone(ZoneId.systemDefault()).toLocalDate()
+            val name = when (ChronoUnit.DAYS.between(day, LocalDate.now()).toInt()) { 0 -> "Dziś"; 1 -> "Wczoraj"; else -> day.format(PAST_DAY).replaceFirstChar { it.uppercase() } }
+            val up = p.up
+            val how = when {
+                up == null -> "Nikt nie wyłączył"
+                up <= p.at -> "Łóżko było już puste"
+                up - p.at < 60_000 -> "Cisza od razu"
+                else -> "Cisza po ${left(up - p.at - 59_999)}"
+            }
+            GroupRow("$name, ${hour(p.at)}", sub = how + if (p.backs > 0) " · ${p.backs} ${Pl.plural(p.backs.toLong(), "powrót", "powroty", "powrotów")} do łóżka" else "", glyph = if (p.why == Why.MORNING) "alarm" else "hotel", iconHue = Hue.of(if (p.why == Why.MORNING) "marigold" else "night"), chevron = false)
+        }
     }
 }
 
@@ -309,7 +385,7 @@ internal fun Choices(all: List<Pair<Int, String>>, chosen: Int?, onPick: (Int) -
     val haptics = rememberHaptics()
     // Large letters take more rows, not half a word.
     val big = LocalDensity.current.fontScale >= 1.3f
-    val perRow = when { !big -> all.size; all.size > 3 -> 3; all.any { it.second.length > 9 } -> 2; else -> all.size }
+    val perRow = when { !big -> all.size; all.size == 4 -> 2; all.size > 3 -> 3; all.any { it.second.length > 9 } -> 2; else -> all.size }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { all.chunked(perRow).forEach { row -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         row.forEach { (v, label) ->
             val on = v == chosen
@@ -357,25 +433,32 @@ private fun End(glyph: String, title: String, sub: String, on: Boolean, modifier
     }
 }
 
+/** A sound of the phone's own. [unset] says what plays until one is chosen. */
 @Composable
-private fun Sounds(plan: WakePlan, onKeep: (WakePlan) -> Unit, onLamps: () -> Unit) {
+internal fun SoundRow(label: String, unset: String?, get: () -> Uri?, onPick: (Uri?) -> Unit) {
     val ui = LocalUi.current
     val context = LocalContext.current
     var heard by remember { mutableIntStateOf(0) }
-    val sound = remember(heard) { if (ui.data.demo) null else ui.app.wake.sound }
-    val name = remember(heard) { runCatching { RingtoneManager.getRingtone(context, sound ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)).getTitle(context) }.getOrNull() }
+    val sound = remember(heard) { if (ui.data.demo) null else get() }
+    val name = remember(heard) { if (sound == null && unset != null) unset else runCatching { RingtoneManager.getRingtone(context, sound ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)).getTitle(context) }.getOrNull() }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        if (r.resultCode == Activity.RESULT_OK) { ui.app.wake.sound = androidx.core.content.IntentCompat.getParcelableExtra(r.data!!, RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java); heard++ }
+        if (r.resultCode == Activity.RESULT_OK) { onPick(androidx.core.content.IntentCompat.getParcelableExtra(r.data!!, RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)); heard++ }
     }
+    GroupRow(label, sub = name ?: "Domyślny dźwięk budzika", glyph = "music_note", iconHue = Hue.of("sky")) {
+        if (!ui.data.demo) pick.launch(Intent(RingtoneManager.ACTION_RINGTONE_PICKER).putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM).putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false).putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true).putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, sound ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)))
+    }
+}
+
+@Composable
+private fun Sounds(plan: WakePlan, onKeep: (WakePlan) -> Unit, onLamps: () -> Unit) {
+    val ui = LocalUi.current
     SectionLabel("Jak dzwoni")
     FatSlider(plan.loud / 100f, "Głośność", "${plan.loud}%", Tok.accent, glyph = "volume_up") { onKeep(plan.copy(loud = (it * 20).roundToInt().coerceAtLeast(2) * 5)) }
     Spacer(Modifier.height(10.dp))
     Choices(listOf(0 to "Od razu", 30 to "Narasta 30 s", 60 to "Narasta 60 s"), plan.fadeSec) { onKeep(plan.copy(fadeSec = it)) }
     Spacer(Modifier.height(10.dp))
     Group {
-        GroupRow("Dźwięk", sub = name ?: "Domyślny dźwięk budzika", glyph = "music_note", iconHue = Hue.of("sky")) {
-            if (!ui.data.demo) pick.launch(Intent(RingtoneManager.ACTION_RINGTONE_PICKER).putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM).putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false).putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true).putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, sound ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)))
-        }
+        SoundRow("Dźwięk", null, { ui.app.wake.sound }) { ui.app.wake.sound = it }
         GroupDivider()
         GroupSwitch("Wibracje", plan.shake, glyph = "vibration", iconHue = Hue.of("periwinkle")) { onKeep(plan.copy(shake = it)) }
         GroupDivider()

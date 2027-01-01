@@ -83,6 +83,10 @@ class WakeTest {
         base = 0
         r = Ring.begin(1_000_000, bed, Why.MORNING, false, true, true).after(299_000, true)
         assertFalse(r.yields(r.start + 299_000)); assertTrue(r.yields(r.start + 300_000))
+        // A mat that keeps changing its number is well: whoever lies on it has to get up.
+        var alive = Ring.begin(1_000_000, bed, Why.MORNING, false, true, true)
+        for (t in 1..1_200) alive = alive.step(alive.start + t * 1_000L, true, "${850 + t / 100 % 2}")
+        assertFalse(alive.yields(alive.start + 1_200_000)); assertTrue(alive.yields(alive.start + 1_500_000))
         // Nobody reacts for an hour.
         assertTrue(r.step(r.start + Ring.LIMIT, true).over)
         assertFalse(r.step(r.start - 60_000, true).over); assertTrue(r.step(r.start - 86_400_000, true).over)

@@ -87,8 +87,10 @@ import kotlinx.coroutines.delay
 import kotlinx.datetime.toKotlinLocalDate
 import tend.core.home.Kind
 import tend.core.home.Thing
+import tend.core.home.shines
 import tend.core.wake.BedSensor
 import tend.core.wake.Morning
+import tend.core.wake.Nap
 import tend.core.wake.Off
 import tend.core.wake.Once
 import tend.core.wake.WakePlan
@@ -220,13 +222,13 @@ internal fun TagSheet(onDismiss: () -> Unit, onTag: (String) -> Boolean) = Float
 
 /** Which sensor is the bed, and for one that speaks in numbers, from which number on it means a person. */
 @Composable
-internal fun BedSheet(plan: WakePlan, onDismiss: () -> Unit, onBed: (BedSensor) -> Boolean) = FloatingSheet(onDismiss) {
+internal fun BedSheet(plan: WakePlan, night: Boolean, onDismiss: () -> Unit, onBed: (BedSensor) -> Boolean) = FloatingSheet(onDismiss) {
     val ui = LocalUi.current
     val close = LocalSheetClose.current
     val haptics = rememberHaptics()
     val home = ui.app.home
     val house by home.house.collectAsStateWithLifecycle()
-    Top("Łóżko, które ją wyłącza", "Dzwoni, póki leżysz. Ucicha dwie sekundy po wstaniu.")
+    if (night) Top("Twoje łóżko", "Po nim poznam, że się kładziesz albo wstajesz.") else Top("Łóżko, które ją wyłącza", "Dzwoni, póki leżysz. Ucicha dwie sekundy po wstaniu.")
     Spacer(Modifier.height(16.dp))
     if (house == null) {
         Text("Potrzebna mata albo czujnik obecności w Home Assistant. Najpierw połącz z nim Dom.", style = Ty.row, color = Tok.text2, modifier = Modifier.padding(horizontal = 6.dp))
@@ -242,7 +244,9 @@ internal fun BedSheet(plan: WakePlan, onDismiss: () -> Unit, onBed: (BedSensor) 
     LaunchedEffect(Unit) { home.watch() }
     val things by home.things.collectAsStateWithLifecycle()
     val line by home.line.collectAsStateWithLifecycle()
-    DisposableEffect(chosen?.id) { home.also.value = setOfNotNull(chosen?.id); onDispose { home.also.value = emptySet() } }
+    DisposableEffect(chosen?.id) { home.also("sheet", setOfNotNull(chosen?.id)); onDispose { home.also("sheet", emptySet()) } }
+    var battery by remember(chosen?.id) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(chosen?.id) { chosen?.let { battery = try { home.battery(it.id) } catch (e: HomeError) { null } } }
     val bed = chosen
     when {
         bed != null -> {
@@ -253,7 +257,7 @@ internal fun BedSheet(plan: WakePlan, onDismiss: () -> Unit, onBed: (BedSensor) 
                 Box(Modifier.size(56.dp).clip(if (says == true) MaterialShapes.Cookie9Sided.toShape() else CircleShape).background(if (says == true) Tok.accent else Tok.control), contentAlignment = Alignment.Center) { Glyph(if (says == true) "hotel" else "bed", size = 30.dp, tint = if (says == true) Tok.onAccent else Tok.text) }
                 Column(Modifier.weight(1f).padding(start = 16.dp)) {
                     Text(when (says) { true -> "Ktoś leży"; false -> "Łóżko puste"; null -> "Czujnik milczy" }, style = Ty.taskTitle, color = Tok.text)
-                    Text(listOfNotNull(bed.name, value?.takeIf { bed.over != null }?.let { "teraz ${it.roundToInt()}" }).joinToString(" · "), style = Ty.meta, color = Tok.text2)
+                    Text(listOfNotNull(bed.name, value?.takeIf { bed.over != null }?.let { "teraz ${it.roundToInt()}" }, battery?.let { "bateria $it%" }).joinToString(" · "), style = Ty.meta, color = Tok.text2)
                 }
             }
             if (bed.over != null) {
@@ -313,3 +317,77 @@ internal fun LampsSheet(plan: WakePlan, onDismiss: () -> Unit, onKeep: (WakePlan
     Spacer(Modifier.height(8.dp))
     Text("Lampy, która już się świeci albo którą ruszysz w trakcie, nie dotykam.", style = Ty.footnote, color = Tok.text3, modifier = Modifier.padding(6.dp))
 }
+
+/** A nap until any hour within twelve. */
+@Composable
+internal fun NapSheet(onDismiss: () -> Unit, onNap: (Nap) -> Unit) = FloatingSheet(onDismiss, scroll = false) {
+    val ui = LocalUi.current
+    val close = LocalSheetClose.current
+    var now by remember { mutableStateOf(java.time.ZonedDateTime.now()) }
+    LaunchedEffect(Unit) { while (true) { delay(1_000); now = java.time.ZonedDateTime.now() } }
+    var at by remember { mutableIntStateOf((now.hour * 60 + now.minute + 64) / 5 * 5 % (24 * 60)) }
+    var pair by remember { mutableStateOf(false) }
+    val end = now.toLocalDate().atTime(at / 60, at % 60).atZone(now.zone).let { if (it > now) it else it.toLocalDate().plusDays(1).atTime(at / 60, at % 60).atZone(now.zone) }
+    val long = end.toInstant().toEpochMilli() - now.toInstant().toEpochMilli()
+    Top("Drzemka", "Najpierw dzwoni łagodnie, a po ${if (pair) 5 else 10} minutach na całego.")
+    Spacer(Modifier.height(10.dp))
+    TimeWheel(at, 0) { at = it }
+    Spacer(Modifier.height(16.dp))
+    Group {
+        GroupSwitch("We dwoje", pair, sub = "Łagodna część trwa 5 minut zamiast 10", glyph = "favorite", iconHue = Hue.of("rose")) { pair = it }
+        GroupDivider()
+        SoundRow("Łagodny dźwięk", "Ten sam co rano, tylko ciszej", { ui.app.wake.gentle }) { ui.app.wake.gentle = it }
+    }
+    Spacer(Modifier.height(20.dp))
+    val far = long > 12 * 3_600_000L
+    PrimaryButton(if (far) "Najwyżej 12 godzin" else "Śpij ${left(long)}", enabled = !far, glyph = "hotel") { onNap(Nap(end.toInstant().toEpochMilli(), pair)); close() }
+}
+
+/** Which lamps go out as somebody lies down, from when on, and what is left for whoever gets up at night. */
+@Composable
+internal fun NightSheet(plan: WakePlan, onDismiss: () -> Unit, onBed: () -> Unit, onKeep: (WakePlan) -> Boolean) = FloatingSheet(onDismiss) {
+    val ui = LocalUi.current
+    val close = LocalSheetClose.current
+    val home = ui.app.home
+    val house by home.house.collectAsStateWithLifecycle()
+    val picks by home.picks.collectAsStateWithLifecycle()
+    val things by home.things.collectAsStateWithLifecycle()
+    LaunchedEffect(house) { if (house != null) home.watch() }
+    val night = plan.night
+    fun put(n: tend.core.wake.Night) = onKeep(plan.copy(night = n))
+    Top("Dobranoc", "Kładziesz się, a lampy powoli gasną. Wstajesz w nocy, a zapala się nikłe światło.")
+    Spacer(Modifier.height(16.dp))
+    val lamps = picks.mapNotNull { p -> things[p.id]?.takeIf { it.shines || it.kind == Kind.SWITCH || p.id in night.lamps }?.let { p to it } }.sortedByDescending { (_, t) -> t.dims }
+    if (house == null || lamps.isEmpty()) {
+        Text(if (house == null) "Lampy i łóżko bierze z Domu, więc najpierw połącz go z Home Assistantem." else "W Domu nie masz pod ręką żadnej lampy. Dodaj ją tam, a pojawi się tutaj.", style = Ty.row, color = Tok.text2, modifier = Modifier.padding(horizontal = 6.dp))
+        Spacer(Modifier.height(18.dp))
+        PrimaryButton("Otwórz Dom", glyph = "home") { close(); ui.openLink("mini/home") }
+        return@FloatingSheet
+    }
+    if (plan.bed == null) {
+        Text("O tym, że leżysz, mówi mata albo czujnik obecności w łóżku.", style = Ty.row, color = Tok.text2, modifier = Modifier.padding(horizontal = 6.dp))
+        Spacer(Modifier.height(18.dp))
+        PrimaryButton("Wybierz czujnik łóżka", glyph = "bed") { onBed() }
+        return@FloatingSheet
+    }
+    Group {
+        lamps.forEachIndexed { i, (p, t) ->
+            if (i > 0) GroupDivider()
+            GroupSwitch(p.name ?: t.name, p.id in night.lamps, sub = if (t.dims) null else "Bez przyciemniania, zgaśnie w połowie", glyph = "lightbulb", iconHue = Hue.of("marigold")) { on -> put(night.copy(lamps = if (on) night.lamps + p.id else night.lamps - p.id)) }
+        }
+    }
+    // 18:00 to 3:00, a quarter at a time.
+    fun hourAt(v: Float) = (EVE + (v * LATEST / 15).roundToInt() * 15) % (24 * 60)
+    var held by remember { mutableStateOf<Float?>(null) }
+    val from = tend.core.Day.label(held?.let(::hourAt) ?: night.from)
+    SectionLabel("Od $from")
+    FatSlider(((night.from - EVE + 24 * 60) % (24 * 60)) / LATEST, "Od godziny", from, Tok.accent, glyph = "bedtime", onMove = { held = it }) { v -> put(night.copy(from = hourAt(v))) }
+    SectionLabel("Gdy wstaniesz w nocy")
+    Choices(listOf(0 to "Ciemno", 1 to "1%", 10 to "10%", 25 to "25%"), night.glow) { put(night.copy(glow = it)) }
+    Spacer(Modifier.height(10.dp))
+    Text("Gasną o procent na sekundę, aż do wschodu słońca albo budzika. Lampy, którą ruszysz w trakcie, nie dotykam. Telefon musi być w domowej sieci.", style = Ty.footnote, color = Tok.text2, modifier = Modifier.padding(horizontal = 6.dp))
+    Second("Zmień czujnik łóżka") { onBed() }
+}
+
+private const val EVE = 18 * 60
+private const val LATEST = 9 * 60f

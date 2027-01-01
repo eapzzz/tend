@@ -26,16 +26,19 @@ class Voice(private val context: Context, private val wake: Wake) {
     private var share = 1f
     private var gain = 0f
     var on = false; private set
+    /** The gentle sound of a nap is playing. */
+    var soft = false; private set
 
     /** [loud] 1–100 of what the phone can do. */
-    fun start(loud: Int, shake: Boolean) {
+    fun start(loud: Int, shake: Boolean, soft: Boolean) {
         if (on) return
         on = true
+        this.soft = soft
         if (wake.volume == null) wake.volume = audio.getStreamVolume(AudioManager.STREAM_ALARM)
         level(loud)
         audio.requestAudioFocus(focus)
-        play(listOfNotNull(wake.sound.takeIf { wake.unlocked }, RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_ALARM), RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)).distinct())
-        if (shake) shaker.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 600, 500), 0), VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+        play(listOfNotNull(wake.gentle.takeIf { soft && wake.unlocked }, wake.sound.takeIf { wake.unlocked }, RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_ALARM), RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)).distinct())
+        if (shake && !soft) shaker.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 600, 500), 0), VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
     }
 
     private fun play(sounds: List<android.net.Uri>) {

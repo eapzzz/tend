@@ -146,11 +146,18 @@ updated in the middle, before the first unlock after a restart, a nap, skipping,
 volume keys, back, home and power, the five-minute way out, the volume given back, a bed in a throwaway Home Assistant (up, back, the house going down
 and returning, an empty bed, the end of the watch), a lamp rising, the module put away, the copy, demo, text at 150 %. Android 17's local network
 permission for Dom was checked there too. Unverified: NFC (no emulation), the Pixel, a real bar code on a real tube, a whole night.
-Pobudka does not yet do all that Daybreak does; the owner wants that, the list is in the [roadmap](../ROADMAP.md).
 Then Wpłatomaty without a server (C72, "Without a server" in [integrations](engineering/integrations.md#cash-deposit-machines)): the readers
 of the lists moved from `server` to `core` `src/jvmMain` and the server's `Cash` keeps only what a server does. Both sides read the live pages of
 2027-01-01 to the same 14 374 entries. Checked on the emulator with live lists: the first opening in two cities, no network with and without a list,
 OpenStreetMap refusing, connecting a server and leaving it. Unverified: the Pixel, mobile data. The homelab's server needs no update for 0.13.
+0.14 (2027-01-01), same branch: Pobudka now does all that Daybreak does (C73–C76, parts in [integrations](engineering/integrations.md#the-alarm)):
+`core` `tend.core.wake.Night`, `android` `wake/DuskService.kt`, `NapSheet` and `NightSheet`. `HomeHub.also(who, ids)` replaces the one shared set, because the
+alarm, the night and a sheet may now follow a sensor at once. Checked on the emulator with a made-up mat, lamp and battery in a throwaway Home Assistant:
+the night beginning with the app closed, lying down, up midway, turning over, up at night, a hand on the lamp, the process killed, the house going down
+and returning, the deepest sleep on battery, the hand-over to the sunrise and the alarm, a low battery, a silent mat, an evening without lamps, a nap for
+two from gentle to loud, text at 150 %. The release build was put over 0.13 on Android 17: the alarm, the mat, a running nap and the sign-in
+stayed, a lamp that only switches went out halfway, and an alarm rang, stopped on getting up and came back in bed. Unverified: the owner's mat and his cloud lamp, a real phone that stops its processor, a whole night.
+Two alarm clocks on one bed both act, so Daybreak's own dobranoc and this one should not be on together.
 
 ## Facts to preserve
 

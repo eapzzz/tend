@@ -16,6 +16,7 @@ class WakeReceiver : BroadcastReceiver() {
                 wake.awake.acquire(30_000)
                 try { context.startForegroundService(WakeService.intent(context, what, intent.getLongExtra("at", 0))) } catch (e: IllegalStateException) { Log.e(Wake.TAG, "Android refused to start the alarm", e) }
             }
+            Wake.DUSK -> wake.fall()
             WakeService.STOP -> wake.ring.value?.let { if (it.yields(System.currentTimeMillis())) wake.solve() }
             Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> wake.restore()
             else -> wake.arm()

@@ -7,6 +7,7 @@ import io.github.eapzzz.tend.Tend
 import io.github.eapzzz.tend.data.Secrets
 import io.github.eapzzz.tend.widget.HomeWidget
 import androidx.glance.appwidget.updateAll
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -116,8 +117,9 @@ class HomeHub(private val app: Tend) : HomeSource {
     private fun shown(real: Map<String, Thing>, hoped: Map<String, Thing>) = (if (Room.of(real) != null) Room.routines.associate { it.first.id to it.first } else emptyMap()) + real + hoped
     override val things: StateFlow<Map<String, Thing>> = combine(real, hoped, ::shown).stateIn(app.scope, SharingStarted.Eagerly, shown(real.value, emptyMap()))
 
-    /** Followed although it is not at hand: what Pobudka asks the house about. */
-    val also = MutableStateFlow<Set<String>>(emptySet())
+    /** Followed although it is not at hand, by who asked: the alarm, the night and a sheet may ask at once. */
+    private val also = MutableStateFlow<Map<String, Set<String>>>(emptyMap())
+    fun also(who: String, ids: Set<String>) = also.update { if (ids.isEmpty()) it - who else it + (who to ids) }
 
     private val watchers = MutableStateFlow(0)
     private val link = MutableStateFlow<Hass.Link?>(null)
@@ -195,7 +197,7 @@ class HomeHub(private val app: Tend) : HomeSource {
 
     private suspend fun follow(l: Hass.Link, onFirst: () -> Unit) {
         var last: Int? = null
-        combine(_picks, also) { p, more -> p.map { it.id }.filterNot(Room::isRoutine).toSet() + Room.STATE + more }.distinctUntilChanged().collect { ids ->
+        combine(_picks, also) { p, more -> p.map { it.id }.filterNot(Room::isRoutine).toSet() + Room.STATE + more.values.flatten() }.distinctUntilChanged().collect { ids ->
             var fresh = true
             val now = l.follow("subscribe_entities", "entity_ids" to JsonArray(ids.map(::JsonPrimitive))) { e ->
                 take(tend.core.home.Flow.apply(if (fresh) emptyMap() else real.value, e))
@@ -272,23 +274,29 @@ class HomeHub(private val app: Tend) : HomeSource {
     /** Whether the phone is in the same network as the house. */
     suspend fun near(): Boolean = Hass.find(_house.value?.ways.orEmpty().filter { Address.near(Address.host(it)) }) != null
 
-    /** Sensors that could tell whether somebody lies in bed, the likeliest first. */
-    suspend fun beds(): List<Thing> = coroutineScope {
+    /** A question to the whole house, on a line of its own if there is none yet. */
+    private suspend fun <T> online(ask: suspend (Hass.Link) -> T): T = coroutineScope {
         val watching = launch { watch() }
-        try {
-            val l = withTimeoutOrNull(10_000) { link.first { it != null } } ?: throw HomeError("unreachable")
-            (l.ask("get_states") as? JsonArray).orEmpty().mapNotNull { e -> (e as? JsonObject)?.let { o -> Thing(o.text("entity_id") ?: return@mapNotNull null, o.text("state").orEmpty(), o.sub("attributes") ?: JsonObject(emptyMap())) } }.beds()
-        } finally { watching.cancel() }
+        try { ask(withTimeoutOrNull(10_000) { link.first { it != null } } ?: throw HomeError("unreachable")) } finally { watching.cancel() }
+    }
+    private suspend fun Hass.Link.states() = (ask("get_states") as? JsonArray).orEmpty().mapNotNull { e -> (e as? JsonObject)?.let { o -> Thing(o.text("entity_id") ?: return@mapNotNull null, o.text("state").orEmpty(), o.sub("attributes") ?: JsonObject(emptyMap())) } }
+    /** A list some houses do not give to everybody. */
+    private suspend fun Hass.Link.table(type: String) = runCatching { ask(type) }.getOrElse { if (it is CancellationException) throw it; null }
+
+    /** Sensors that could tell whether somebody lies in bed, the likeliest first. */
+    suspend fun beds(): List<Thing> = online { it.states().beds() }
+
+    /** How full the battery of the device behind [id] is, in percent; null when it has none or does not say. */
+    suspend fun battery(id: String): Int? = online { l ->
+        val known = ((l.table("config/entity_registry/list_for_display") as? JsonObject)?.get("entities") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+        val device = known.firstOrNull { it.text("ei") == id }?.text("di") ?: return@online null
+        val its = known.filter { it.text("di") == device }.mapNotNullTo(HashSet()) { it.text("ei") }
+        l.states().firstOrNull { it.id in its && it.domain == "sensor" && it.text("device_class") == "battery" }?.state?.toDoubleOrNull()?.roundToInt()
     }
 
-    override suspend fun search(): List<Found> = coroutineScope {
-        val watching = launch { watch() }
-        try {
-            val l = withTimeoutOrNull(10_000) { link.first { it != null } } ?: throw HomeError("unreachable")
-            suspend fun table(type: String) = runCatching { l.ask(type) }.getOrElse { if (it is CancellationException) throw it; null }
-            val states = (l.ask("get_states") as? JsonArray).orEmpty().mapNotNull { e -> (e as? JsonObject)?.let { o -> Thing(o.text("entity_id") ?: return@mapNotNull null, o.text("state").orEmpty(), o.sub("attributes") ?: JsonObject(emptyMap())) } }
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Census.of(states, table("config/entity_registry/list_for_display") as? JsonObject, table("config/device_registry/list") as? JsonArray, table("config/area_registry/list") as? JsonArray) }
-        } finally { watching.cancel() }
+    override suspend fun search(): List<Found> = online { l ->
+        val states = l.states()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Census.of(states, l.table("config/entity_registry/list_for_display") as? JsonObject, l.table("config/device_registry/list") as? JsonArray, l.table("config/area_registry/list") as? JsonArray) }
     }
 
     override fun keep(picks: List<Pick>) { _picks.value = picks; store.edit().putString("picks", TendJson.encodeToString(ListSerializer(Pick.serializer()), picks)).apply() }

@@ -23,8 +23,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import tend.core.home.Acts
 import tend.core.wake.Off
 import tend.core.wake.Ring
@@ -64,7 +62,10 @@ class WakeService : Service() {
         when (intent?.action) {
             Wake.LEAD -> if (wake.ring.value == null) start = at
             // A nap may end while somebody is being watched after the morning.
-            Wake.RING -> if (wake.ring.value?.loud == true) { wake.begun(at); wake.arm() } else begin(at, if (wake.nap.value?.let { abs(it - at) < 1_000 } == true) Why.NAP else Why.MORNING)
+            Wake.RING -> (wake.nap.value?.takeIf { abs(it.at - at) < 1_000 }?.why ?: Why.MORNING).let { why ->
+                // One alarm at a time, but a morning does not hide behind the gentle end of a nap.
+                if (wake.ring.value?.let { it.loud && (it.why == Why.MORNING || why != Why.MORNING) } == true) { wake.begun(at); wake.arm() } else begin(at, why)
+            }
             TEST -> if (wake.ring.value == null) begin(0, Why.TEST)
         }
         if (loop == null) loop = scope.launch { while (tick()) delay(500); stopSelf() }
@@ -90,7 +91,7 @@ class WakeService : Service() {
         app.open()
         if (app.home.house.value == null) return
         house = true
-        app.home.also.value = setOfNotNull(plan.bed?.id) + plan.lamps
+        app.home.also("wake", setOfNotNull(plan.bed?.id) + plan.lamps)
         scope.launch { app.home.watch() }
         scope.launch {
             while (true) {
@@ -113,7 +114,7 @@ class WakeService : Service() {
             sunrise(now)
             return true
         }
-        val r = was.step(now, bed()).let {
+        val r = was.step(now, bed(), wake.plan.value.bed?.takeIf { house && it.over != null }?.let { app.home.now(it.id)?.state }).let {
             // Out of the house with the phone: nobody is left to be watched, and whoever lies down is somebody else.
             if (!it.loud && near == false) it.solved() else it
         }
@@ -126,9 +127,11 @@ class WakeService : Service() {
 
     private fun ring(r: Ring, now: Long) {
         val plan = wake.plan.value
-        val loud = if (r.why == Why.TEST) TEST_LOUD else plan.loud
+        val soft = r.soft(now)
+        val loud = if (r.why == Why.TEST) TEST_LOUD else if (soft) (plan.loud * 7 / 10).coerceAtLeast(5) else plan.loud
+        if (voice.on && voice.soft != soft) voice.stop()
         if (!voice.on) {
-            voice.start(loud, plan.shake)
+            voice.start(loud, plan.shake, soft)
             if (r.why == Why.MORNING && dawn in 1..99) sunrise(Long.MAX_VALUE)
         } else if (r.off != Off.BUTTON) voice.level(loud)
         voice.gain(r.gain(now, if (r.why == Why.TEST) 5 else plan.fadeSec), now)
@@ -148,10 +151,11 @@ class WakeService : Service() {
         val last = dawn
         plan.lamps.filter { it !in theirs }.forEach { id ->
             val t = app.home.now(id) ?: return@forEach
-            if (if (last == 0) t.on else !t.on || abs(t.brightness - last) > 8) { theirs += id; return@forEach }
+            // A glimmer left by the night is no hand on the lamp.
+            val night = if (id in plan.night.lamps) plan.night.glow else 0
+            if (if (last == 0) t.brightness > night else !t.on || abs(t.brightness - last) > 8) { theirs += id; return@forEach }
             dawn = v
-            val act = Acts.brightness(t, v)
-            scope.launch { app.home.set(if (t.warms) act.copy(data = JsonObject(act.data + ("color_temp_kelvin" to JsonPrimitive(t.kelvins.first)))) else act) }
+            scope.launch { app.home.set(Acts.glow(t, v)) }
         }
     }
 
@@ -177,7 +181,7 @@ class WakeService : Service() {
 
     private fun loud(r: Ring, yields: Boolean, first: Boolean): Notification {
         val screen = PendingIntent.getActivity(this, 6, RingActivity.intent(this), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        return builder("wake").setContentTitle(if (r.backs > 0) "Wracasz do łóżka?" else if (r.why == Why.NAP) "Koniec drzemki" else if (r.why == Why.TEST) "Próba budzika" else "Pobudka")
+        return builder("wake").setContentTitle(if (r.backs > 0) "Wracasz do łóżka?" else if (r.nap) napTitle(r.why) else if (r.why == Why.TEST) "Próba budzika" else "Pobudka")
             .setContentText(when { yields -> "Stuknij, żeby otworzyć"; r.off == Off.BED -> "Ucichnie, gdy wstaniesz"; r.off == Off.CODE -> "Ucichnie po zeskanowaniu kodu"; else -> "Ucichnie po przyłożeniu do tagu" })
             .setFullScreenIntent(screen, true).setOnlyAlertOnce(!first)
             .apply { if (yields) addAction(Notification.Action.Builder(null, "Wyłącz", PendingIntent.getBroadcast(this@WakeService, 7, Intent(this@WakeService, WakeReceiver::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)).build()) }
@@ -186,13 +190,14 @@ class WakeService : Service() {
 
     override fun onDestroy() {
         voice.stop(); notes.cancel(LOUD); wake.guard(false); wake.arm(); wake.awake.release()
-        if (house) app.home.also.value = emptySet()
+        if (house) app.home.also("wake", emptySet())
         scope.cancel()
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
 
     companion object {
+        fun napTitle(why: Why) = if (why == Why.PAIR) "Pobudka dla dwojga" else "Koniec drzemki"
         const val TEST = "tend.wake.TEST"
         const val STOP = "tend.wake.STOP"
         private const val CALM = 71
