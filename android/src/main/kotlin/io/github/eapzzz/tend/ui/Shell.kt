@@ -98,6 +98,8 @@ import io.github.eapzzz.tend.MainActivity
 import io.github.eapzzz.tend.Tend
 import io.github.eapzzz.tend.data.Entry
 import io.github.eapzzz.tend.data.Shown
+import io.github.eapzzz.tend.ui.home.At
+import io.github.eapzzz.tend.ui.home.HomeSheet
 import io.github.eapzzz.tend.ui.mini.MiniApps
 import io.github.eapzzz.tend.ui.mini.MiniHost
 import java.time.Duration
@@ -199,6 +201,7 @@ fun Shell(app: Tend, data: Shown, asked: MutableStateFlow<String?>) {
     var adding by remember { mutableStateOf<Task?>(null) }
     var choosing by remember { mutableStateOf(false) }
     var school by remember { mutableStateOf<LocalDate?>(null) }
+    var panel by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val ui = remember { Ui(app, data, snackbar) }
     ui.selectTab = { tab = it; ui.stack.clear() }
@@ -250,7 +253,7 @@ fun Shell(app: Tend, data: Shown, asked: MutableStateFlow<String?>) {
         val what = show ?: return@LaunchedEffect
         asked.value = null
         // Whatever was open belongs to another errand.
-        editing = null; adding = null; focusing = null; searching = false; choosing = false; school = null
+        editing = null; adding = null; focusing = null; searching = false; choosing = false; school = null; panel = false
         when (what) {
             MainActivity.PLAN -> { ui.selectTab(Tab.PLAN); tasksState.day = Dates.today(); tasksState.week = false }
             MainActivity.TASKS -> { ui.selectTab(Tab.TASKS); tasksState.hub = HubView.TODAY }
@@ -318,7 +321,10 @@ fun Shell(app: Tend, data: Shown, asked: MutableStateFlow<String?>) {
                         Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Dock(Tab.entries.map { DockPlace(it.label, if (it == Tab.PLAN && tab == it && tasksState.week) "calendar_view_week" else it.glyph) }, tab.ordinal) { i ->
+                        val home = app.settings.ui.collectAsStateWithLifecycle().value.shows("home")
+                        // The house is one held thumb away from anywhere in Tend.
+                        val reach = { if (data.home.house.value != null) panel = true else ui.openLink("mini/home") }
+                        Dock(Tab.entries.map { if (it == Tab.MORE && home) DockPlace(it.label, it.glyph, holds = "Dom", hold = { reach() }) else DockPlace(it.label, if (it == Tab.PLAN && tab == it && tasksState.week) "calendar_view_week" else it.glyph) }, tab.ordinal) { i ->
                             val to = Tab.entries[i]
                             if (to == tab && to == Tab.PLAN) tasksState.week = !tasksState.week
                             tab = to; ui.stack.clear()
@@ -392,6 +398,7 @@ fun Shell(app: Tend, data: Shown, asked: MutableStateFlow<String?>) {
             }
 
             school?.let { d -> SchoolSheet(d) { school = null } }
+            if (panel) HomeSheet(At.All, onWhole = { ui.openLink("mini/home") }) { panel = false }
 
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (mini != null || !keepsDock(top)) 10.dp else if (choosing) 146.dp else 96.dp)) { data ->
                 Row(

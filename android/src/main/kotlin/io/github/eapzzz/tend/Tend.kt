@@ -10,6 +10,7 @@ import io.github.eapzzz.tend.data.Repo
 import io.github.eapzzz.tend.data.Settings
 import io.github.eapzzz.tend.data.Shown
 import io.github.eapzzz.tend.data.TendDatabase
+import io.github.eapzzz.tend.home.HomeHub
 import io.github.eapzzz.tend.sync.SyncClient
 import io.github.eapzzz.tend.sync.SyncWorker
 import kotlinx.coroutines.CoroutineScope
@@ -43,6 +44,8 @@ class Tend : Application() {
     /** The Wpłatomaty mini-app; nothing of it exists until someone opens it. */
     val cash by lazy { Cash(this) }
     val copies by lazy { Copies(this) }
+    /** The owner's Home Assistant; connected only while something of it is on screen. */
+    val home by lazy { HomeHub(this) }
     /** The owner's Librus; until someone signs in it is only a look into preferences. */
     lateinit var school: SchoolBook
     /** School and wake-ups for the plan: from Librus on this phone when it is connected, else as the server reports them. */
@@ -65,7 +68,7 @@ class Tend : Application() {
         school = SchoolBook(this)
         feed = combine(settings.feed, school.feed, settings.ui.map { it.shows("school") }.distinctUntilChanged()) { server, librus, on -> daily(server, librus.takeIf { on }) }
             .stateIn(scope, SharingStarted.Eagerly, daily(settings.feed.value, school.feed.value.takeIf { settings.ui.value.shows("school") }))
-        own = Shown(repo, feed, sync.balance, alarm.wakes, school)
+        own = Shown(repo, feed, sync.balance, alarm.wakes, school, lazy { home })
         if (!settings.ui.value.demo) _shown.value = own
         scope.launch {
             var stage: Job? = null

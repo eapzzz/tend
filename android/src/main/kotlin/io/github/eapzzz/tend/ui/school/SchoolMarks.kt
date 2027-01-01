@@ -7,14 +7,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -64,7 +61,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -98,6 +94,9 @@ import tend.core.school.Marks
 import tend.core.school.SubjectMarks
 import tend.core.school.Sums
 import tend.core.school.Tests
+import io.github.eapzzz.tend.ui.mini.StatusShade
+import io.github.eapzzz.tend.ui.mini.card
+import io.github.eapzzz.tend.ui.mini.MiniHeader
 
 @Composable
 fun MarksPlace(nav: MiniNav, st: SchoolState, d: Diary) {
@@ -111,7 +110,7 @@ fun MarksPlace(nav: MiniNav, st: SchoolState, d: Diary) {
     var sort by remember { mutableStateOf(0) }
     val order = when (sort) { 1 -> subjects.sortedBy { it.average ?: 9.0 }; 2 -> subjects.sortedByDescending { it.marks.firstOrNull()?.addDate ?: "" }; else -> subjects }
     LazyColumn(Modifier.fillMaxSize()) {
-        item(key = "head") { SchoolHeader(nav, "Oceny", null) { RoundButton("sort", 44.dp, label = "Kolejność: ${sorts[sort]}") { sort = (sort + 1) % sorts.size } } }
+        item(key = "head") { MiniHeader(nav, "Oceny", null) { RoundButton("sort", 44.dp, label = "Kolejność: ${sorts[sort]}") { sort = (sort + 1) % sorts.size } } }
         item(key = "term") { Choice(listOf("1. półrocze", "2. półrocze", "Cały rok"), when (st.semester) { 1 -> 0; 2 -> 1; else -> 2 }, Modifier.padding(horizontal = 16.dp)) { st.semester = listOf(1, 2, null)[it] } }
         if (subjects.isEmpty()) item(key = "none") { EmptyState("workspace_premium", "Jeszcze nic", "Pierwsze oceny z tego okresu pojawią się tutaj same.") }
         else {

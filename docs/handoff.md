@@ -132,6 +132,13 @@ messages, attachments; the Pixel.
 Then Moduły (C61, `ui/Modules.kt`, `Prefs.hidden`) and copies in a file (C62, `data/Copies.kt`, `ui/CopySheet.kt`). A screen that can be
 opened from two places grows out of the one in front: cards in Moduły register in `Seeds.front`. Checked on the emulator: a cleared
 phone restored from a file, undoing that, and the daily copy a day later after the app was killed. Unverified: a file on Google Drive.
+Then Dom (C63–C66, parts in [integrations](engineering/integrations.md#home-assistant-from-the-phone)): `core` `tend.core.home`, `android`
+`home/` and `ui/home/`, a panel over other apps (`PanelActivity`), a widget and a Quick Settings tile. Pieces of Szkoła that Dom needed too
+moved to `ui/mini/MiniParts.kt`. A server with a plain `http://` address outside a private network is now refused (C65). Checked on the
+Android 16 emulator against a throwaway Home Assistant 2026.12 with a stand-in for the owner's room controller: finding it, signing in with
+and without a code, a removed key, the house going down and coming back, lamps, blinds, heating, TV, remote, scenes, an error from a
+service, arranging, renaming, the copy, widget, tile, text at 150 %. Unverified: the owner's own house and TV, the Pixel, and the local network
+permission of Android 17.
 
 ## Facts to preserve
 

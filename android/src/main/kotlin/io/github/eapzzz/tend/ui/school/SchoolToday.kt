@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -109,6 +108,9 @@ import tend.core.school.NewsKind
 import tend.core.school.TestAhead
 import tend.core.school.Tests
 import tend.core.school.hhmm
+import io.github.eapzzz.tend.ui.mini.StatusShade
+import io.github.eapzzz.tend.ui.mini.card
+import io.github.eapzzz.tend.ui.mini.MiniHeader
 
 private fun LocalDate.monday() = minusDays((dayOfWeek.value - 1).toLong())
 private val DiaryLesson.from get() = School.minutes(hhmm(hourFrom) ?: "00:00")
@@ -134,7 +136,7 @@ fun TodayPlace(nav: MiniNav, st: SchoolState, d: Diary) {
     LazyColumn(Modifier.fillMaxSize()) {
         item(key = "head") {
             val who = listOfNotNull(d.me.displayName.takeIf { it.isNotBlank() }, d.schoolClass?.displayName?.takeIf { it.isNotBlank() }).joinToString(" · ")
-            SchoolHeader(nav, "Szkoła", who.ifBlank { null }, first = true) {
+            MiniHeader(nav, "Szkoła", who.ifBlank { null }, first = true) {
                 SyncButton(state.running) { source.refresh() }
                 RoundButton("settings", 44.dp, label = "Ustawienia szkoły") { st.open(Level.Options) }
             }

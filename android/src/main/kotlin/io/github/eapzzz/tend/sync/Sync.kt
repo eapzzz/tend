@@ -35,6 +35,7 @@ import tend.core.PullResponse
 import tend.core.PushRequest
 import tend.core.SyncRecord
 import tend.core.TendJson
+import tend.core.home.Address
 
 /** Push dirty records, then pull everything newer than our cursor. See docs/engineering/data-and-sync.md. */
 class SyncClient(private val repo: Repo, private val settings: Settings) {
@@ -113,6 +114,8 @@ class SyncClient(private val repo: Repo, private val settings: Settings) {
     fun ask(path: String, json: String? = null): String = call(settings.server.value ?: throw IOException("Brak serwera w ustawieniach"), path, json)
 
     private fun call(server: ServerConfig, path: String, json: String? = null): String {
+        // The key to the server goes with every question.
+        if (!Address.safe(server.url)) throw IOException("Adres musi zaczynać się od https://")
         val req = Request.Builder().url(server.url + path).apply {
             if (server.clientId.isNotBlank()) {
                 header("CF-Access-Client-Id", server.clientId)

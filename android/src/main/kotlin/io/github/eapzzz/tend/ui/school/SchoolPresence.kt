@@ -4,8 +4,6 @@ package io.github.eapzzz.tend.ui.school
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,7 +16,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,7 +29,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,7 +50,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.eapzzz.tend.ui.Dates
 import io.github.eapzzz.tend.ui.EmptyState
-import io.github.eapzzz.tend.ui.Glyph
 import io.github.eapzzz.tend.ui.MoreToggle
 import io.github.eapzzz.tend.ui.Motion
 import io.github.eapzzz.tend.ui.ProgressRing
@@ -64,7 +59,6 @@ import io.github.eapzzz.tend.ui.Tones
 import io.github.eapzzz.tend.ui.Ty
 import io.github.eapzzz.tend.ui.bottomClearance
 import io.github.eapzzz.tend.ui.mini.MiniNav
-import io.github.eapzzz.tend.ui.reducedMotionFlag
 import io.github.eapzzz.tend.ui.rememberHaptics
 import io.github.eapzzz.tend.ui.rise
 import io.github.eapzzz.tend.ui.segment
@@ -78,6 +72,7 @@ import tend.core.school.Came
 import tend.core.school.CameTo
 import tend.core.school.Diary
 import tend.core.school.Marks
+import io.github.eapzzz.tend.ui.mini.MiniHeader
 
 private fun color(c: Came) = when (c) { Came.ABSENT -> Tok.palette("red"); Came.EXCUSED -> Tok.palette("yellow"); Came.LATE -> Tok.palette("night"); Came.AWAY -> Tok.text3; Came.PRESENT -> Tok.palette("leaf") }
 private fun word(c: Came) = when (c) { Came.ABSENT -> "Nieusprawiedliwiona"; Came.EXCUSED -> "Usprawiedliwiona"; Came.LATE -> "Spóźnienie"; Came.AWAY -> "Zwolnienie"; Came.PRESENT -> "Obecność" }
@@ -94,7 +89,7 @@ fun PresencePlace(nav: MiniNav, st: SchoolState, d: Diary) {
     val opened = rememberSaveable { System.currentTimeMillis() }
     var all by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize()) {
-        item(key = "head") { SchoolHeader(nav, "Obecność", null) }
+        item(key = "head") { MiniHeader(nav, "Obecność", null) }
         item(key = "term") { Choice(listOf("1. półrocze", "2. półrocze", "Cały rok"), when (st.semester) { 1 -> 0; 2 -> 1; else -> 2 }, Modifier.padding(horizontal = 16.dp)) { st.semester = listOf(1, 2, null)[it] } }
         if (records.isEmpty()) item(key = "none") { EmptyState("how_to_reg", "Jeszcze nic", "Obecność z tego okresu pojawi się tu sama.") }
         else {

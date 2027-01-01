@@ -39,6 +39,7 @@ class Copies(private val app: Tend) {
             put("prefs", TendJson.encodeToJsonElement(Prefs.serializer(), app.settings.ui.value.copy(demo = false)))
             put("school", app.school.keep())
             put("cash", app.cash.keep())
+            put("home", app.home.kept())
         },
     )
 
@@ -65,6 +66,7 @@ class Copies(private val app: Tend) {
         phone["prefs"]?.let { e -> runCatching { TendJson.decodeFromJsonElement(Prefs.serializer(), e) }.getOrNull() }?.let { p -> app.settings.update { p.copy(demo = it.demo) } }
         phone["school"]?.let { app.school.take(it) }
         phone["cash"]?.let { app.cash.take(it) }
+        phone["home"]?.let { app.home.take(it) }
     }
 
     // --- the same file, every day

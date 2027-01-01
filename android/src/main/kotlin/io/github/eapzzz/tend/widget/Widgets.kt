@@ -55,7 +55,7 @@ object Widgets {
         if (fresh == was) return
         day.value = fresh
         TodayWidget().updateAll(app)
-        if (was == null || was.accent != fresh.accent || was.wallpaper != fresh.wallpaper) AddWidget().updateAll(app)
+        if (was == null || was.accent != fresh.accent || was.wallpaper != fresh.wallpaper) { AddWidget().updateAll(app); HomeWidget().updateAll(app) }
     }
 
     /** The tick shows first and the row leaves a moment later, so the tap is visibly heard. */
@@ -78,6 +78,7 @@ object Widgets {
             val m = GlanceAppWidgetManager(app)
             m.setWidgetPreviews(TodayWidgetReceiver::class)
             m.setWidgetPreviews(AddWidgetReceiver::class)
+            m.setWidgetPreviews(HomeWidgetReceiver::class)
         }.onSuccess { seen.edit().putLong("previews", version).apply() }
     }
 

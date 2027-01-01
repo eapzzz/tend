@@ -20,14 +20,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
@@ -46,7 +43,6 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -69,6 +65,9 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 import tend.core.school.Diary
 import tend.core.school.NewsKind
+import io.github.eapzzz.tend.ui.mini.StatusShade
+import io.github.eapzzz.tend.ui.mini.card
+import io.github.eapzzz.tend.ui.mini.MiniHeader
 
 val SchoolApp = MiniApp(
     id = "school", title = "Szkoła", glyph = "school", base = Color(0xFF1B5AA6), shape = MaterialShapes.Cookie12Sided,
@@ -266,7 +265,7 @@ private fun Waiting(nav: MiniNav, st: SchoolState) {
     val source = LocalUi.current.data.school
     val state by source.state.collectAsStateWithLifecycle()
     androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
-        SchoolHeader(nav, "Szkoła", null, first = true) { io.github.eapzzz.tend.ui.RoundButton("settings", 44.dp, label = "Ustawienia szkoły") { st.open(Level.Options) } }
+        MiniHeader(nav, "Szkoła", null, first = true) { io.github.eapzzz.tend.ui.RoundButton("settings", 44.dp, label = "Ustawienia szkoły") { st.open(Level.Options) } }
         if (state.error != null && !state.running) EmptyState("cloud_off", "Librus nie odpowiada", trouble(state.error!!), action = { PrimaryButton("Spróbuj ponownie") { source.refresh() } })
         else androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(top = 96.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             LoadingIndicator(Modifier.size(96.dp), color = Tok.accent)

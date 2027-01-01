@@ -2,29 +2,13 @@
 
 package io.github.eapzzz.tend.ui.school
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -32,13 +16,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.Text
-import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,15 +28,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Matrix
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.graphics.shapes.Morph
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.eapzzz.tend.school.LibrusError
 import io.github.eapzzz.tend.ui.Glyph
@@ -66,7 +42,6 @@ import io.github.eapzzz.tend.ui.GroupRow
 import io.github.eapzzz.tend.ui.GroupSwitch
 import io.github.eapzzz.tend.ui.Hue
 import io.github.eapzzz.tend.ui.LocalUi
-import io.github.eapzzz.tend.ui.Motion
 import io.github.eapzzz.tend.ui.PrimaryButton
 import io.github.eapzzz.tend.ui.RoundButton
 import io.github.eapzzz.tend.ui.SectionTitle
@@ -75,11 +50,14 @@ import io.github.eapzzz.tend.ui.Tok
 import io.github.eapzzz.tend.ui.Ty
 import io.github.eapzzz.tend.ui.bottomClearance
 import io.github.eapzzz.tend.ui.mini.MiniNav
-import io.github.eapzzz.tend.ui.reducedMotionFlag
 import io.github.eapzzz.tend.ui.rememberHaptics
 import tend.core.school.Diary
 import tend.core.school.Marks
 import tend.core.school.NewsKind
+import io.github.eapzzz.tend.ui.mini.Oops
+import io.github.eapzzz.tend.ui.mini.Fact
+import io.github.eapzzz.tend.ui.mini.Emblem
+import io.github.eapzzz.tend.ui.mini.MiniHeader
 
 @Composable
 fun SignIn(nav: MiniNav) {
@@ -98,8 +76,8 @@ fun SignIn(nav: MiniNav) {
         }
     }
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
-        SchoolHeader(nav, "Szkoła", "Oceny, lekcje i wiadomości z Librusa", first = true)
-        Box(Modifier.fillMaxWidth().padding(vertical = 22.dp), contentAlignment = Alignment.Center) { Emblem(busy) }
+        MiniHeader(nav, "Szkoła", "Oceny, lekcje i wiadomości z Librusa", first = true)
+        Box(Modifier.fillMaxWidth().padding(vertical = 22.dp), contentAlignment = Alignment.Center) { Emblem(busy, "school") }
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SoftField(login, { login = it; error = null }, "Login Synergia, np. 1234567u", fills = ContentType.Username, keyboard = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false, imeAction = ImeAction.Next))
             SoftField(
@@ -107,37 +85,12 @@ fun SignIn(nav: MiniNav) {
                 visual = if (seen) VisualTransformation.None else PasswordVisualTransformation(),
                 trailing = { Glyph(if (seen) "visibility_off" else "visibility", Modifier.clip(CircleShape).clickable { seen = !seen }.padding(2.dp), size = 24.dp, tint = Tok.text2, contentDescription = if (seen) "Ukryj hasło" else "Pokaż hasło") },
             )
-            AnimatedVisibility(error != null, enter = expandVertically(Motion.spatial()) + fadeIn(), exit = shrinkVertically(Motion.spatial()) + fadeOut()) {
-                val last = remember { mutableStateOf("") }; error?.let { last.value = it }
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Tok.dangerContainer).padding(14.dp)) { Glyph("error", size = 22.dp, tint = Tok.danger); Text(last.value, style = Ty.meta, color = Tok.text, modifier = Modifier.padding(start = 12.dp)) }
-            }
+            Oops(error)
             PrimaryButton(if (busy) "Loguję…" else "Zaloguj", enabled = !busy && login.isNotBlank() && password.isNotEmpty(), glyph = "login") { go() }
         }
         Column(Modifier.padding(horizontal = 26.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Fact("lock", "Hasło zostaje na tym telefonie, zaszyfrowane. Tend rozmawia prosto z Librusem, bez żadnego serwera po drodze.")
             Fact("info", "To nieoficjalny sposób. Librus go nie wspiera, może go kiedyś zepsuć, a jego regulamin może tego nie dopuszczać.")
-        }
-    }
-}
-
-@Composable
-private fun Fact(glyph: String, text: String) = Row { Glyph(glyph, size = 20.dp, tint = Tok.text3); Text(text, style = Ty.footnote, color = Tok.text2, modifier = Modifier.padding(start = 12.dp)) }
-
-/** A slow morph while waiting for the owner, Material's loading shape while waiting for Librus. */
-@Composable
-private fun Emblem(busy: Boolean) {
-    val loop = rememberInfiniteTransition(label = "emblem")
-    val p by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(3600), RepeatMode.Reverse), label = "morph")
-    val turn by loop.animateFloat(0f, 360f, infiniteRepeatable(tween(40_000, easing = LinearEasing)), label = "turn")
-    val morph = remember { Morph(MaterialShapes.Cookie12Sided, MaterialShapes.Clover8Leaf) }
-    val tint = Tok.accentContainer
-    Box(Modifier.size(148.dp), contentAlignment = Alignment.Center) {
-        AnimatedContent(busy, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) }, contentAlignment = Alignment.Center, label = "busy") { b ->
-            if (b) LoadingIndicator(Modifier.size(148.dp), color = Tok.accent)
-            else Box(Modifier.size(148.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = if (reducedMotionFlag) 0f else turn }.drawBehind { val path = morph.toPath(if (reducedMotionFlag) 0f else p); path.transform(Matrix().apply { scale(size.width, size.height) }); drawPath(path, tint) })
-                Glyph("school", size = 68.dp, tint = Tok.onAccentContainer)
-            }
         }
     }
 }

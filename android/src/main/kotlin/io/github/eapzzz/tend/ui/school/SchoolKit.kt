@@ -26,20 +26,14 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
@@ -65,7 +59,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
@@ -89,9 +82,6 @@ import io.github.eapzzz.tend.ui.Motion
 import io.github.eapzzz.tend.ui.Tok
 import io.github.eapzzz.tend.ui.Tones
 import io.github.eapzzz.tend.ui.Ty
-import io.github.eapzzz.tend.ui.grownTitle
-import io.github.eapzzz.tend.ui.mini.MiniHome
-import io.github.eapzzz.tend.ui.mini.MiniNav
 import io.github.eapzzz.tend.ui.onTone
 import io.github.eapzzz.tend.ui.reducedMotionFlag
 import io.github.eapzzz.tend.ui.rememberHaptics
@@ -219,20 +209,6 @@ fun Modifier.samePart(key: String): Modifier {
     return with(f.shared) { this@samePart.sharedBounds(rememberSharedContentState("part/$key"), f.visible, fadeIn(tween(160, 60)), fadeOut(tween(200, 60)), travel, SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillHeight, Alignment.CenterStart), zIndexInOverlay = 1.5f) }
 }
 
-/** Title row of the four places: back to Tend, what can be done here, then the big name. */
-@Composable
-fun SchoolHeader(nav: MiniNav, title: String, sub: String?, first: Boolean = false, actions: @Composable RowScope.() -> Unit = {}) {
-    Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)) {
-        Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-            MiniHome(nav)
-            Spacer(Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
-        }
-        Text(title, style = Ty.largeTitle, modifier = Modifier.padding(start = 6.dp, top = 8.dp).then(if (first) Modifier.grownTitle(Ty.largeTitle) else Modifier))
-        if (sub != null) Text(sub, style = Ty.meta, color = Tok.text2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp, top = 3.dp))
-    }
-}
-
 /** A subject's symbol on its own shape. */
 @Composable
 fun SubjectBadge(look: SubjectLook, size: Dp, modifier: Modifier = Modifier, strong: Boolean = false) {
@@ -300,17 +276,6 @@ fun RollingAverage(value: Double?, style: TextStyle, color: Color, modifier: Mod
 fun clock(): State<Int> = produceState(now()) { while (true) { delay(60_000L - System.currentTimeMillis() % 60_000 + 50); value = now() } }
 private fun now() = LocalTime.now().let { it.hour * 60 + it.minute }
 
-/** The whole-card press: it gives a little under the finger. */
-@Composable
-fun Modifier.card(color: Color, shape: Shape, onClick: (() -> Unit)? = null): Modifier {
-    if (onClick == null) return clip(shape).background(color)
-    val haptics = rememberHaptics()
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val s by animateFloatAsState(if (pressed && !reducedMotionFlag) 0.975f else 1f, Motion.press(), label = "press")
-    return graphicsLayer { scaleX = s; scaleY = s }.clip(shape).background(color).clickable(source, ripple()) { haptics.tick(); onClick() }
-}
-
 fun day(s: String?): LocalDate? = s?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
 /** "07:48" of "2026-11-18 07:48:00". */
@@ -335,9 +300,3 @@ fun drawnOnce(ms: Int, after: Int): Float {
 /** "dziś", "pt 11 gru": a school year needs no year in its dates. */
 fun near(d: LocalDate): String = Dates.short(d).removeSuffix(" ${d.year}")
 
-/** Keeps the clock readable over what scrolls under it; a coloured head has its own colour there until it is gone. */
-@Composable
-fun StatusShade(shown: Boolean) {
-    val alpha by animateFloatAsState(if (shown) 1f else 0f, Motion.effect(), label = "shade")
-    Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).graphicsLayer { this.alpha = alpha }.background(Brush.verticalGradient(listOf(Tok.bgTop, Tok.bgTop.copy(alpha = 0.6f)))))
-}

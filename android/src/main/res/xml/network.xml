@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Most Home Assistants at home speak plain HTTP, and a range of addresses cannot be named here. What may
+     really go unencrypted is decided in code: Address.safe lets it only inside somebody's own network. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

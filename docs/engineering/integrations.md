@@ -127,6 +127,33 @@ Serves the mini-app Szkoła (C58, C59). The chain, from the outside in:
   `local.properties`: `tend.python=/path/to/python3.13`.
 - Excusing absences is left out: the app only shows what waits for it.
 
+## Home Assistant, from the phone
+
+Serves the mini-app Dom (C63–C66). Tend's server has no part in it.
+
+| Part | Where |
+| --- | --- |
+| What a thing is, what it can do and how to ask for it; addresses; the first choice; words | `core` `tend.core.home`, with tests |
+| Sign-in, keys and the WebSocket | `android` `home/Hass.kt` |
+| State for the screens, wishes not yet confirmed, when to connect | `android` `home/HomeHub.kt` |
+| Looking around the home network (mDNS) | `android` `home/Finder.kt` |
+| Screens and the panel | `android` `ui/home/`, `PanelActivity.kt` |
+| Widget and Quick Settings tile | `android` `widget/HomeWidget.kt` |
+
+- **Sign-in** is Home Assistant's own login flow, with the code from an authenticator when the account
+  asks for one. The refresh token is stored encrypted; signing out gives it back. Somebody removing it
+  in Home Assistant shows as "Home Assistant wylogował Tend", and the arrangement survives.
+- **The client id is `https://eapzzz.github.io/tend`.** Home Assistant shows it in the list of keys.
+  It is only a name: nothing is loaded from there.
+- **One WebSocket** brings states and carries wishes. It opens when a screen, the panel or the widget
+  needs it and closes six seconds after the last one is gone. The widget therefore shows the last
+  known state, and a tap on it reads the real one before switching.
+- **A tap shows at once** and waits for the house to agree: six seconds for a lamp, thirty for a
+  blind. Without an answer it goes back and says "nie odpowiada".
+- **Android 17** asks for the local network permission; Dom asks for it when it is first needed.
+- To try it without a house, use "Tryb demo" (`home/DemoHome.kt`), or a throwaway Home Assistant with its
+  `demo` integration. From the emulator the computer is `10.0.2.2`.
+
 ## School and wake-up (Home Assistant)
 
 Only for the web and for a phone not signed in to Librus (C58).

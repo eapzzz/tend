@@ -1,5 +1,7 @@
 package io.github.eapzzz.tend.data
 
+import io.github.eapzzz.tend.home.DemoHome
+import io.github.eapzzz.tend.home.HomeSource
 import io.github.eapzzz.tend.school.DemoSchool
 import io.github.eapzzz.tend.school.SchoolSource
 import android.content.Context
@@ -26,8 +28,11 @@ class Shown(
     val balance: StateFlow<BalanceSnapshot?>,
     val wakes: StateFlow<Map<LocalDate, LocalTime>>,
     val school: SchoolSource,
+    house: Lazy<HomeSource>,
     val demo: Boolean = false,
 ) {
+    val home by house
+
     companion object {
         /** Made anew each time, in memory only; it is gone with the process or with the switch. */
         suspend fun demo(context: Context, scope: CoroutineScope): Shown {
@@ -35,7 +40,7 @@ class Shown(
             val repo = Repo(TendDatabase.inMemory(context).records(), scope) {}
             repo.applyRemote(made.records)
             repo.tasks.first { it.isNotEmpty() } // so the first frame is a full day
-            return Shown(repo, MutableStateFlow(made.feed), MutableStateFlow(made.balance), MutableStateFlow(emptyMap()), DemoSchool(scope), demo = true)
+            return Shown(repo, MutableStateFlow(made.feed), MutableStateFlow(made.balance), MutableStateFlow(emptyMap()), DemoSchool(scope), lazy { DemoHome(scope) }, demo = true)
         }
     }
 }

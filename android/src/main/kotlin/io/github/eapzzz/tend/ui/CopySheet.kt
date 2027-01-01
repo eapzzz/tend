@@ -82,7 +82,7 @@ private fun RestoreSheet(copy: Backup.Copy, onDismiss: () -> Unit, onRestore: ()
             if (copy.phone.isNotEmpty()) CountTile(null, "ustawienia i moduły", "settings")
         }
         Spacer(Modifier.height(16.dp))
-        Text("To, co jest w kopii, wróci do stanu z pliku. Nowsze rzeczy, których w niej nie ma, zostaną. Do Librusa i serwera zalogujesz się od nowa.", style = Ty.meta, color = Tok.text2)
+        Text("To, co jest w kopii, wróci do stanu z pliku. Nowsze rzeczy, których w niej nie ma, zostaną. Na nowym telefonie do Librusa, Home Assistanta i serwera zalogujesz się od nowa.", style = Ty.meta, color = Tok.text2)
         Spacer(Modifier.height(20.dp))
         PrimaryButton("Przywróć", glyph = "settings_backup_restore") { onRestore(); close() }
     }

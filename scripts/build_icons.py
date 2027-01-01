@@ -55,7 +55,10 @@ UI = [
     "trending_down", "sentiment_satisfied", "thumb_up", "thumb_down", "sports_gymnastics", "music_note", "computer", "groups",
     "health_and_safety", "calendar_clock", "celebration", "edit_calendar", "sort", "error",
     # Moduły and copies.
-    "extension", "settings_backup_restore", "restore_page", "cloud_sync",
+    "extension", "settings_backup_restore", "cloud_sync",
+    # Dom.
+    "light_off", "tv", "theaters", "settings_remote", "volume_up", "volume_down", "volume_off", "power_settings_new", "skip_previous", "keyboard_arrow_left", "keyboard_arrow_right",
+    "fast_rewind", "blinds", "outlet", "mode_fan", "sensors", "speaker", "widgets", "table_lamp", "light",
 ]
 
 

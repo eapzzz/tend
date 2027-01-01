@@ -85,13 +85,15 @@ import tend.core.school.FullLetter
 import tend.core.school.HomeworkItem
 import tend.core.school.Letter
 import tend.core.school.Recipient
+import io.github.eapzzz.tend.ui.mini.card
+import io.github.eapzzz.tend.ui.mini.MiniHeader
 
 @Composable
 fun InboxPlace(nav: MiniNav, st: SchoolState, d: Diary) {
     var sent by remember { mutableStateOf(false) }
     val today = Dates.today()
     Column(Modifier.fillMaxSize()) {
-        SchoolHeader(nav, "Poczta", null)
+        MiniHeader(nav, "Poczta", null)
         Choice(
             listOf("Listy", "Ogłoszenia", "Zadania", "Uwagi"), st.inbox, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
             marks = setOfNotNull(0.takeIf { d.messages.any { it.readDate == null } }, 1.takeIf { d.schoolNotices.any { !it.wasRead } }),

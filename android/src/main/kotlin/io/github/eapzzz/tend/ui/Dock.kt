@@ -10,7 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -36,8 +36,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 
-/** One place in a [Dock]; [mark] puts a dot on it for something unread. */
-class DockPlace(val label: String, val glyph: String, val mark: Boolean = false)
+/** One place in a [Dock]; [mark] puts a dot on it for something unread, [hold] is what [holds] to it does when held. */
+class DockPlace(val label: String, val glyph: String, val mark: Boolean = false, val holds: String? = null, val hold: (() -> Unit)? = null)
 
 /**
  * The dock: a floating toolbar in the primary container colour. The open place is a pill in the
@@ -63,7 +63,7 @@ fun Dock(places: List<DockPlace>, selected: Int, onSelect: (Int) -> Unit) {
             val dot by animateFloatAsState(if (t.mark) 1f else 0f, Motion.fastSpatial(), label = "dot")
             Row(
                 Modifier.fillMaxHeight().graphicsLayer { scaleX = squash; scaleY = squash }.clip(CircleShape).background(bg)
-                    .clickable(source, ripple(color = Tok.onAccentContainer), onClickLabel = t.label) { if (!active) haptics.tick(); onSelect(i) }
+                    .combinedClickable(source, ripple(color = Tok.onAccentContainer), onClickLabel = t.label, onLongClickLabel = t.holds, onLongClick = t.hold?.let { act -> { haptics.long(); act() } }, hapticFeedbackEnabled = false) { if (!active) haptics.tick(); onSelect(i) }
                     .semantics { this.selected = active; if (t.mark) stateDescription = "nieprzeczytane" }
                     .padding(horizontal = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
