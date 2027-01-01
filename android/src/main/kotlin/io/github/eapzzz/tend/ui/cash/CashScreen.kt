@@ -451,7 +451,7 @@ internal fun CashScreen(nav: MiniNav) {
                             Stage.LOADING -> if (late) item("loading") { Waiting("Pobieram listę wpłatomatów", "Tylko za pierwszym razem. Potem lista jest w telefonie, także bez internetu.") }
                             Stage.WHERE -> item("where") {
                                 Column {
-                                    Notice("near_me", if (access == Access.OFF) "Lokalizacja w telefonie jest wyłączona" else "Skąd mam liczyć drogę?", "Pozycji używam tylko, gdy ten ekran jest otwarty. Nie zapisuję jej i nie wysyłam.")
+                                    Notice("near_me", if (access == Access.OFF) "Lokalizacja w telefonie jest wyłączona" else "Skąd mam liczyć drogę?", "Pozycji używam tylko, gdy ten ekran jest otwarty. Dokładne miejsce zostaje w telefonie.")
                                     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         PrimaryButton(if (access == Access.OFF) "Włącz" else "Użyj pozycji", Modifier.weight(1f), color = Look.FREE.color, glyph = "my_location") { askWhere() }
                                         PrimaryButton("Wpisz adres", Modifier.weight(1f), color = Tok.secondaryContainer) { searching = true }
