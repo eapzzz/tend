@@ -1,15 +1,12 @@
-package tend.server.cash
+package tend.core.cash
 
-import io.ktor.http.encodeURLParameter
+import java.net.URLEncoder
 import java.text.Normalizer
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import tend.core.TendJson
-import tend.core.cash.CashPoint
-import tend.core.cash.door
-import tend.core.cash.metres
 
 /**
  * The state register of addresses (GUGiK, public and free) as a second opinion: some machines
@@ -25,9 +22,9 @@ object Register {
     fun key(p: CashPoint) = "${p.city}, ${p.address}"
     private const val SERVICE = "https://services.gugik.gov.pl/uug/?srid=4326&request="
     /** Squares are found only by the whole word. */
-    fun url(p: CashPoint) = SERVICE + "GetAddress&address=" + "${p.city}, ${p.address.replace(Regex("^pl\\. "), "plac ").replace(Regex("^al\\. "), "aleja ").replace(Regex("^os\\. "), "osiedle ")}".encodeURLParameter()
+    fun url(p: CashPoint) = SERVICE + "GetAddress&address=" + "${p.city}, ${p.address.replace(Regex("^pl\\. "), "plac ").replace(Regex("^al\\. "), "aleja ").replace(Regex("^os\\. "), "osiedle ")}".forUrl()
     /** What address is there where the list draws it. */
-    fun whatIsAt(p: CashPoint) = SERVICE + "GetAddressReverse&location=" + "POINT(${p.lon} ${p.lat})".encodeURLParameter()
+    fun whatIsAt(p: CashPoint) = SERVICE + "GetAddressReverse&location=" + "POINT(${p.lon} ${p.lat})".forUrl()
 
     private class Hit(h: JsonObject) {
         private val all = h.mapValues { (it.value as? JsonPrimitive)?.contentOrNull.orEmpty() }
@@ -71,3 +68,6 @@ object Register {
 
     private fun String.plain() = Normalizer.normalize(lowercase().replace('ł', 'l'), Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
 }
+
+/** For one value in the question part of an address; a space is not a plus everywhere. */
+fun String.forUrl(): String = URLEncoder.encode(this, "UTF-8").replace("+", "%20")

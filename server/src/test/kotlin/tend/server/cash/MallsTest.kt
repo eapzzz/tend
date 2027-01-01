@@ -17,6 +17,9 @@ import tend.core.TendJson
 import tend.core.cash.CashPoint
 import tend.core.cash.LinkKind
 import tend.core.cash.MallPlan
+import tend.core.cash.Malls
+import tend.core.cash.Overpass
+import tend.core.cash.Web
 import tend.core.cash.MallSpot
 import tend.core.cash.MallWalk
 import tend.core.cash.RoomKind

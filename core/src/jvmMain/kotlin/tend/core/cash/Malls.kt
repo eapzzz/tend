@@ -1,20 +1,9 @@
-package tend.server.cash
+package tend.core.cash
 
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
-import tend.core.cash.CashMall
-import tend.core.cash.CashPoint
-import tend.core.cash.LinkKind
-import tend.core.cash.MallDoor
-import tend.core.cash.MallFloor
-import tend.core.cash.MallLink
-import tend.core.cash.MallMachine
-import tend.core.cash.MallPlan
-import tend.core.cash.MallRoom
-import tend.core.cash.RoomKind
-import tend.core.cash.holds
 
 /** Malls whose inside people mapped for OpenStreetMap: which there are, and the plan of one. */
 object Malls {

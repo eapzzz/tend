@@ -141,7 +141,7 @@ private fun access(context: Context) = when {
 }
 
 /** What the sheet has to say before there is a list to show. */
-private enum class Stage { LOADING, NO_SERVER, FAILED, WHERE, SEEKING, EMPTY, READY }
+private enum class Stage { LOADING, FAILED, WHERE, SEEKING, EMPTY, READY }
 
 /**
  * Wpłatomaty: the map under everything, the answer on a sheet. The map moves on its own only
@@ -164,7 +164,6 @@ internal fun CashScreen(nav: MiniNav) {
     val sources by cash.sources.collectAsStateWithLifecycle()
     val choice by cash.choice.collectAsStateWithLifecycle()
     val status by cash.status.collectAsStateWithLifecycle()
-    val server by ui.app.settings.server.collectAsStateWithLifecycle()
     val answer by state.answer.collectAsStateWithLifecycle()
     val spots by state.spots.collectAsStateWithLifecycle()
     val marks by state.marks.collectAsStateWithLifecycle()
@@ -243,7 +242,7 @@ internal fun CashScreen(nav: MiniNav) {
     }
     fun pick(id: String) { flying?.cancel(); haptics.tick(); state.picked.value = id; if (sheet.rest != Rest.HALF) sheet.go(Rest.HALF) }
     fun unpick() { flying?.cancel(); state.picked.value = null }
-    fun lookAround(p: CashPlace) { flying?.cancel(); state.picked.value = null; state.towards.value = null; state.around.value = p; sheet.go(Rest.HALF) }
+    fun lookAround(p: CashPlace) { flying?.cancel(); state.picked.value = null; state.towards.value = null; state.around.value = p; cash.look(p.lat, p.lon); sheet.go(Rest.HALF) }
     fun go(o: Offer) { if (!context.navigate(o.point)) ui.toast("Nie ma aplikacji, która pokaże drogę") }
 
     // A link from a task, a shortcut or a note.
@@ -400,9 +399,9 @@ internal fun CashScreen(nav: MiniNav) {
                 ) else {
                     val stage = when {
                         points == null -> Stage.LOADING
-                        points!!.isEmpty() -> if (server == null) Stage.NO_SERVER else if (status.error != null && !status.running) Stage.FAILED else Stage.LOADING
+                        points!!.isEmpty() -> if (status.error != null && !status.running) Stage.FAILED else Stage.LOADING
                         origin == null -> if (access == Access.NONE || access == Access.OFF) Stage.WHERE else Stage.SEEKING
-                        answer.loading || answer.origin == null -> Stage.SEEKING
+                        answer.loading || answer.origin == null -> if (spots == null && status.running) Stage.LOADING else Stage.SEEKING
                         answer.offers.isEmpty() -> Stage.EMPTY
                         else -> Stage.READY
                     }
@@ -459,7 +458,6 @@ internal fun CashScreen(nav: MiniNav) {
                                     }
                                 }
                             }
-                            Stage.NO_SERVER -> item("server") { EmptyState("wifi_off", "Połącz Tend z serwerem", "Listę wpłatomatów zbiera twój serwer Tend. Adres wpiszesz w Ustawieniach.") }
                             Stage.FAILED -> item("failed") { EmptyState("wifi_off", "Nie mam jeszcze listy", status.error ?: "") { BigButton("Spróbuj ponownie") { ui.launch { cash.sync() } } } }
                             Stage.EMPTY -> item("empty") {
                                 EmptyState("payments", "Nic nie pasuje", "W tej okolicy żaden wpłatomat nie spełnia wszystkich warunków.") { if (filter != CashFilter()) BigButton("Wyczyść filtry") { state.filter.value = CashFilter() } }

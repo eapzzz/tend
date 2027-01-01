@@ -7,9 +7,10 @@ import java.sql.PreparedStatement
 import java.sql.ResultSet
 import tend.core.TendJson
 import tend.core.cash.CashPoint
+import tend.core.cash.CashStore
 
 /** Machines with numbered changes, footpath tiles, plans of malls and small notes. A cache: deleting the file loses nothing that cannot be loaded again. */
-class CashDb(path: String) {
+class CashDb(path: String) : CashStore {
     private val conn: Connection
     private var last: Long
 
@@ -89,8 +90,8 @@ class CashDb(path: String) {
         )
     }
 
-    @Synchronized fun get(key: String): String? = query("SELECT value FROM kv WHERE key = ?", key) { it.getString(1) }.singleOrNull()
-    @Synchronized fun set(key: String, value: String) { update("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)", key, value) }
+    @Synchronized override fun get(key: String): String? = query("SELECT value FROM kv WHERE key = ?", key) { it.getString(1) }.singleOrNull()
+    @Synchronized override fun set(key: String, value: String) { update("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)", key, value) }
 
     @Synchronized fun tile(x: Int, y: Int): Pair<Long, ByteArray>? = query("SELECT at, data FROM tiles WHERE x = ? AND y = ?", x, y) { it.getLong(1) to it.getBytes(2) }.singleOrNull()
     @Synchronized fun setTile(x: Int, y: Int, at: Long, data: ByteArray) { update("INSERT OR REPLACE INTO tiles (x, y, at, data) VALUES (?, ?, ?, ?)", x, y, at, data) }
@@ -98,9 +99,8 @@ class CashDb(path: String) {
     @Synchronized fun plan(id: Long): Pair<Long, ByteArray>? = query("SELECT at, data FROM plans WHERE id = ?", id) { it.getLong(1) to it.getBytes(2) }.singleOrNull()
     @Synchronized fun setPlan(id: Long, at: Long, data: ByteArray) { update("INSERT OR REPLACE INTO plans (id, at, data) VALUES (?, ?, ?)", id, at, data) }
 
-    /** What the register of addresses said, for good: houses do not move. Empty when it does not know one. */
-    @Synchronized fun addresses(): Map<String, List<List<Double>>> = query("SELECT key, data FROM addresses") { it.getString(1) to TendJson.decodeFromString<List<List<Double>>>(it.getString(2)) }.toMap()
-    @Synchronized fun setAddress(key: String, at: List<List<Double>>) { update("INSERT OR REPLACE INTO addresses (key, data) VALUES (?, ?)", key, TendJson.encodeToString(at)) }
+    @Synchronized override fun addresses(): Map<String, List<List<Double>>> = query("SELECT key, data FROM addresses") { it.getString(1) to TendJson.decodeFromString<List<List<Double>>>(it.getString(2)) }.toMap()
+    @Synchronized override fun setAddress(key: String, at: List<List<Double>>) { update("INSERT OR REPLACE INTO addresses (key, data) VALUES (?, ?)", key, TendJson.encodeToString(at)) }
 
     private fun PreparedStatement.bind(args: Array<out Any>) = args.forEachIndexed { i, a -> setObject(i + 1, a) }
     private fun update(sql: String, vararg args: Any) = conn.prepareStatement(sql).use { it.bind(args); it.executeUpdate() }

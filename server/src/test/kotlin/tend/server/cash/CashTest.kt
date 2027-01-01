@@ -19,7 +19,14 @@ import kotlinx.coroutines.runBlocking
 import tend.core.TendJson
 import tend.core.cash.CashFeed
 import tend.core.cash.CashFilter
+import tend.core.cash.Branches
 import tend.core.cash.CashPoint
+import tend.core.cash.CashStore
+import tend.core.cash.Collector
+import tend.core.cash.Lists
+import tend.core.cash.Overpass
+import tend.core.cash.Register
+import tend.core.cash.Web
 import tend.core.cash.WalkGraph
 import tend.core.cash.WalkTile
 import tend.core.cash.Op
@@ -111,7 +118,10 @@ class CashTest {
                 else -> "<a href='taryfa-osobyfiz-22-10-2026.pdf'>"
             }
         }
-        override suspend fun <T> overpass(query: String, read: (InputStream) -> T): T = error("offline")
+        /** What OpenStreetMap answers; nothing: it does not. */
+        var map: String? = null
+        val questions = ArrayList<String>()
+        override suspend fun <T> overpass(query: String, read: (InputStream) -> T): T { questions += query; return read((map ?: error("offline")).byteInputStream()) }
 
         companion object {
             fun many(n: Int, hours: String = "Całodobowo<br>") = Pages.mbank((1..n).map { """{"attributes":{"city":"K","location":"L$it","address":"A","hours":"$hours","supplier":"PlanetCash","deviceId":"RNET$it","latitude":50.0,"longitude":20.0,"isCdm":true}}""" })
@@ -195,6 +205,46 @@ class CashTest {
         assertTrue(cash.feed(all(cash).seq, 10).points.isEmpty())
     }
 
+    /** What a phone keeps in files. */
+    private class Notes : CashStore {
+        private val notes = HashMap<String, String>(); private val houses = HashMap<String, List<List<Double>>>()
+        override fun get(key: String) = notes[key]
+        override fun set(key: String, value: String) { notes[key] = value }
+        override fun addresses() = houses.toMap()
+        override fun setAddress(key: String, at: List<List<Double>>) { houses[key] = at }
+    }
+
+    @Test fun aPhoneManagesWithoutAServer() = runBlocking {
+        val web = Fake(); val put = ArrayList<List<CashPoint>>(); val day = 24 * hour; val start = 100 * day
+        val phone = Collector(Notes(), web) { all, _ -> put += all }
+        suspend fun gather(at: Long, near: Pair<Double, Double>? = null, again: Boolean = false) = phone.gather(near, again, at, pause = 0)
+        val lists = listOf(web.bank, web.euronet, web.cashline)
+        web.bank = ""; web.euronet = ""; web.cashline = ""
+        assertTrue(!gather(start) && put.isEmpty() && phone.latest == null, "no network, and it says so")
+        web.bank = lists[0]; web.euronet = lists[1]
+        assertTrue(gather(start) && phone.due(null, start))
+        assertEquals(6_000, put.single().size)
+        web.cashline = lists[2]
+        var pages = web.pages
+        assertTrue(gather(start + hour) && !phone.due(null, start + hour))
+        assertEquals(pages + 1, web.pages, "only the list that was missing")
+        assertEquals(6_080, put.last().size)
+        pages = web.pages
+        gather(start + hour + 60_000, again = true); assertEquals(pages, web.pages, "strangers' servers, so not every minute")
+        gather(start + 2 * hour, again = true); assertEquals(pages + 3, web.pages)
+
+        assertTrue(web.questions.isEmpty() && phone.due(50.0 to 20.0, start + 2 * hour), "nobody knew yet where the owner is")
+        gather(start + 2 * hour, 50.01 to 20.01)
+        assertTrue(phone.due(50.0 to 20.0, start + 3 * hour), "the map did not answer")
+        web.map = """{"elements":[{"type":"node","id":1,"lat":50.1,"lon":20.0,"tags":{"amenity":"atm","operator":"PKO BP"}}]}"""; web.questions.clear()
+        gather(start + 3 * hour, 50.01 to 20.01)
+        assertEquals(3, web.questions.size)
+        assertTrue(web.questions.all { it.startsWith("[out:json][timeout:180][bbox:49.7500,19.6000,50.2500,20.4000];(") && "area" !in it.replace("room|area", "") }, web.questions[0])
+        assertEquals("osm:node/1", put.last().last().id)
+        assertTrue(!phone.due(50.1 to 19.9, start + 4 * hour) && phone.due(50.0 to 20.5, start + 4 * hour) && phone.due(50.0 to 20.0, start + 11 * day), "asks again in another town and after a week")
+        assertTrue("K, A" in Register.key(put.last().first()) && web.pages > pages + 3, "and the register about the machines nearby")
+    }
+
     @Test fun movesAMachineOnlyWhenItIsSureWhoIsWrong() {
         val p = CashPoint("itcard:RNET0001", "planetcash", "Biedronka", "Zmyślona 1", "Zmyślone", 50.0, 20.0)
         fun put(lat: Double, seen: Boolean = false) = Register.place(p, mapOf(Register.key(p) to listOf(listOf(lat, 20.0))), seen)
@@ -218,16 +268,16 @@ class CashTest {
     }
 
     @Test fun believesASmallerListAfterThreeDays() {
-        assertTrue(Cash.believable(3_000, 3_100, 2_500, emptyList()))
-        assertTrue(!Cash.believable(2_600, 4_800, 2_500, listOf(2_600)))
-        assertTrue(Cash.believable(2_600, 4_800, 2_500, listOf(2_610, 2_590)))
-        assertTrue(!Cash.believable(2_600, 4_800, 2_500, listOf(1_000, 2_600)), "only when the days agree")
-        assertTrue(!Cash.believable(10, 4_800, 2_500, listOf(10, 10)), "and never under the floor")
+        assertTrue(Collector.believable(3_000, 3_100, 2_500, emptyList()))
+        assertTrue(!Collector.believable(2_600, 4_800, 2_500, listOf(2_600)))
+        assertTrue(Collector.believable(2_600, 4_800, 2_500, listOf(2_610, 2_590)))
+        assertTrue(!Collector.believable(2_600, 4_800, 2_500, listOf(1_000, 2_600)), "only when the days agree")
+        assertTrue(!Collector.believable(10, 4_800, 2_500, listOf(10, 10)), "and never under the floor")
     }
 
     @Test fun mergesTheSameMachineFromSeveralLists() {
         val hosts = Lists.hosts(TendJson.decodeFromString(Pages.SHOPS))
-        val all = Cash.merge(Lists.mbank(Pages.bank).points, Lists.euronet(Pages.euro).points, Lists.cashline(Pages.CASHLINE).points, hosts).associateBy { it.id }
+        val all = Collector.merge(Lists.mbank(Pages.bank).points, Lists.euronet(Pages.euro).points, Lists.cashline(Pages.CASHLINE).points, hosts).associateBy { it.id }
         assertEquals(12, all.size)
         assertTrue(all.getValue("cashline:900001").withdraw && !all.getValue("cashline:900002").withdraw, "only the bank says that it also gives cash")
         val branch = all.getValue("euronet:MBX001K")
@@ -244,7 +294,7 @@ class CashTest {
         """{"type":"way","id":1,"center":{"lat":$lat,"lon":21.0},"tags":{"amenity":"bank","brand":"$name"${tags.joinToString("") { (k, v) -> ""","$k":"$v"""" }}}}"""
     private fun kiosk(lat: Double = 52.0, id: String = "itcard:RNET0001", network: String = "mbank", place: String = "CH Zmyślone") = CashPoint(id, network, place, "Zmyślona 1", "Zmyślone", lat, 21.0)
     private fun put(p: CashPoint, on: List<Branches.Branch>, vararg address: Double) =
-        Cash.merge(listOf(p), null, null, emptyList(), address.takeIf { it.isNotEmpty() }?.let { a -> mapOf(Register.key(p) to a.map { listOf(it, 21.0) }) }.orEmpty(), on).single()
+        Collector.merge(listOf(p), null, null, emptyList(), address.takeIf { it.isNotEmpty() }?.let { a -> mapOf(Register.key(p) to a.map { listOf(it, 21.0) }) }.orEmpty(), on).single()
 
     @Test fun standsWhereItsBranchWasMapped() {
         val near = put(kiosk(), branches(bank(52.0008, "level" to "1"), bank(52.0002, name = "Inny Bank")))
@@ -283,7 +333,7 @@ class CashTest {
 
     @Test fun believesTheListThatAgreesWithTheAddress() {
         val bank = kiosk(52.001, "euronet:MBX001K", "euronet-mbank", "mBank (Galeria Zmyślona)"); val operator = bank.copy(lat = 52.07, place = "mBank Oddział")
-        val one = Cash.merge(listOf(bank), listOf(operator), null, emptyList(), mapOf(Register.key(bank) to listOf(listOf(52.0, 21.0)))).single()
+        val one = Collector.merge(listOf(bank), listOf(operator), null, emptyList(), mapOf(Register.key(bank) to listOf(listOf(52.0, 21.0)))).single()
         assertEquals(Triple(52.001, "mBank (Galeria Zmyślona)", false), one.let { Triple(it.lat, it.place, it.byAddress) })
     }
 
@@ -319,8 +369,8 @@ class CashTest {
         assertEquals(3, cash.rules().version)
 
         val page = "x/taryfa-osobyfiz-22-10-2026.pdf y/taryfa-osobyfiz-17-04-2026.pdf z/taryfa-osobyfiz-01-03-2027.pdf"
-        assertEquals("2026-10-22", Cash.newestTariff(page, LocalDate.of(2026, 12, 26)))
-        assertEquals("2027-03-01", Cash.newestTariff(page, LocalDate.of(2027, 3, 1)))
+        assertEquals("2026-10-22", Collector.newestTariff(page, LocalDate.of(2026, 12, 26)))
+        assertEquals("2027-03-01", Collector.newestTariff(page, LocalDate.of(2027, 3, 1)))
     }
 
     @Test fun answersOverHttpWithoutTheOutsideWorld() = testApplication {

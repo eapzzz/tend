@@ -1,15 +1,15 @@
-package tend.server.cash
+package tend.core.cash
 
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlinx.serialization.Serializable
-import tend.core.cash.WalkTile
-import tend.core.cash.metres
 
 /** Questions to OpenStreetMap's Overpass service and what becomes of the answers. */
 object Overpass {
     const val URL = "https://overpass-api.de/api/interpreter"
+    /** One of the two machines behind [URL], the one that packs its answers: a tile of a city centre is 2 MB from it and 14 MB from the other. */
+    const val PACKED = "https://lz4.overpass-api.de/api/interpreter"
 
     @Serializable class Answer(val elements: List<Element> = emptyList(), val remark: String? = null)
     @Serializable class Centre(val lat: Double, val lon: Double)
@@ -26,8 +26,14 @@ object Overpass {
 
     const val BRANCHES = """[out:json][timeout:180];area["ISO3166-1"="PL"][admin_level=2]->.a;(nwr["amenity"="bank"](area.a);nwr["amenity"="atm"](area.a););out tags center qt;"""
 
+    /** A question about the whole country asked about some fifty kilometres around a place instead: a second and a megabyte. */
+    fun around(question: String, lat: Double, lon: Double) = question.replace(POLAND, "").replace("(area.a)", "")
+        .replaceFirst(";", "[bbox:${box(lat - 0.25, lon - 0.4, lat + 0.25, lon + 0.4)}];")
+    private const val POLAND = """area["ISO3166-1"="PL"][admin_level=2]->.a;"""
+    private fun box(vararg edges: Double) = edges.joinToString(",") { "%.4f".format(java.util.Locale.ROOT, it) }
+
     fun paths(x: Int, y: Int): String {
-        val box = listOf(y * WalkTile.HEIGHT, x * WalkTile.WIDTH, (y + 1) * WalkTile.HEIGHT, (x + 1) * WalkTile.WIDTH).joinToString(",") { "%.4f".format(java.util.Locale.ROOT, it) }
+        val box = box(y * WalkTile.HEIGHT, x * WalkTile.WIDTH, (y + 1) * WalkTile.HEIGHT, (x + 1) * WalkTile.WIDTH)
         return """[out:json][timeout:90];way["highway"]["highway"!~"^(motorway|motorway_link|trunk|trunk_link|construction|proposed|raceway|bus_guideway|busway|escape|via_ferrata)$"]($box);out body;>;out skel qt;"""
     }
 

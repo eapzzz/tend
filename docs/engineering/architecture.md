@@ -14,6 +14,7 @@ flowchart LR
     Server -->|internal Docker network| Sure[Sure]
     Server --> Steam[Steam Web API]
     Server -->|daily| Lists[Public lists of cash machines, OpenStreetMap]
+    Android -.->|without a server| Lists
     Android -->|map tiles| OFM[OpenFreeMap]
     Server -. data-only ping .-> FCM[Firebase Cloud Messaging] -.-> Android
 ```

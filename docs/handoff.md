@@ -55,7 +55,7 @@ the Live Update chip, alarm timing, and how the wake-up memory behaves with the 
 Daybreak alarm. Not started: the web companion rebuild (S4), the assistant (S5).
 
 0.8 (2026-12-26) added mini-apps: read the [guide](engineering/mini-apps.md) first. `ui/mini/` is the frame, `ui/cash/` and `cash/` the
-first tool Wpłatomaty, `core` `tend.core.cash` its logic, `server` `tend.server.cash` its data.
+first tool Wpłatomaty, `core` `tend.core.cash` its logic, `server` `tend.server.cash` its data (since 0.13 most of it in `core` too).
 The phone needs the server update: without `/api/cash` it says so. `Task.link` is new and
 older clients ignore it. Release builds need `--no-configuration-cache` (`publish.sh` has it):
 the cache keeps the time-based `versionCode` of an earlier build. Checked on an
@@ -146,6 +146,10 @@ updated in the middle, before the first unlock after a restart, a nap, skipping,
 volume keys, back, home and power, the five-minute way out, the volume given back, a bed in a throwaway Home Assistant (up, back, the house going down
 and returning, an empty bed, the end of the watch), a lamp rising, the module put away, the copy, demo, text at 150 %. Android 17's local network
 permission for Dom was checked there too. Unverified: NFC (no emulation), the Pixel, a real bar code on a real tube, a whole night.
+Then Wpłatomaty without a server (C72, "Without a server" in [integrations](engineering/integrations.md#cash-deposit-machines)): the readers
+of the lists moved from `server` to `core` `src/jvmMain` and the server's `Cash` keeps only what a server does. Both sides read the live pages of
+2027-01-01 to the same 14 374 entries. Checked on the emulator with live lists: the first opening in two cities, no network with and without a list,
+OpenStreetMap refusing, connecting a server and leaving it. Unverified: the Pixel, mobile data. The homelab's server needs no update for 0.13.
 
 ## Facts to preserve
 

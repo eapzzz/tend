@@ -5,7 +5,8 @@
 ![The day plan in the browser, next to the Today widget on the phone](docs/media/hero.webp)
 
 Tend is a personal organizer: a fully native Android app and the same app for a
-computer's browser, both backed by a small self-hosted server. It replaces Todoist with
+computer's browser. The phone works on its own; a small self-hosted server, if you want one, joins
+the two. It replaces Todoist with
 instant capture, tracks "when did I last…" moments without streak pressure, sets wishes
 against a Sure account balance, and keeps a game queue picked from the Steam catalogue.
 
@@ -20,7 +21,7 @@ against a Sure account balance, and keeps a game queue picked from the Steam cat
 | Wishlist | Each item's price compared with one Sure account balance. |
 | Games | Real games and covers from the Steam catalogue, with status, platform, stars and where you left off. A dice picks tonight's game. |
 | Modules | A shelf of parts to add or put away; everything works on the phone alone, with a copy of it all in one file. |
-| Mini-apps | Full-screen tools with their own tile. Szkoła: Librus without its app, with grades, a grade simulator, attendance, timetable changes, tests and messages. Dom: lamps, scenes, blinds and the TV from your own Home Assistant, also as a panel over other apps and a widget. Pobudka: an alarm clock that rings by itself and is ended by a button, any code in the bathroom, an NFC tag, or getting out of bed, with lamps rising before it. Wpłatomaty: the nearest machine that takes a cash deposit to your bank, with the walk, fee and hours; ATMs on request, a 3D city, and mapped malls floor by floor with the way inside. |
+| Mini-apps | Full-screen tools with their own tile. Szkoła: Librus without its app, with grades, a grade simulator, attendance, timetable changes, tests and messages. Dom: lamps, scenes, blinds and the TV from your own Home Assistant, also as a panel over other apps and a widget. Pobudka: an alarm clock that rings by itself and is ended by a button, any code in the bathroom, an NFC tag, or getting out of bed, with lamps rising before it. Wpłatomaty: the nearest machine that takes a cash deposit to your bank, with the walk, fee and hours; ATMs on request, a 3D city, and mapped malls floor by floor with the way inside. None of them needs a server. |
 
 Design: native Material 3 Expressive in dark, colours from the wallpaper, a
 floating dock, and motion that never blocks the next action. Calm by default.

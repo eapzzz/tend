@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 import tend.core.cash.CashPoint
 
-/** The server's list of machines, as it was at the last sync. */
+/** The list of machines, as it was at the last sync. */
 @Entity(tableName = "points")
 data class PointRow(
     @PrimaryKey val id: String,

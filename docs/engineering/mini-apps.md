@@ -104,9 +104,10 @@ There is no plugin loading and no module per mini-app.
 | Part | Where |
 | --- | --- |
 | Hours, fees, choice, walking graph, plan of a mall and the way inside, with tests | `core` `tend.core.cash` |
-| Sources, checks, merging, changes, footpath tiles, plans of malls, place search | `server` `tend.server.cash` |
-| Rules of banks and fees | `server/src/main/resources/cash-rules.json` |
-| Local list, favourites, notes, position, daily job | `android` `cash/` |
+| Sources, checks, merging, cutting footpaths and plans of malls, place search: `Collector` and the readers around it, for a server and a phone alike | `core` `src/jvmMain`, `tend.core.cash` |
+| Rules of banks and fees | `core/src/jvmMain/resources/cash-rules.json` |
+| Numbered changes, what is kept for the phone, routes | `server` `tend.server.cash` |
+| Local list, favourites, notes, position, daily job; the files and the network of a phone without a server (`Alone.kt`) | `android` `cash/` |
 | Map, sheet, details, search, settings | `android` `ui/cash/` |
 | Mall: screen and card (`MallScreen`, `MallCard`), drawing (`MallModel`), camera and springs (`MallScene`), shop search (`MallShops`) | `android` `ui/cash/` |
 

@@ -43,6 +43,7 @@ import tend.core.cash.CashPlace
 import tend.core.cash.CashPoint
 import tend.core.cash.CashRules
 import tend.core.cash.CashSource
+import tend.core.cash.Collector
 import tend.core.cash.MallPlan
 import tend.core.cash.MallWalk
 import tend.core.cash.WalkTile
@@ -86,7 +87,14 @@ class Cash(private val app: Tend) {
 
     val marks: Flow<Map<String, Mark>> by lazy { dao.marks().map { list -> list.associateBy { it.id } } }
 
-    /** As the server lists them. */
+    /** Without a server the phone asks the banks, the map and the register itself. */
+    private val alone get() = app.settings.server.value == null
+    private val collector by lazy { Collector(Notes(File(app.noBackupFilesDir, "cash")), PhoneWeb()) { all, _ -> arrived(all) } }
+    /** The place the owner looks at, for what the phone asks about on its own. */
+    @Volatile private var looking: Pair<Double, Double>? = null
+    private val where get() = looking ?: savedArea()
+
+    /** As the lists have them. */
     private val _points = MutableStateFlow<List<CashPoint>?>(null)
     /** The same with the owner's corrections of places; null until the first read of the database. */
     val points: StateFlow<List<CashPoint>?> by lazy {
@@ -112,13 +120,23 @@ class Cash(private val app: Tend) {
         prefs.edit().putLong("opened", System.currentTimeMillis()).apply()
         app.scope.launch {
             load()
-            if (System.currentTimeMillis() - (status.value.at ?: 0) > 6 * HOUR || _points.value.isNullOrEmpty() || _malls.value.isEmpty() || !prefs.contains(SEQ)) sync()
+            if (alone) gatherIfDue()
+            else if (System.currentTimeMillis() - (status.value.at ?: 0) > 6 * HOUR || _points.value.isNullOrEmpty() || _malls.value.isEmpty() || !prefs.contains(SEQ)) sync()
         }
-        if (app.settings.server.value != null) WorkManager.getInstance(app).enqueueUniquePeriodicWork(
-            WORK, ExistingPeriodicWorkPolicy.KEEP,
+        WorkManager.getInstance(app).enqueueUniquePeriodicWork(
+            WORK, ExistingPeriodicWorkPolicy.UPDATE,
             PeriodicWorkRequestBuilder<CashWorker>(24, TimeUnit.HOURS)
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build()).build(),
+                // A server sends what changed; without one it is a megabyte of whole lists.
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(if (alone) NetworkType.UNMETERED else NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build()).build(),
         )
+    }
+
+    private suspend fun gatherIfDue() { if (_points.value.isNullOrEmpty() || withContext(Dispatchers.IO) { collector.due(where) }) sync() }
+
+    /** The owner looks at another place; the phone may not know its shops and malls yet. */
+    fun look(lat: Double, lon: Double) {
+        looking = lat to lon
+        if (alone) app.scope.launch { load(); gatherIfDue() }
     }
 
     private suspend fun load() {
@@ -134,39 +152,64 @@ class Cash(private val app: Tend) {
     /** Opened in the last two weeks; otherwise the daily job is not worth a megabyte. */
     fun inUse() = System.currentTimeMillis() - prefs.getLong("opened", 0) < 14 * 24 * HOUR
 
-    /** Asks for changes since the last time. [ask] first makes the server look at the sources again. */
+    /** Brings the newest lists: from the server, else from where the server would take them. [ask]: the owner wants it now. */
     suspend fun sync(ask: Boolean = false): Boolean = syncing.withLock {
-        if (app.settings.server.value == null) return@withLock false
         load()
         status.value = status.value.copy(running = true, error = null)
-        val result = runCatching {
-            if (ask) request("/api/cash/refresh", "{}")
-            var since = prefs.getLong(SEQ, 0)
-            var full = false
-            val rows = ArrayList<PointRow>(); val gone = ArrayList<String>()
-            var last: CashFeed
-            do {
-                last = page(since)
-                full = full || last.full
-                last.points.mapTo(rows) { it.row() }; gone += last.gone
-                since = last.seq
-            } while (last.hasMore)
-            // A server that lost a source must not take machines this phone still knows.
-            val shrunk = full && rows.size < _points.value.orEmpty().size * 0.7 && last.sources.any { it.status == "none" }
-            if (!shrunk) {
-                withContext(Dispatchers.IO) { dao.apply(full, rows, gone) }
-                prefs.edit().putLong(SEQ, since).apply()
-                if (full || rows.isNotEmpty() || gone.isNotEmpty()) _points.value = withContext(Dispatchers.IO) { dao.points().map { it.point() } }
-            }
-            _rules.value = last.rules; write("rules", last.rules)
-            _sources.value = last.sources; write("sources", last.sources)
-            // None: a server that has not loaded them yet, or an older one.
-            if (last.malls.isNotEmpty()) { _malls.value = last.malls; write("malls", last.malls) }
-        }
-        val now = System.currentTimeMillis()
-        if (result.isSuccess) prefs.edit().putLong("synced", now).apply()
-        status.value = CashStatus(at = if (result.isSuccess) now else status.value.at, error = result.exceptionOrNull()?.let { if (it is CancellationException) null else reason(it) })
+        val own = alone
+        val result = runCatching { if (own) gather(ask) else fetch(ask) }
+        val at = if (own) withContext(Dispatchers.IO) { collector.latest } else if (result.isSuccess) System.currentTimeMillis() else status.value.at
+        prefs.edit().putLong("synced", at ?: 0).apply()
+        status.value = CashStatus(at = at, error = result.exceptionOrNull()?.let { if (it is CancellationException) null else reason(it) })
         result.isSuccess
+    }
+
+    private suspend fun gather(ask: Boolean) = withContext(Dispatchers.Default) {
+        // A server connected later starts with its whole list.
+        prefs.edit().remove(SEQ).apply()
+        val came = collector.gather(where, ask)
+        facts()
+        if (!came) throw IOException("Listy banków się nie pobrały. Sprawdź internet.")
+    }
+
+    /** A list the phone has put together; at first it comes twice, the second time with what the map knows. */
+    private suspend fun arrived(all: List<CashPoint>) {
+        // Rules go first: without them no machine has a price.
+        facts()
+        withContext(Dispatchers.IO) { dao.apply(true, all.map { it.row() }, emptyList()) }
+        _points.value = all
+    }
+
+    private fun facts() {
+        _rules.value = collector.rules().also { write("rules", it) }
+        _sources.value = collector.sources().also { write("sources", it) }
+        _malls.value = collector.malls().also { write("malls", it) }
+    }
+
+    /** Asks the server for changes since the last time. [ask] first makes it look at the sources again. */
+    private suspend fun fetch(ask: Boolean) {
+        if (ask) request("/api/cash/refresh", "{}")
+        var since = prefs.getLong(SEQ, 0)
+        var full = false
+        val rows = ArrayList<PointRow>(); val gone = ArrayList<String>()
+        var last: CashFeed
+        do {
+            last = page(since)
+            full = full || last.full
+            last.points.mapTo(rows) { it.row() }; gone += last.gone
+            since = last.seq
+        } while (last.hasMore)
+        // A server that lost a source must not take machines this phone still knows.
+        val shrunk = full && rows.size < _points.value.orEmpty().size * 0.7 && last.sources.any { it.status == "none" }
+        if (!shrunk) {
+            withContext(Dispatchers.IO) { dao.apply(full, rows, gone) }
+            prefs.edit().putLong(SEQ, since).apply()
+            if (full || rows.isNotEmpty() || gone.isNotEmpty()) _points.value = withContext(Dispatchers.IO) { dao.points().map { it.point() } }
+        }
+        _rules.value = last.rules; write("rules", last.rules)
+        _sources.value = last.sources; write("sources", last.sources)
+        // None: a server that has not loaded them yet, or an older one.
+        if (last.malls.isNotEmpty()) { _malls.value = last.malls; write("malls", last.malls) }
     }
 
     /** The very first question makes the server collect the lists, which takes it some ten seconds. */
@@ -226,17 +269,24 @@ class Cash(private val app: Tend) {
     private val tiles = Recent<Pair<Int, Int>, WalkTile>(9)
     private val plans = Recent<Long, MallWalk>(2)
 
-    /** Footpaths of one map tile from memory, the phone's storage or the server; null when none has them. */
-    suspend fun tile(x: Int, y: Int): WalkTile? = kept(tiles, x to y, "cash-paths/$x-$y.gz", 60, "/api/cash/paths/$x/$y") { TendJson.decodeFromString(WalkTile.serializer(), it) }
+    /** A tile of a city centre takes some memory to read, so without a server one after another. */
+    private val cutting = Mutex()
+
+    /** Footpaths of one map tile from memory, the phone's storage, the server or OpenStreetMap; null when none has them. */
+    suspend fun tile(x: Int, y: Int): WalkTile? = kept(
+        tiles, x to y, "cash-paths/$x-$y.gz", 60, { if (alone) cutting.withLock { TendJson.encodeToString(WalkTile.serializer(), collector.walk(x, y)) } else request("/api/cash/paths/$x/$y") },
+    ) { TendJson.decodeFromString(WalkTile.serializer(), it) }
 
     /** The inside of a mall, ready to walk in; the same way. */
-    suspend fun inside(mall: CashMall): MallWalk? = kept(plans, mall.id, "cash-malls/${mall.id}.gz", 14, "/api/cash/malls/${mall.id}") {
+    suspend fun inside(mall: CashMall): MallWalk? = kept(
+        plans, mall.id, "cash-malls/${mall.id}.gz", 14, { if (alone) TendJson.encodeToString(MallPlan.serializer(), collector.plan(mall)) else request("/api/cash/malls/${mall.id}") },
+    ) {
         val plan = TendJson.decodeFromString(MallPlan.serializer(), it)
         require(plan.id == mall.id && plan.usable())
         MallWalk(plan)
     }
 
-    private suspend fun <K, V : Any> kept(memory: MutableMap<K, V>, key: K, name: String, days: Int, path: String, read: (String) -> V): V? {
+    private suspend fun <K, V : Any> kept(memory: MutableMap<K, V>, key: K, name: String, days: Int, load: suspend () -> String, read: (String) -> V): V? {
         synchronized(memory) { memory[key] }?.let { return it }
         val file = File(app.cacheDir, name)
         val saved = withContext(Dispatchers.IO) { if (file.exists()) runCatching { GZIPInputStream(file.inputStream()).use { it.readBytes().decodeToString() } }.getOrNull() else null }
@@ -246,7 +296,7 @@ class Cash(private val app: Tend) {
         }
         fun keep(value: V): V = value.also { synchronized(memory) { memory[key] = it } }
         if (fresh && saved != null) decode(saved)?.let { return keep(it) }
-        val text = try { request(path) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        val text = try { load() } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
         val result = text?.let { decode(it) }
         if (result == null || text == null) return if (!fresh && saved != null) decode(saved)?.let { keep(it) } else null
         // Do not lose a working plan to a partial download or a full disk.
@@ -265,6 +315,7 @@ class Cash(private val app: Tend) {
 
     /** Streets and places. The area is rounded here already, so the exact position never leaves the phone. */
     suspend fun places(q: String, lat: Double?, lon: Double?): List<CashPlace> {
+        if (alone) return collector.places(q, lat, lon)
         fun tenth(v: Double) = Math.round(v * 10) / 10.0
         val near = if (lat != null && lon != null) "&lat=${tenth(lat)}&lon=${tenth(lon)}" else ""
         return TendJson.decodeFromString(ListSerializer(CashPlace.serializer()), request("/api/cash/places?q=${URLEncoder.encode(q, "UTF-8")}$near"))
@@ -278,11 +329,14 @@ class Cash(private val app: Tend) {
 
     /** Where the map starts before the phone knows where it is: a rounded area, always overwritten. */
     var area: Pair<Double, Double>
-        get() = prefs.getString("area", null)?.split(",")?.mapNotNull { it.toDoubleOrNull() }?.takeIf { it.size == 2 }?.let { it[0] to it[1] } ?: (52.23 to 21.01)
+        get() = savedArea() ?: (52.23 to 21.01)
         set(v) {
             fun r(d: Double) = Math.round(d * 100) / 100.0
             prefs.edit().putString("area", "${r(v.first)},${r(v.second)}").apply()
+            look(v.first, v.second)
         }
+
+    private fun savedArea() = prefs.getString("area", null)?.split(",")?.mapNotNull { it.toDoubleOrNull() }?.takeIf { it.size == 2 }?.let { it[0] to it[1] }
 
     companion object {
         private const val HOUR = 3_600_000L

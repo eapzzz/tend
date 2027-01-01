@@ -58,6 +58,7 @@ internal fun CashSettings(state: CashState, onDismiss: () -> Unit) {
     val sources by cash.sources.collectAsStateWithLifecycle()
     val status by cash.status.collectAsStateWithLifecycle()
     val marks by state.marks.collectAsStateWithLifecycle()
+    val server by ui.app.settings.server.collectAsStateWithLifecycle()
     FloatingSheet(onDismiss) {
         CompositionLocalProvider(LocalOnSheet provides true) {
             SheetTitle("Twoje wpłaty", onDismiss)
@@ -123,7 +124,10 @@ internal fun CashSettings(state: CashState, onDismiss: () -> Unit) {
                 ) { if (!status.running) ui.launch { ui.toast(if (cash.sync(ask = true)) "Lista jest aktualna" else cash.status.value.error ?: "Nie udało się odświeżyć") } }
             }
             Text(
-                "Pozycja zostaje w telefonie. Twój serwer dostaje tylko numer kwadratu mapy (ok. 4 km), z którego wysyła ulice. Nazwy wpisane w szukaniu przekazuje wyszukiwarce Photon. Obraz mapy pochodzi z openfreemap.org, więc ten serwis widzi, które okolice oglądasz. Ulubione, notatki, poprawione miejsca i kwoty nie opuszczają telefonu.",
+                "Pozycja zostaje w telefonie. " + (
+                    if (server != null) "Twój serwer dostaje tylko numer kwadratu mapy (ok. 4 km), z którego wysyła ulice. Nazwy wpisane w szukaniu przekazuje wyszukiwarce Photon."
+                    else "Listy Tend pobiera wprost ze stron banków. Ulice, sklepy i galerie bierze z OpenStreetMap, więc ten serwis wie, o jaką okolicę pytasz (ulice ok. 4 km, sklepy ok. 50 km). Adresy wpłatomatów w pobliżu sprawdza w państwowym rejestrze adresów. Nazwy wpisane w szukaniu dostaje wyszukiwarka Photon."
+                ) + " Obraz mapy pochodzi z openfreemap.org, więc ten serwis widzi, które okolice oglądasz. Ulubione, notatki, poprawione miejsca i kwoty nie opuszczają telefonu.",
                 style = Ty.footnote, color = Tok.text3, modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 14.dp),
             )
         }

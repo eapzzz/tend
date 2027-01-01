@@ -79,6 +79,7 @@ implementation. Entries are paraphrased; examples elsewhere are synthetic.
 | C69 | No way of ending it may become a trap (2027-01-01): a code, a tag or a stuck bed gives way to the slider after five minutes, a silent sensor after fifteen seconds, a missing camera at once, and nothing rings longer than an hour. Nor may an hour on the screen stay silent: setting one turns the module on, and the screen says what Android still forbids. | An alarm one cannot stop gets uninstalled; one that does not ring is worse. |
 | C70 | Lamps may rise before the alarm (2027-01-01), only those chosen from Dom that can be dimmed. One that is already lit, or that somebody touches on the way, is left alone. "Bez wykręcania się" is off by default: in the last two hours the alarm can then only be moved earlier. | Light wakes more gently than sound. Firmness is for those who ask for it. |
 | C71 | The planner takes the wake-ups ahead from Pobudka when it has any, and otherwise as before (C36) (2027-01-01). | One hour, set once. |
+| C72 | Wpłatomaty works without a server (2027-01-01): the phone then loads the same lists with the same code and asks the map and the register of addresses only about its surroundings. C41 still holds: the position itself goes to nobody, only the square of the map it lies in. With a server nothing changes. | "Why do the cash machines need a server?" (the owner). A server stays the better version: less to load, positions checked in the whole country, one address asking instead of many. |
 
 ## Selected engineering defaults
 

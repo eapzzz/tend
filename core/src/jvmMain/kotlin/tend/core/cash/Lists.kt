@@ -1,10 +1,8 @@
-package tend.server.cash
+package tend.core.cash
 
 import java.text.Normalizer
 import kotlinx.serialization.Serializable
 import tend.core.TendJson
-import tend.core.cash.CashPoint
-import tend.core.cash.WeekHours
 
 /** What one list says today. [asOf] is the date the list prints about itself. */
 @Serializable
@@ -68,7 +66,7 @@ object Lists {
     // --- Euronet: a JavaScript array of objects inside the page.
 
     /** The fourth character of machines in mBank branches changes over time; the rest is the machine. */
-    internal fun device(id: String) = if (id.startsWith("MB") && id.length == 8) id.take(3) + id.drop(4) else id
+    fun device(id: String) = if (id.startsWith("MB") && id.length == 8) id.take(3) + id.drop(4) else id
     private fun euronetId(device: String) = "euronet:" + device(device)
 
     fun euronet(html: String): Listing {
@@ -155,7 +153,7 @@ object Lists {
     }
 
     /** "ul. Złota 59", "ul Złota 59", "al.Pokoju 67": the street alone, abbreviations apart from the name. */
-    internal fun street(address: String?) = address.tidy().replace(Regex("(?iu)^ul[. ]\\s*"), "")
+    fun street(address: String?) = address.tidy().replace(Regex("(?iu)^ul[. ]\\s*"), "")
         .replace(Regex("(?iu)^(al|os|pl)[. ]\\s*")) { it.groupValues[1].lowercase() + ". " }
         .replace(Regex("(?iu)(?<!\\p{L})(al|os|pl|gen|ks|św|kard|lok)\\.(?=\\p{L})"), "$1. ")
 

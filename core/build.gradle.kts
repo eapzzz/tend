@@ -15,6 +15,8 @@ kotlin {
             api(libs.kotlinx.serialization.json)
             api(libs.kotlinx.datetime)
         }
+        // Collecting the lists of cash machines, the same on a server and on a phone.
+        jvmMain.dependencies { implementation(libs.kotlinx.coroutines.core) }
         commonTest.dependencies { implementation(kotlin("test")) }
         // Named zones on JS; 2.22.0 is the newest that accepts the @js-joda/core 3.2 kotlinx-datetime ships.
         jsTest.dependencies { npm("@js-joda/timezone", "2.22.0") }

@@ -197,7 +197,7 @@ stored as a task or synced. Setup: [self-hosting](../operations/self-hosting.md)
 
 ## Cash deposit machines
 
-Serves the mini-app Wpłatomaty (C39–C49). Checked against the live pages on 2026-12-27;
+Serves the mini-app Wpłatomaty (C39–C49, C72). Checked against the live pages on 2026-12-27;
 one load gave 16 639 machines: 10 097 that take cash in and give it out, 83 that only take it
 in, 6 459 that only give it out.
 
@@ -216,7 +216,7 @@ day for private use, the lists are never committed or passed on, and a source wh
 forbid it is left out: Planet Cash's own locator is not used, so its machines are only as
 fresh as mBank's list. No access control is worked around. Tests use invented machines.
 
-**Loading** (`server` `Cash.refresh`): fetch, parse, check, keep as that source's last good
+**Loading** (`core` `Collector.refresh`, on the server): fetch, parse, check, keep as that source's last good
 set, merge, compare, number the changes.
 
 - Runs daily, only while the phone has asked within two weeks. "Odśwież teraz" may repeat
@@ -260,6 +260,25 @@ its list when the server is unreachable or lost a source.
 
 Since 0.9 the phone asks with `&atms=1`. Without it the server leaves out machines that only
 give cash, because an older phone would take them for deposit machines.
+
+**Without a server** (C72) the phone runs the same `Collector` (`gather`, files and network in
+`android` `cash/Alone.kt`) and hands the finished list to the same database:
+
+- The banks' three lists come first, side by side, and are on the map within seconds. Each is loaded at
+  most once a day: when the mini-app opens, or in the background on Wi-Fi. Together they are about
+  0.9 MB; a list that failed is tried again at the next opening.
+- OpenStreetMap is asked only about a box of some fifty kilometres around the owner (`Overpass.around`),
+  again after a week or in another town. That takes a second and one to three megabytes; the same questions about
+  the whole country took 30 MB. So the PKO BP, Pekao and Millennium machines, which only the map knows, show
+  up around the owner, not in all of Poland.
+- The register is asked about the 200 nearest addresses within 10 km, each once.
+- Footpaths are 1–2.5 MB for a square in a city centre, kept for 60 days. One of Overpass' two machines packs its
+  answers and the other does not (14 MB for the same square), so the phone asks the first one first.
+- Overpass is a free service with fair-use limits. On 2027-01-01 some fifty large questions within an hour of testing ended in
+  refused connections for the whole address, the home server's included. The phone therefore keeps quiet for
+  five minutes after a refusal and shows walks as estimates. Test with saved answers, not with fresh installs in a loop.
+- Connecting a server later starts with its whole list; disconnecting goes back to this. Favourites, notes and
+  corrections stay through both.
 
 **Corrections.** No open source has every branch right: some stand at the wrong entrance of
 the right address in all of them. "Popraw miejsce na mapie" lets the owner put the pin where the

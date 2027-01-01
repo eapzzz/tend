@@ -121,7 +121,8 @@ class CashState(val cash: Cash, scope: CoroutineScope) {
         val bank = t.rules.bank(t.choice.now)
         val account = t.choice.now.account
         // The cheapest machine of a branch gives it its place on the map.
-        emit(if (bank == null) emptyList() else spots(t.points) { t.filter.op(it, bank, account) }.map { s -> if (s.points.size == 1) s else Spot(s.points.sortedWith(compareBy({ !it.does(s.op) }, { bank.fee(it, account, s.op)?.of(null) ?: Long.MAX_VALUE })), s.op) })
+        emit(if (t.points.isEmpty()) null // Still on their way; "nothing fits" would be a lie.
+        else if (bank == null) emptyList() else spots(t.points) { t.filter.op(it, bank, account) }.map { s -> if (s.points.size == 1) s else Spot(s.points.sortedWith(compareBy({ !it.does(s.op) }, { bank.fee(it, account, s.op)?.of(null) ?: Long.MAX_VALUE })), s.op) })
     }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
 
     private data class Ask(val spots: List<Spot>, val origin: Origin?, val towards: CashPlace?, val want: Want?, val filter: CashFilter, val order: Order, val picked: String?)

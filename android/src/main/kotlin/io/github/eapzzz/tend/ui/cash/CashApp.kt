@@ -24,7 +24,7 @@ val CashApp = MiniApp(
             "percent" to "Opłaty w twoim banku, zanim wyjdziesz",
             "elevator" to "W galerii prowadzi pod same drzwi",
         ),
-        "Potrzebny serwer Tend, który zbiera listy banków.",
+        "Działa od razu. Raz dziennie pobiera listy banków, ok. 1 MB.",
     ),
     screen = { CashScreen(it) },
 )
