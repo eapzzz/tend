@@ -42,7 +42,14 @@ data class Prefs(
     val wallpaperColors: Boolean = true,
     /** The screens show made-up data, see [Shown]. */
     val demo: Boolean = false,
-)
+    /** Modules put away, by id: no tile, no search, nothing in the background. New ones show up by themselves. */
+    val hidden: Set<String> = emptySet(),
+) {
+    fun shows(module: String) = module !in hidden
+}
+
+/** On a new phone Tend is a planner; the rest waits in Moduły until somebody wants it. */
+private val OPTIONAL = setOf("wishes", "games", "school", "cash")
 
 data class SyncStatus(val lastSuccess: Long? = null, val error: String? = null, val running: Boolean = false)
 
@@ -55,6 +62,8 @@ class Settings(context: Context) {
 
     private val _prefs = MutableStateFlow(prefs.getString("prefs", null)?.let { runCatching { TendJson.decodeFromString(Prefs.serializer(), it) }.getOrNull() } ?: Prefs())
     val ui: StateFlow<Prefs> = _prefs
+
+    init { if (!prefs.contains("prefs") && !context.getDatabasePath("tend.db").exists()) update { it.copy(hidden = OPTIONAL) } }
 
     fun update(change: (Prefs) -> Prefs) {
         val next = change(_prefs.value)

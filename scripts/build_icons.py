@@ -54,6 +54,8 @@ UI = [
     "mail", "send", "campaign", "workspace_premium", "how_to_reg", "swap_horiz", "edit_square", "attach_file", "logout", "visibility",
     "trending_down", "sentiment_satisfied", "thumb_up", "thumb_down", "sports_gymnastics", "music_note", "computer", "groups",
     "health_and_safety", "calendar_clock", "celebration", "edit_calendar", "sort", "error",
+    # Moduły and copies.
+    "extension", "settings_backup_restore", "restore_page", "cloud_sync",
 ]
 
 

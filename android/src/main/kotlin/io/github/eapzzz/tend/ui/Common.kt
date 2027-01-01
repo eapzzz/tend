@@ -53,12 +53,13 @@ sealed interface Route {
     data class Rhythm(val id: String) : Route
     data class Game(val id: String) : Route
     data object Settings : Route
+    data object Modules : Route
     /** A tool with a screen of its own, see [MiniApps]; [path] is a place inside it. */
     data class Mini(val id: String, val path: String? = null) : Route
 
     /** Key of the tile in Więcej this screen grows out of, see [Seed]; null for screens opened from inside others. */
     val seed: String? get() = when (this) {
-        Stats, Wishes, Games, Projects, Settings -> toString()
+        Stats, Wishes, Games, Projects, Settings, Modules -> toString()
         is Mini -> "mini:$id"
         else -> null
     }

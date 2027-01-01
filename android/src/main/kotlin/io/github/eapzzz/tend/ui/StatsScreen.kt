@@ -61,6 +61,7 @@ fun StatsScreen() {
     val wishes by ui.repo.wishes.collectAsStateWithLifecycle()
     val games by ui.repo.games.collectAsStateWithLifecycle()
     val balance by ui.data.balance.collectAsStateWithLifecycle()
+    val prefs by ui.app.settings.ui.collectAsStateWithLifecycle()
     val today = Dates.today()
     val thisWeek = weekStart(today)
 
@@ -169,9 +170,10 @@ fun StatsScreen() {
             val year = today.year
             val finished = games.count { it.value.status == GameStatus.COMPLETED && it.value.finishedAt?.let { f -> day(f).year == year } == true }
             val playing = games.count { it.value.status == GameStatus.PLAYING }
-            SectionTitle("Reszta", Modifier.padding(horizontal = 22.dp))
+            val (shop, play) = prefs.shows("wishes") to prefs.shows("games")
+            if (shop || play) SectionTitle("Reszta", Modifier.padding(horizontal = 22.dp))
             Row(Modifier.padding(horizontal = 16.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Tile("🛍️", "Zakupy", Modifier.weight(1f).fillMaxHeight(), Hue.of("mint")) {
+                if (shop) Tile("🛍️", "Zakupy", Modifier.weight(1f).fillMaxHeight(), Hue.of("mint")) {
                     if (usable == null) Text("Brak salda", style = MaterialTheme.typography.titleMedium, color = Ink.muted)
                     else {
                         Text("$affordable w zasięgu", style = MaterialTheme.typography.titleLarge)
@@ -185,7 +187,7 @@ fun StatsScreen() {
                         }
                     }
                 }
-                Tile("🎮", "Gry", Modifier.weight(1f).fillMaxHeight(), Hue.of("lilac")) {
+                if (play) Tile("🎮", "Gry", Modifier.weight(1f).fillMaxHeight(), Hue.of("lilac")) {
                     Text("$finished ${Pl.plural(finished.toLong(), "ukończona", "ukończone", "ukończonych")} w $year", style = MaterialTheme.typography.titleLarge)
                     Spacer(Modifier.height(8.dp))
                     Text(if (playing > 0) "W trakcie: $playing" else "Teraz nic nie grasz", style = MaterialTheme.typography.bodySmall, color = Ink.muted)

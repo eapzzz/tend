@@ -13,6 +13,7 @@ import androidx.room.Upsert
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.Serializable
 import tend.core.cash.CashPoint
 
 /** The server's list of machines, as it was at the last sync. */
@@ -31,6 +32,7 @@ data class PointRow(
 fun CashPoint.row() = PointRow(id, network, place, address, city, lat, lon, hours, hoursFrom, siteHours, phone, blik, out, inside, byAddress, apart, sources.joinToString(","), deposit, withdraw)
 
 /** What the owner added to a machine. Stays on this phone and is never sent anywhere. */
+@Serializable
 @Entity(tableName = "marks")
 data class Mark(
     @PrimaryKey val id: String,

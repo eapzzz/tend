@@ -129,6 +129,9 @@ stayed "away" (`ui/Growth.kt`). Checked on an Android 16 emulator: Python and it
 release build, the whole path from signing in to the plan, background checks and notifications with a made-up diary in place of Librus'
 answers, every screen, text at 150 %, the transitions frame by frame. Unverified: a real account, hence real answers, writing and sending
 messages, attachments; the Pixel.
+Then Moduły (C61, `ui/Modules.kt`, `Prefs.hidden`) and copies in a file (C62, `data/Copies.kt`, `ui/CopySheet.kt`). A screen that can be
+opened from two places grows out of the one in front: cards in Moduły register in `Seeds.front`. Checked on the emulator: a cleared
+phone restored from a file, undoing that, and the daily copy a day later after the app was killed. Unverified: a file on Google Drive.
 
 ## Facts to preserve
 

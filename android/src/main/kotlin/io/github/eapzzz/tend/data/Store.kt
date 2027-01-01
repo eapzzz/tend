@@ -61,6 +61,10 @@ interface RecordDao {
     @Query("UPDATE records SET dirty = 0 WHERE kind = :kind AND id = :id AND updatedAt = :updatedAt")
     suspend fun markClean(kind: String, id: String, updatedAt: Long)
 
+    /** All of [block] or nothing. */
+    @Transaction
+    suspend fun <T> change(block: suspend () -> T): T = block()
+
     @Transaction
     suspend fun applyRemote(records: List<RecordEntity>) {
         for (r in records) {

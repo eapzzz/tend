@@ -113,7 +113,7 @@ class SchoolWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     override suspend fun doWork(): Result {
         val app = applicationContext as Tend
         val book = app.school
-        if (book.account.value == null) return Result.success()
+        if (book.minutes() == null) return Result.success()
         val fresh = book.check() ?: return Result.success() // the next alarm is set either way
         SchoolPoll.tell(app, fresh.filter { it.kind !in book.prefs.value.quiet })
         return Result.success()

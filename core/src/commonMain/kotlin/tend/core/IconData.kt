@@ -465,4 +465,8 @@ internal val uiGlyphs: Map<String, Int> = mapOf(
     "edit_calendar" to 0xe742,
     "sort" to 0xe164,
     "error" to 0xf8b6,
+    "extension" to 0xe87b,
+    "settings_backup_restore" to 0xe8ba,
+    "restore_page" to 0xe929,
+    "cloud_sync" to 0xeb5a,
 )

@@ -16,6 +16,7 @@ import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -76,6 +77,8 @@ class Seed(
 
 object Seeds {
     val all = HashMap<String, Seed>()
+    /** Cards in Moduły: while that screen lies over Więcej, modules grow out of them instead. */
+    val front = HashMap<String, Seed>()
     /** Tiles whose screens are open: their place stays empty meanwhile. */
     val away = mutableStateMapOf<String, Growth>()
 }
@@ -84,6 +87,15 @@ private fun LayoutCoordinates.rootRect() = Rect(positionInRoot(), size.toSize())
 
 /** Marks parts of a tile. Apply outside the tile's own scaling. */
 fun Modifier.seed(put: (Rect) -> Unit): Modifier = onGloballyPositioned { put(it.rootRect()) }
+
+/** What the screen of [route] grows out of; the place stays empty while it is open. */
+@Composable
+internal fun Modifier.grows(route: Route, seed: Seed, among: HashMap<String, Seed> = Seeds.all): Modifier {
+    val key = route.seed!!
+    DisposableEffect(key) { onDispose { among.remove(key) } }
+    SideEffect { among[key] = seed }
+    return seed { seed.whole = it }.graphicsLayer { alpha = if (key in Seeds.away) 0f else 1f }
+}
 
 /** One screen on its way out of its tile or back. Without a tile on screen it only fades in. */
 @Stable
@@ -102,7 +114,7 @@ class Growth(private val key: String) {
     /** Null when the screen has something else than the tile's name there. */
     internal var titleStyle by mutableStateOf<TextStyle?>(null)
 
-    private fun here() = Seeds.all[key]?.takeIf { !reducedMotionFlag && !it.whole.isEmpty }
+    private fun here() = (Seeds.front[key] ?: Seeds.all[key])?.takeIf { !reducedMotionFlag && !it.whole.isEmpty }
 
     suspend fun grow() {
         Seeds.away[key] = this

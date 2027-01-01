@@ -3,6 +3,8 @@ package io.github.eapzzz.tend
 import android.app.Application
 import io.github.eapzzz.tend.cash.Cash
 import io.github.eapzzz.tend.school.SchoolBook
+import io.github.eapzzz.tend.school.SchoolPoll
+import io.github.eapzzz.tend.data.Copies
 import io.github.eapzzz.tend.data.NextAlarm
 import io.github.eapzzz.tend.data.Repo
 import io.github.eapzzz.tend.data.Settings
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -39,6 +42,7 @@ class Tend : Application() {
     lateinit var alarm: NextAlarm
     /** The Wpłatomaty mini-app; nothing of it exists until someone opens it. */
     val cash by lazy { Cash(this) }
+    val copies by lazy { Copies(this) }
     /** The owner's Librus; until someone signs in it is only a look into preferences. */
     lateinit var school: SchoolBook
     /** School and wake-ups for the plan: from Librus on this phone when it is connected, else as the server reports them. */
@@ -59,7 +63,8 @@ class Tend : Application() {
         sync = SyncClient(repo, settings)
         if (settings.server.value != null) SyncWorker.schedulePeriodic(this)
         school = SchoolBook(this)
-        feed = combine(settings.feed, school.feed, ::daily).stateIn(scope, SharingStarted.Eagerly, daily(settings.feed.value, school.feed.value))
+        feed = combine(settings.feed, school.feed, settings.ui.map { it.shows("school") }.distinctUntilChanged()) { server, librus, on -> daily(server, librus.takeIf { on }) }
+            .stateIn(scope, SharingStarted.Eagerly, daily(settings.feed.value, school.feed.value.takeIf { settings.ui.value.shows("school") }))
         own = Shown(repo, feed, sync.balance, alarm.wakes, school)
         if (!settings.ui.value.demo) _shown.value = own
         scope.launch {
@@ -72,7 +77,10 @@ class Tend : Application() {
             }
         }
         Reminders.channels(this)
-        scope.launch(Dispatchers.Default) { Shortcuts.publish(this@Tend); Widgets.offerPreviews(this@Tend) }
+        scope.launch(Dispatchers.Default) { Widgets.offerPreviews(this@Tend) }
+        scope.launch(Dispatchers.Default) { settings.ui.map { it.hidden }.distinctUntilChanged().collect { Shortcuts.publish(this@Tend) } }
+        // Put away, Szkoła stops asking Librus; back on the shelf, it starts again.
+        scope.launch { settings.ui.map { it.shows("school") }.distinctUntilChanged().drop(1).collect { SchoolPoll.plan(this@Tend, school.minutes()) } }
         // Any change to tasks, preferences, school or the wake-up re-plans alerts and the Live Update.
         scope.launch {
             combine(listOf(repo.tasks, repo.stored, repo.prefs, settings.ui, feed, alarm.wakes)) { }

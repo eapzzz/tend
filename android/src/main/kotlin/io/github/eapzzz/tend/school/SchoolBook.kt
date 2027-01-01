@@ -22,6 +22,7 @@ import kotlinx.datetime.toKotlinLocalDateTime
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonElement
 import tend.core.DayFeed
 import tend.core.TendJson
 import tend.core.school.DemoDiary
@@ -99,6 +100,10 @@ class SchoolBook(private val app: Tend) : SchoolSource {
         store.edit().putString("prefs", TendJson.encodeToString(SchoolPrefs.serializer(), prefs.value)).apply()
         app.scope.launch { withContext(Dispatchers.Default) { diary.value?.let(::publish) } }
     }
+
+    /** What a copy takes from here: what the owner set, never the account. */
+    fun keep(): JsonElement = TendJson.encodeToJsonElement(SchoolPrefs.serializer(), prefs.value)
+    fun take(kept: JsonElement) { runCatching { TendJson.decodeFromJsonElement(SchoolPrefs.serializer(), kept) }.getOrNull()?.let { p -> update { p } } }
 
     private fun publish(d: Diary) {
         val f = if (account.value != null) Feeds.of(d, state.value.at ?: 0, prefs.value.withoutPe) else null
@@ -182,9 +187,9 @@ class SchoolBook(private val app: Tend) : SchoolSource {
         }
     }
 
-    /** Until the next question; after an error it waits longer, and with a wrong password it stops. */
+    /** Until the next question; after an error it waits longer, and with a wrong password or Szkoła put away it stops. */
     fun minutes(): Int? = when {
-        account.value == null || state.value.error in setOf("credentials", "captcha") -> null
+        account.value == null || !app.settings.ui.value.shows("school") || state.value.error in setOf("credentials", "captcha") -> null
         else -> Polling.minutes(diary.value, LocalDateTime.now().toKotlinLocalDateTime()).let { if (state.value.error != null) maxOf(it, 30) else it }
     }
 

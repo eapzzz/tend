@@ -64,6 +64,7 @@ fun SearchScreen(onClose: () -> Unit, onTask: (Entry<Task>) -> Unit, onRoute: (R
     val projects by ui.repo.projects.collectAsStateWithLifecycle()
     val rhythms by ui.repo.rhythms.collectAsStateWithLifecycle()
     val wishes by ui.repo.wishes.collectAsStateWithLifecycle()
+    val prefs by ui.app.settings.ui.collectAsStateWithLifecycle()
     val look = remember(tasks, done, projects) { TaskLookup(tasks, done, projects) }
     var query by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
@@ -73,12 +74,14 @@ fun SearchScreen(onClose: () -> Unit, onTask: (Entry<Task>) -> Unit, onRoute: (R
     val q = fold(query.trim())
     val hits = remember(q, tasks, done, rhythms, wishes, projects) {
         if (q.isEmpty()) emptyList() else buildList<Hit> {
-            MiniApps.all.filter { m -> fold(m.title).contains(q) || q.length > 2 && m.words.any { it.startsWith(q) } }.forEach { add(Hit.Other(it.glyph, null, it.title, "Miniaplikacja", Route.Mini(it.id))) }
+            MiniApps.all.filter { m -> fold(m.title).contains(q) || q.length > 2 && m.words.any { it.startsWith(q) } }.forEach {
+                if (prefs.shows(it.id)) add(Hit.Other(it.glyph, null, it.title, "Moduł", Route.Mini(it.id))) else add(Hit.Other(it.glyph, null, it.title, "Moduł do dodania", Route.Modules))
+            }
             (tasks + done).filter { it.value.parentId == null && (fold(it.value.title).contains(q) || fold(it.value.notes).contains(q)) }
                 .sortedWith(compareBy<Entry<Task>> { it.value.completedAt != null }.thenByDescending { it.value.plannedDate ?: "9" })
                 .take(40).forEach { add(Hit.TaskHit(it)) }
             rhythms.filter { fold(it.value.name).contains(q) }.forEach { add(Hit.Other(null, it.value.emoji ?: "🔁", it.value.name, "Rytm", Route.Rhythm(it.id))) }
-            wishes.filter { fold(it.value.title).contains(q) }.forEach { add(Hit.Other("shopping_cart", null, it.value.title, "Zakupy", Route.Wishes)) }
+            if (prefs.shows("wishes")) wishes.filter { fold(it.value.title).contains(q) }.forEach { add(Hit.Other("shopping_cart", null, it.value.title, "Zakupy", Route.Wishes)) }
             projects.filter { !it.value.archived && fold(it.value.name).contains(q) }.forEach { add(Hit.Other("folder", null, it.value.name, "Projekt", Route.Project(it.id))) }
         }
     }

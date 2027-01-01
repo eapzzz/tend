@@ -19,6 +19,7 @@ against a Sure account balance, and keeps a game queue picked from the Steam cat
 | Rhythms | One tap logs "done"; see time since last and the typical interval. Reminders optional. |
 | Wishlist | Each item's price compared with one Sure account balance. |
 | Games | Real games and covers from the Steam catalogue, with status, platform, stars and where you left off. A dice picks tonight's game. |
+| Modules | A shelf of parts to add or put away; everything works on the phone alone, with a copy of it all in one file. |
 | Mini-apps | Full-screen tools with their own tile. Szkoła: Librus without its app, with grades, a grade simulator, attendance, timetable changes, tests and messages. Wpłatomaty: the nearest machine that takes a cash deposit to your bank, with the walk, fee and hours; ATMs on request, a 3D city, and mapped malls floor by floor with the way inside. |
 
 Design: native Material 3 Expressive in dark, colours from the wallpaper, a

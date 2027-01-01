@@ -93,14 +93,6 @@ fun SettingsScreen() {
         val r = app.sync.sync()
         ui.toast(if (r.isSuccess) "Zsynchronizowano" else "Nie udało się: ${r.exceptionOrNull()?.message}")
     }
-    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) ui.launch {
-            val json = ui.repo.export()
-            val ok = withContext(Dispatchers.IO) { runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) } != null }.getOrDefault(false) }
-            ui.toast(if (ok) "Kopia zapisana" else "Nie udało się zapisać pliku")
-        }
-    }
-
     val demoSwitch: @Composable () -> Unit = {
         GroupSwitch(
             "Tryb demo", prefs.demo,
@@ -224,8 +216,10 @@ fun SettingsScreen() {
                 SectionTitle("Na radarze w planie dnia", Modifier.padding(horizontal = 6.dp))
                 Group {
                     GroupSwitch("Rytmy po zwykłym czasie", prefs.rhythmsOnToday, icon = Icons.Rounded.Autorenew, iconHue = Hue.of("lilac")) { v -> set { it.copy(rhythmsOnToday = v) } }
-                    GroupDivider()
-                    GroupSwitch("Zakupy, na które cię stać", prefs.wishesOnToday, icon = Icons.Rounded.ShoppingBag, iconHue = Hue.of("mint")) { v -> set { it.copy(wishesOnToday = v) } }
+                    if (prefs.shows("wishes")) {
+                        GroupDivider()
+                        GroupSwitch("Zakupy, na które cię stać", prefs.wishesOnToday, icon = Icons.Rounded.ShoppingBag, iconHue = Hue.of("mint")) { v -> set { it.copy(wishesOnToday = v) } }
+                    }
                 }
 
                 SectionTitle("Odczucie", Modifier.padding(horizontal = 6.dp))
@@ -242,10 +236,10 @@ fun SettingsScreen() {
                     if (!ui.data.demo) {
                         demoSwitch()
                         GroupDivider()
-                        GroupRow("Zapisz kopię danych", sub = "Wszystko w jednym pliku JSON", icon = Icons.Rounded.Download, iconHue = Hue.of("teal"), onClick = { exporter.launch("tend-${LocalDate.now()}.json") })
+                        CopyRows()
                         GroupDivider()
                     }
-                    GroupRow("Dane na tym telefonie", sub = "Bez reklam i śledzenia. Zadania i reszta trafiają tylko na twój serwer. Okładki i ceny są pobierane ze Steama i sklepów.", icon = Icons.Rounded.PhoneAndroid, chevron = false)
+                    GroupRow("Dane na tym telefonie", sub = "Bez reklam i śledzenia. Zadania i reszta są tylko tutaj i na twoim serwerze, jeśli go masz. Okładki i ceny są pobierane ze Steama i sklepów.", icon = Icons.Rounded.PhoneAndroid, chevron = false)
                 }
 
                 SectionTitle("O aplikacji", Modifier.padding(horizontal = 6.dp))

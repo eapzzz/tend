@@ -17,6 +17,7 @@ frame works and how to add the next one.
        words = listOf("minutnik", "gotowanie"),
        line = { "Ile jeszcze" },
        shortcut = null,
+       pitch = Pitch("Kilka minutników naraz", listOf("timer" to "Każdy z nazwą"), "Działa od razu."),
        screen = { TimerScreen(it) },
    )
    ```
@@ -27,6 +28,7 @@ Nothing else has to change. The entry alone gives it:
 | Gets | How |
 | --- | --- |
 | A tile in Więcej | In list order after the built-in ones, two in a row. An odd last tile is lower and spans the row. |
+| A card in Moduły | `pitch`: one line, what is inside, what it needs. Put away, it has no tile, shortcut or search result; its own background work asks `Prefs.shows(id)`. To be off on a new phone, add its `id` to `OPTIONAL` in `data/Settings.kt`. |
 | Search | "Szukaj w Tend" finds it by `title` and `words` (lowercase, without Polish marks). |
 | A deep link | `mini/<id>` or `mini/<id>/<path>`, through `Ui.openLink`, the intent extra `show`, or `Task.link`. |
 | A launcher shortcut | When `shortcut` is set. |

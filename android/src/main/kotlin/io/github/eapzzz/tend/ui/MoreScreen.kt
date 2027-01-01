@@ -31,15 +31,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,6 +58,7 @@ fun MoreScreen(onSearch: () -> Unit = {}) {
     val projects by ui.repo.projects.collectAsStateWithLifecycle()
     val done by ui.repo.doneTasks.collectAsStateWithLifecycle()
     val balance by ui.data.balance.collectAsStateWithLifecycle()
+    val prefs by ui.app.settings.ui.collectAsStateWithLifecycle()
     val today = Dates.today()
     val weekStart = today.minusDays((today.dayOfWeek.value - 1).toLong()).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
@@ -84,12 +84,16 @@ fun MoreScreen(onSearch: () -> Unit = {}) {
             Text("Szukaj w Tend", style = Ty.row, color = Tok.text2)
         }
         Spacer(Modifier.height(18.dp))
-        val tiles = listOf(
-            Tile("Zakupy", "shopping_bag", MaterialShapes.Cookie9Sided, Hue.of("coral").color, when { wishes.isEmpty() -> "Lista życzeń"; affordable > 0 -> "Stać cię na $affordable z ${wishes.size}"; else -> "${wishes.size} na liście" }, Route.Wishes),
-            Tile("Gry", "sports_esports", MaterialShapes.Clover4Leaf, Hue.of("deepblue").color, playing.firstOrNull()?.let { "Grasz: ${it.value.title}" } ?: if (games.isEmpty()) "Co grasz i co czeka" else "$queued ${Pl.plural(queued.toLong(), "czeka", "czekają", "czeka")}", Route.Games),
-            Tile("Wgląd", "insights", MaterialShapes.Sunny, Hue.of("leaf").color, if (doneThisWeek == 0) "Jak ci idzie" else "$doneThisWeek ${Pl.plural(doneThisWeek.toLong(), "zrobione", "zrobione", "zrobionych")} w tym tygodniu", Route.Stats),
-            Tile("Projekty", "folder", MaterialShapes.Pentagon, Hue.of("marigold").color, if (activeProjects == 0) "Długie plany" else Pl.plural(activeProjects.toLong(), "projekt", "projekty", "projektów").let { "$activeProjects $it" }, Route.Projects),
-        ) + MiniApps.all.map { Tile(it.title, it.glyph, it.shape, it.hue, it.line(ui.app), Route.Mini(it.id)) }
+        fun line(m: Module) = when (m.id) {
+            "wishes" -> when { wishes.isEmpty() -> "Lista życzeń"; affordable > 0 -> "Stać cię na $affordable z ${wishes.size}"; else -> "${wishes.size} na liście" }
+            "games" -> playing.firstOrNull()?.let { "Grasz: ${it.value.title}" } ?: if (games.isEmpty()) "Co grasz i co czeka" else "$queued ${Pl.plural(queued.toLong(), "czeka", "czekają", "czeka")}"
+            "stats" -> if (doneThisWeek == 0) "Jak ci idzie" else "$doneThisWeek ${Pl.plural(doneThisWeek.toLong(), "zrobione", "zrobione", "zrobionych")} w tym tygodniu"
+            else -> MiniApps.of(m.id)!!.line(ui.app)
+        }
+        val (shown, rest) = Modules.all.partition { prefs.shows(it.id) }
+        fun tile(m: Module) = Tile(m.title, m.glyph, m.shape, m.hue, line(m), m.route)
+        val (own, minis) = shown.partition { it in Modules.builtIn }
+        val tiles = own.map(::tile) + Tile("Projekty", "folder", MaterialShapes.Pentagon, Hue.of("marigold").color, if (activeProjects == 0) "Długie plany" else Pl.plural(activeProjects.toLong(), "projekt", "projekty", "projektów").let { "$activeProjects $it" }, Route.Projects) + minis.map(::tile)
         tiles.chunked(2).forEachIndexed { row, pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 // A lone last tile takes the whole row and lies down, so it never leaves a hole.
@@ -97,21 +101,14 @@ fun MoreScreen(onSearch: () -> Unit = {}) {
             }
             Spacer(Modifier.height(12.dp))
         }
-        SettingsRow { grow(Route.Settings) }
+        QuietRow("Moduły", if (rest.isEmpty()) "Wszystkie włączone, tu schowasz zbędne" else "Do dodania: " + rest.joinToString { it.title }, "extension", Route.Modules, segment(0, 2)) { grow(Route.Modules) }
+        Spacer(Modifier.height(2.dp))
+        QuietRow("Ustawienia", if (ui.data.demo) "Tryb demo jest włączony, tu go wyłączysz" else "Dzień, synchronizacja, wygląd, powiadomienia", "settings", Route.Settings, segment(1, 2)) { grow(Route.Settings) }
         Spacer(Modifier.height(CapsuleClearance + 24.dp))
     }
 }
 
 private class Tile(val title: String, val glyph: String, val shape: RoundedPolygon, val hue: Color, val line: String, val route: Route)
-
-/** What the screen of [route] grows out of; the place stays empty while it is open. */
-@Composable
-private fun Modifier.grows(route: Route, seed: Seed): Modifier {
-    val key = route.seed!!
-    DisposableEffect(key) { onDispose { Seeds.all.remove(key) } }
-    SideEffect { Seeds.all[key] = seed }
-    return seed { seed.whole = it }.graphicsLayer { alpha = if (key in Seeds.away) 0f else 1f }
-}
 
 /** A big tonal card: a shaped icon that turns a little when pressed, the name, one live line. */
 @Composable
@@ -145,16 +142,15 @@ private fun TileCard(t: Tile, index: Int, wide: Boolean, modifier: Modifier, onC
     else Column(card) { icon(); Spacer(Modifier.weight(1f)); words() }
 }
 
-/** Ustawienia: a quiet row, but it opens the way the tiles do. */
+/** Moduły and Ustawienia: quiet rows, but they open the way the tiles do. */
 @Composable
-private fun SettingsRow(onClick: () -> Unit) {
+private fun QuietRow(name: String, line: String, glyph: String, route: Route, shape: Shape, onClick: () -> Unit) {
     val haptics = rememberHaptics()
-    val line = if (LocalUi.current.data.demo) "Tryb demo jest włączony, tu go wyłączysz" else "Dzień, synchronizacja, wygląd, powiadomienia"
-    val seed = remember(Tok.card) {
-        Seed("Ustawienia", line, "settings", MaterialShapes.Circle, Tok.secondaryContainer, Tok.onSecondaryContainer, Tok.card, Tok.text, Tok.text2, corner = 24.dp, nameStyle = Ty.rowStrong, glyphPart = 0.55f)
+    val seed = remember(Tok.card, line) {
+        Seed(name, line, glyph, MaterialShapes.Circle, Tok.secondaryContainer, Tok.onSecondaryContainer, Tok.card, Tok.text, Tok.text2, corner = 24.dp, nameStyle = Ty.rowStrong, glyphPart = 0.55f)
     }
     Row(
-        Modifier.fillMaxWidth().grows(Route.Settings, seed).clip(RoundedCornerShape(seed.corner)).background(seed.card)
+        Modifier.fillMaxWidth().grows(route, seed).clip(shape).background(seed.card)
             .clickable { haptics.tick(); onClick() }.heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

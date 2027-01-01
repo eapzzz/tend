@@ -13,9 +13,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.KSerializer
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
 import tend.core.DayFeed
 import tend.core.Game
 import tend.core.GameStatus
@@ -267,16 +264,35 @@ class Repo(private val dao: RecordDao, scope: CoroutineScope, private val onChan
 
     suspend fun deleteGame(e: Entry<Game>) = put(Kind.GAME, e.id, Game.serializer(), e.value, deleted = true)
 
-    /** Everything as one JSON document: { kind: [ { id, updatedAt, ...record } ] }. */
-    suspend fun export(): String = buildJsonObject {
-        listOf(Kind.TASK, Kind.PROJECT, Kind.RHYTHM, Kind.RHYTHM_EVENT, Kind.WISH, Kind.GAME, Kind.PREFS).forEach { kind ->
-            put(kind, buildJsonArray {
-                dao.all(kind).first().forEach { r ->
-                    add(JsonObject(mapOf("id" to JsonPrimitive(r.id), "updatedAt" to JsonPrimitive(r.updatedAt)) + (TendJson.parseToJsonElement(r.data) as JsonObject)))
-                }
-            })
+    /** Everything that is not deleted, for a copy; see [tend.core.Backup]. */
+    suspend fun everything(): List<SyncRecord> = KINDS.flatMap { kind ->
+        dao.all(kind).first().map { SyncRecord(it.kind, it.id, it.updatedAt, data = TendJson.parseToJsonElement(it.data) as JsonObject) }
+    }
+
+    /**
+     * Puts back what a copy has, exactly as it was there; what was added since stays. Returns the
+     * rows as they were before, null for new ones, so [unrestore] can take it all back.
+     */
+    suspend fun restore(records: List<SyncRecord>): List<Pair<SyncRecord, RecordEntity?>> = dao.change {
+        records.mapNotNull { r ->
+            val before = dao.get(r.kind, r.id)
+            if (before != null && !before.deleted && TendJson.parseToJsonElement(before.data) == r.data) return@mapNotNull null
+            dao.upsert(row(r, maxOf(now(), (before?.updatedAt ?: 0) + 1), deleted = false))
+            r to before
         }
-    }.toString()
+    }.also { onChange() }
+
+    suspend fun unrestore(changed: List<Pair<SyncRecord, RecordEntity?>>) = dao.change {
+        changed.forEach { (r, before) ->
+            val at = maxOf(now(), (dao.get(r.kind, r.id)?.updatedAt ?: 0) + 1)
+            dao.upsert(before?.copy(updatedAt = at, dirty = true) ?: row(r, at, deleted = true))
+        }
+    }.also { onChange() }
+
+    private fun row(r: SyncRecord, at: Long, deleted: Boolean): RecordEntity {
+        val (done, ref) = derive(r.kind, r.data)
+        return RecordEntity(r.kind, r.id, at, deleted, dirty = true, data = r.data.toString(), done = done, ref = ref)
+    }
 
     // Sync support
 
@@ -292,6 +308,8 @@ class Repo(private val dao: RecordDao, scope: CoroutineScope, private val onChan
     )
 
     companion object {
+        private val KINDS = listOf(Kind.TASK, Kind.PROJECT, Kind.RHYTHM, Kind.RHYTHM_EVENT, Kind.WISH, Kind.GAME, Kind.PREFS)
+
         /** Columns copied out of the JSON for querying. */
         fun derive(kind: String, data: JsonObject): Pair<Boolean, String?> = runCatching {
             when (kind) {

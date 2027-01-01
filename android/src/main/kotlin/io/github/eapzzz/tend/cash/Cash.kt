@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -33,6 +34,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonElement
 import tend.core.TendJson
 import tend.core.cash.CashBank
 import tend.core.cash.CashFeed
@@ -65,6 +67,9 @@ data class CashChoice(
 ) {
     val now get() = mine.getOrNull(active) ?: mine.firstOrNull() ?: Own()
 }
+
+@Serializable
+private data class CashKept(val choice: CashChoice, val marks: List<Mark> = emptyList())
 
 /** The last answer, only for the line on the tile in Więcej. */
 @Serializable
@@ -205,6 +210,14 @@ class Cash(private val app: Tend) {
 
     /** Opened its details: goes to the recent ones, and a favourite's changes count as noticed. */
     fun seen(point: CashPoint) = mark(point.id) { it.copy(seenAt = System.currentTimeMillis(), known = if (it.favourite) TendJson.encodeToString(point) else null) }
+
+    /** What a copy takes from here: the accounts and the owner's marks. */
+    suspend fun keep(): JsonElement = TendJson.encodeToJsonElement(CashKept.serializer(), CashKept(_choice.value, dao.marks().first()))
+    suspend fun take(kept: JsonElement) {
+        val k = runCatching { TendJson.decodeFromJsonElement(CashKept.serializer(), kept) }.getOrNull() ?: return
+        choose { k.choice }
+        marking.withLock { k.marks.forEach { dao.save(it) } }
+    }
 
     // --- footpaths and places
 

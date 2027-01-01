@@ -19,6 +19,7 @@ import androidx.graphics.shapes.RoundedPolygon
 import io.github.eapzzz.tend.Tend
 import io.github.eapzzz.tend.ui.Grow
 import io.github.eapzzz.tend.ui.Growth
+import io.github.eapzzz.tend.ui.Pitch
 import io.github.eapzzz.tend.ui.RoundButton
 import io.github.eapzzz.tend.ui.Tok
 import io.github.eapzzz.tend.ui.Tones
@@ -47,6 +48,8 @@ class MiniApp(
     val line: (Tend) -> String,
     /** Name of its launcher shortcut, if it has one. */
     val shortcut: String? = null,
+    /** What Moduły says about it. */
+    val pitch: Pitch,
     val screen: @Composable (MiniNav) -> Unit,
 ) {
     val hue: Color get() = Tones.fill(base, Tok.accent)

@@ -94,6 +94,8 @@ One person, a phone and a browser. Conflicts are rare, so the protocol is small:
    returned `maxSeq` is below the phone's cursor, the server was restored from a
    backup: the phone resets its cursor to 0 and pulls everything again.
 5. Deletions are tombstones, so a stale device cannot resurrect a record.
+6. A copy in a file (`core` `Backup`, `data/Copies.kt`, C62) holds the records as they are. Restoring writes
+   those that differ with a new `updatedAt`, so they win everywhere; undoing does the same with the old ones.
 
 Rhythm events are immutable records with their own IDs; logging the same event twice
 is the same record. A task linked to a rhythm logs its event with an ID derived from

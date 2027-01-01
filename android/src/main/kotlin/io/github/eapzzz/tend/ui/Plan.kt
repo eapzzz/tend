@@ -1157,7 +1157,7 @@ private fun Radar(modifier: Modifier) {
                 if (since > limit) add(Blip("r-" + r.id, "autorenew", Hue.of(r.value.hue).let { if (it == Hue.neutral) Tok.accent else it.color }, r.value.name) { ui.open(Route.Rhythm(r.id)) })
             }
         }
-        if (prefs.wishesOnToday) wishes.filter { coverage(it.value.priceMinor, balance?.balanceMinor)?.affordable == true && (balance?.currency == null || balance?.currency == it.value.currency) }.forEach { w ->
+        if (prefs.wishesOnToday && prefs.shows("wishes")) wishes.filter { coverage(it.value.priceMinor, balance?.balanceMinor)?.affordable == true && (balance?.currency == null || balance?.currency == it.value.currency) }.forEach { w ->
             add(Blip("w-" + w.id, "shopping_bag", Hue.of(w.value.hue).let { if (it == Hue.neutral) Tok.palette("leaf") else it.color }, w.value.title) { ui.selectTab(Tab.MORE); ui.open(Route.Wishes) })
         }
     }

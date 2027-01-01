@@ -4,6 +4,7 @@ package io.github.eapzzz.tend.ui.cash
 
 import androidx.compose.material3.MaterialShapes
 import io.github.eapzzz.tend.cash.Cash
+import io.github.eapzzz.tend.ui.Pitch
 import io.github.eapzzz.tend.ui.mini.MiniApp
 
 /** Where to pay cash into the owner's account. */
@@ -16,5 +17,14 @@ val CashApp = MiniApp(
             ?.let { "Najlepszy: ${if (it.exact) "" else "ok. "}${it.minutes} min pieszo" } ?: "Gdzie wpłacić gotówkę"
     },
     shortcut = "Wpłać gotówkę",
+    pitch = Pitch(
+        "Gdzie najbliżej wpłacić gotówkę za darmo",
+        listOf(
+            "near_me" to "Najlepszy wpłatomat stąd i droga na piechotę",
+            "percent" to "Opłaty w twoim banku, zanim wyjdziesz",
+            "elevator" to "W galerii prowadzi pod same drzwi",
+        ),
+        "Potrzebny serwer Tend, który zbiera listy banków.",
+    ),
     screen = { CashScreen(it) },
 )

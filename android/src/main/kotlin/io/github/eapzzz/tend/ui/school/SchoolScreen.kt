@@ -58,6 +58,7 @@ import io.github.eapzzz.tend.ui.EmptyState
 import io.github.eapzzz.tend.ui.Glyph
 import io.github.eapzzz.tend.ui.LocalUi
 import io.github.eapzzz.tend.ui.Motion
+import io.github.eapzzz.tend.ui.Pitch
 import io.github.eapzzz.tend.ui.PrimaryButton
 import io.github.eapzzz.tend.ui.Tok
 import io.github.eapzzz.tend.ui.mini.MiniApp
@@ -81,6 +82,16 @@ val SchoolApp = MiniApp(
         }
     },
     shortcut = "Szkoła",
+    pitch = Pitch(
+        "Librus, tylko wygodny",
+        listOf(
+            "workspace_premium" to "Oceny, średnie i co trzeba dostać, żeby wyszła wyższa",
+            "how_to_reg" to "Frekwencja i ile godzin możesz jeszcze opuścić",
+            "notifications_active" to "Powiadomienia o ocenach, zastępstwach i wiadomościach",
+            "view_agenda" to "Lekcje na osi dnia w Planie",
+        ),
+        "Potrzebne konto Librus Synergia. Hasło zostaje na tym telefonie.",
+    ),
     screen = { SchoolScreen(it) },
 )
 

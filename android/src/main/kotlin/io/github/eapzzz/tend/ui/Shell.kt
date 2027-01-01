@@ -393,7 +393,7 @@ fun Shell(app: Tend, data: Shown, asked: MutableStateFlow<String?>) {
 
             school?.let { d -> SchoolSheet(d) { school = null } }
 
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (mini != null) 10.dp else if (choosing) 146.dp else 96.dp)) { data ->
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (mini != null || !keepsDock(top)) 10.dp else if (choosing) 146.dp else 96.dp)) { data ->
                 Row(
                     Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.inverseSurface)
                         .padding(start = 18.dp, end = 6.dp).height(52.dp),
@@ -419,6 +419,7 @@ private fun Screen(r: Route) = when (r) {
     Route.Games -> GamesScreen()
     Route.Projects -> ProjectsScreen()
     Route.Settings -> SettingsScreen()
+    Route.Modules -> ModulesScreen()
     is Route.Project -> ProjectScreen(r.id)
     is Route.Rhythm -> RhythmScreen(r.id)
     is Route.Game -> GameScreen(r.id)
