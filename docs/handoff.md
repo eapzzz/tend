@@ -150,7 +150,7 @@ Then Wpłatomaty without a server (C72, "Without a server" in [integrations](eng
 of the lists moved from `server` to `core` `src/jvmMain` and the server's `Cash` keeps only what a server does. Both sides read the live pages of
 2027-01-01 to the same 14 374 entries. Checked on the emulator with live lists: the first opening in two cities, no network with and without a list,
 OpenStreetMap refusing, connecting a server and leaving it. Unverified: the Pixel, mobile data. The homelab's server needs no update for 0.13.
-0.14 (2027-01-01), same branch: Pobudka now does all that Daybreak does (C73–C76, parts in [integrations](engineering/integrations.md#the-alarm)):
+0.14 (2027-01-01, in the F-Droid repo as versionCode 31618137), same branch: Pobudka now does all that Daybreak does (C73–C76, parts in [integrations](engineering/integrations.md#the-alarm)):
 `core` `tend.core.wake.Night`, `android` `wake/DuskService.kt`, `NapSheet` and `NightSheet`. `HomeHub.also(who, ids)` replaces the one shared set, because the
 alarm, the night and a sheet may now follow a sensor at once. Checked on the emulator with a made-up mat, lamp and battery in a throwaway Home Assistant:
 the night beginning with the app closed, lying down, up midway, turning over, up at night, a hand on the lamp, the process killed, the house going down
