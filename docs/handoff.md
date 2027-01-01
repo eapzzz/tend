@@ -122,7 +122,7 @@ server, the rest needs both apps. Unverified: the Pixel, Zen, and live Librus da
 animations and the rules that came of it are under "Motion" in [web.md](engineering/web.md). Demo checked on the emulator: on, off, three quick taps,
 a restart in demo, a task added in it, the real Live Update meanwhile. Unverified: the Pixel and Zen.
 
-0.13 (2027-01-01), branch `szkola`: Szkoła, the Librus app inside Tend (C58–C60; parts and rules in
+0.13 (2027-01-01, in the F-Droid repo as versionCode 31614212), branch `szkola`, not pushed: Szkoła, the Librus app inside Tend (C58–C60; parts and rules in
 [integrations](engineering/integrations.md#librus-from-the-phone)). `Tend.feed` is now the server's feed with Librus' school on top:
 read that instead of `settings.feed`. Also fixed: turning the demo off from inside a mini-app left the rest of Tend blank, because its tile
 stayed "away" (`ui/Growth.kt`). Checked on an Android 16 emulator: Python and its connection to Librus in the debug and the shrunk
@@ -146,6 +146,7 @@ updated in the middle, before the first unlock after a restart, a nap, skipping,
 volume keys, back, home and power, the five-minute way out, the volume given back, a bed in a throwaway Home Assistant (up, back, the house going down
 and returning, an empty bed, the end of the watch), a lamp rising, the module put away, the copy, demo, text at 150 %. Android 17's local network
 permission for Dom was checked there too. Unverified: NFC (no emulation), the Pixel, a real bar code on a real tube, a whole night.
+Pobudka does not yet do all that Daybreak does; the owner wants that, the list is in the [roadmap](../ROADMAP.md).
 Then Wpłatomaty without a server (C72, "Without a server" in [integrations](engineering/integrations.md#cash-deposit-machines)): the readers
 of the lists moved from `server` to `core` `src/jvmMain` and the server's `Cash` keeps only what a server does. Both sides read the live pages of
 2027-01-01 to the same 14 374 entries. Checked on the emulator with live lists: the first opening in two cities, no network with and without a list,
