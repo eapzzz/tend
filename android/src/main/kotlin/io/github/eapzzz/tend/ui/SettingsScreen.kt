@@ -148,7 +148,7 @@ fun SettingsScreen() {
                             GroupDivider()
                             GroupSwitch(
                                 "Pobudka z budzika", day.fromAlarm,
-                                sub = "Bierze godzinę z Daybreak albo z budzika w telefonie i pamięta ją przez cały dzień. " + (alarm?.let { "Najbliższy: ${Dates.short(java.time.LocalDate.of(it.year, it.month.ordinal + 1, it.day))} ${"%02d:%02d".format(it.hour, it.minute)}." } ?: "Teraz żaden nie jest ustawiony."),
+                                sub = "Bierze godzinę z Pobudki albo z innego budzika w telefonie i pamięta ją przez cały dzień. " + (alarm?.let { "Najbliższy: ${Dates.short(java.time.LocalDate.of(it.year, it.month.ordinal + 1, it.day))} ${"%02d:%02d".format(it.hour, it.minute)}." } ?: "Teraz żaden nie jest ustawiony."),
                                 glyph = "alarm", iconHue = Hue.of("marigold"),
                             ) { v -> setDay(day.copy(fromAlarm = v)) }
                             GroupDivider()
@@ -249,6 +249,8 @@ fun SettingsScreen() {
                     GroupRow("Google Sans Flex", sub = "Czcionka, SIL Open Font License 1.1", icon = Icons.Rounded.TextFields, onClick = { license = "Google Sans Flex" to R.raw.ofl_sans_flex })
                     GroupDivider()
                     GroupRow("Material Symbols", sub = "Ikony, Apache License 2.0", icon = Icons.Rounded.TextFields, onClick = { license = "Material Symbols" to R.raw.apache_symbols })
+                    GroupDivider()
+                    GroupRow("ZXing", sub = "Czytanie kodów w Pobudce, Apache License 2.0", glyph = "qr_code_scanner", onClick = { license = "ZXing" to R.raw.apache_symbols })
                     GroupDivider()
                     GroupRow("Python i librus-synergia", sub = "Połączenie Szkoły z Librusem, MIT i inne", glyph = "school", onClick = { license = "Python i librus-synergia" to R.raw.python_parts })
                 }

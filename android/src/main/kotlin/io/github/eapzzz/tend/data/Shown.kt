@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import io.github.eapzzz.tend.wake.DemoWake
+import io.github.eapzzz.tend.wake.WakeSource
 import tend.core.BalanceSnapshot
 import tend.core.DayFeed
 import tend.core.Demo
@@ -29,6 +31,7 @@ class Shown(
     val wakes: StateFlow<Map<LocalDate, LocalTime>>,
     val school: SchoolSource,
     house: Lazy<HomeSource>,
+    val wake: WakeSource,
     val demo: Boolean = false,
 ) {
     val home by house
@@ -40,7 +43,7 @@ class Shown(
             val repo = Repo(TendDatabase.inMemory(context).records(), scope) {}
             repo.applyRemote(made.records)
             repo.tasks.first { it.isNotEmpty() } // so the first frame is a full day
-            return Shown(repo, MutableStateFlow(made.feed), MutableStateFlow(made.balance), MutableStateFlow(emptyMap()), DemoSchool(scope), lazy { DemoHome(scope) }, demo = true)
+            return Shown(repo, MutableStateFlow(made.feed), MutableStateFlow(made.balance), MutableStateFlow(emptyMap()), DemoSchool(scope), lazy { DemoHome(scope) }, DemoWake(), demo = true)
         }
     }
 }

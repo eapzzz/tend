@@ -68,6 +68,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Whoever opens Tend while the alarm rings is looking for the way to end it.
+        if ((application as Tend).wake.ring.value?.loud == true) startActivity(RingActivity.intent(this))
         val app = application as Tend
         if (app.settings.server.value != null) app.scope.launch { app.sync.sync() }
     }

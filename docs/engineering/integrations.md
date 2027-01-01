@@ -154,6 +154,35 @@ Serves the mini-app Dom (C63–C66). Tend's server has no part in it.
 - To try it without a house, use "Tryb demo" (`home/DemoHome.kt`), or a throwaway Home Assistant with its
   `demo` integration. From the emulator the computer is `10.0.2.2`.
 
+## The alarm
+
+Serves the mini-app Pobudka (C67–C71). It needs nothing outside the phone; the bed and the lamps come through Dom.
+
+| Part | Where |
+| --- | --- |
+| The week, one day differently, what may be changed when, which sensor can be a bed | `core` `tend.core.wake.WakePlan`, with tests |
+| One alarm from its first second to its last: loud, quiet, watching, over | `core` `tend.core.wake.Ring`, with tests |
+| Setting Android's alarms, what is kept | `android` `wake/Wake.kt`, `wake/WakeReceiver.kt` |
+| The ringing itself: a foreground service asking `Ring` twice a second | `android` `wake/WakeService.kt`, `wake/Voice.kt` |
+| The screen over the lock screen, the camera and the tag | `android` `RingActivity.kt`, `ui/wake/` |
+
+- **Two alarms in Android**: `setAlarmClock` for the hour itself, which also keeps the phone from sleeping too deeply
+  before it, and an earlier exact one for the lamps and for reaching the bed. A third, moved forward while it
+  rings, starts the service again should the process die.
+- **Before the first unlock** only device-protected storage is open. `Wake` and `RingActivity` may use nothing else;
+  `Tend.open()` does the rest after the unlock. The chosen sound may be out of reach then, so `Voice` falls back to
+  the system's alarm and at last to a beep.
+- **Sound from the background on Android 17** is allowed to an alarm (`USAGE_ALARM`, exact alarm, foreground service of
+  the kind `mediaPlayback`). To check: `adb shell cmd audio set-enable-hardening enable`, let it ring, and look for
+  `mutedState:none` in `dumpsys audio`.
+- **The code** is kept as a SHA-256 of its text, the tag as its number. Pictures from the camera are read in memory and
+  never kept. The picture is cut to what is seen on screen, in 1080 lines and twice enlarged: a bar code on a tube is
+  3 cm wide and a phone cannot focus closer than a hand.
+- **At home** means Home Assistant answers at an address inside a private network. Anywhere else an empty bed says
+  nothing about the owner.
+- To try the camera in the emulator: `-camera-back virtualscene`, and a code placed in front of it in
+  `emulator/resources/Toren1BD.posters`. NFC has no emulation.
+
 ## School and wake-up (Home Assistant)
 
 Only for the web and for a phone not signed in to Librus (C58).

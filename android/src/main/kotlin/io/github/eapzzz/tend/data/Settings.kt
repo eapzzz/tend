@@ -49,7 +49,7 @@ data class Prefs(
 }
 
 /** On a new phone Tend is a planner; the rest waits in Moduły until somebody wants it. */
-private val OPTIONAL = setOf("wishes", "games", "school", "home", "cash")
+private val OPTIONAL = setOf("wishes", "games", "school", "home", "wake", "cash")
 
 data class SyncStatus(val lastSuccess: Long? = null, val error: String? = null, val running: Boolean = false)
 

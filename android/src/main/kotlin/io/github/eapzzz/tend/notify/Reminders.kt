@@ -325,6 +325,7 @@ object Reminders {
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as Tend
+        app.open()
         if (intent.action == AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED) app.alarm.refresh()
         val pending = goAsync()
         app.scope.launch {

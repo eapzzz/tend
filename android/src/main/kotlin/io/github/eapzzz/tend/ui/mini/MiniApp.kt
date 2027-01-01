@@ -27,6 +27,7 @@ import io.github.eapzzz.tend.ui.cash.CashApp
 import io.github.eapzzz.tend.ui.grownIcon
 import io.github.eapzzz.tend.ui.home.HomeApp
 import io.github.eapzzz.tend.ui.school.SchoolApp
+import io.github.eapzzz.tend.ui.wake.WakeApp
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -58,7 +59,7 @@ class MiniApp(
 
 /** Every mini-app, in the order of their tiles. */
 object MiniApps {
-    val all: List<MiniApp> = listOf(SchoolApp, HomeApp, CashApp)
+    val all: List<MiniApp> = listOf(WakeApp, SchoolApp, HomeApp, CashApp)
     fun of(id: String) = all.firstOrNull { it.id == id }
 }
 

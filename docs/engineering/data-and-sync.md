@@ -95,7 +95,7 @@ One person, a phone and a browser. Conflicts are rare, so the protocol is small:
    backup: the phone resets its cursor to 0 and pulls everything again.
 5. Deletions are tombstones, so a stale device cannot resurrect a record.
 6. A copy in a file (`core` `Backup`, `data/Copies.kt`, C62) holds the records as they are, and from the phone its settings,
-   school goals, marks on machines and the arrangement of Dom, without any address or key. Restoring writes
+   school goals, marks on machines, the arrangement of Dom and the alarm of Pobudka, without any address or key. Restoring writes
    those that differ with a new `updatedAt`, so they win everywhere; undoing does the same with the old ones.
 
 Rhythm events are immutable records with their own IDs; logging the same event twice

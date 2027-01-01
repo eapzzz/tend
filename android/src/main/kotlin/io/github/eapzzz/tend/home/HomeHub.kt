@@ -50,6 +50,7 @@ import tend.core.home.Room
 import tend.core.home.Thing
 import tend.core.home.after
 import tend.core.home.meets
+import tend.core.wake.beds
 
 /** Whether what the screen shows is the house as it is. LOCKED: the house no longer knows this phone. */
 enum class Line { REACHING, LIVE, AWAY, LOCKED }
@@ -114,6 +115,9 @@ class HomeHub(private val app: Tend) : HomeSource {
     private val lit = HashMap<String, Map<String, JsonElement>>()
     private fun shown(real: Map<String, Thing>, hoped: Map<String, Thing>) = (if (Room.of(real) != null) Room.routines.associate { it.first.id to it.first } else emptyMap()) + real + hoped
     override val things: StateFlow<Map<String, Thing>> = combine(real, hoped, ::shown).stateIn(app.scope, SharingStarted.Eagerly, shown(real.value, emptyMap()))
+
+    /** Followed although it is not at hand: what Pobudka asks the house about. */
+    val also = MutableStateFlow<Set<String>>(emptySet())
 
     private val watchers = MutableStateFlow(0)
     private val link = MutableStateFlow<Hass.Link?>(null)
@@ -191,7 +195,7 @@ class HomeHub(private val app: Tend) : HomeSource {
 
     private suspend fun follow(l: Hass.Link, onFirst: () -> Unit) {
         var last: Int? = null
-        _picks.map { p -> p.map { it.id }.filterNot(Room::isRoutine).toSet() + Room.STATE }.distinctUntilChanged().collect { ids ->
+        combine(_picks, also) { p, more -> p.map { it.id }.filterNot(Room::isRoutine).toSet() + Room.STATE + more }.distinctUntilChanged().collect { ids ->
             var fresh = true
             val now = l.follow("subscribe_entities", "entity_ids" to JsonArray(ids.map(::JsonPrimitive))) { e ->
                 take(tend.core.home.Flow.apply(if (fresh) emptyMap() else real.value, e))
@@ -256,6 +260,24 @@ class HomeHub(private val app: Tend) : HomeSource {
             // Long enough for the lamp to answer, so the widget shows what came of it.
             if (was != null) withTimeoutOrNull(2_000) { real.first { it[act.id] != was } }
             true
+        } finally { watching.cancel() }
+    }
+
+    /** One thing as the house says it is now; null while it says nothing. */
+    fun now(id: String): Thing? = real.value[id].takeIf { _line.value == Line.LIVE }
+
+    /** Sets a lamp without the screens' hurry; whether the house took it. */
+    suspend fun set(act: Act): Boolean = send(act).isSuccess
+
+    /** Whether the phone is in the same network as the house. */
+    suspend fun near(): Boolean = Hass.find(_house.value?.ways.orEmpty().filter { Address.near(Address.host(it)) }) != null
+
+    /** Sensors that could tell whether somebody lies in bed, the likeliest first. */
+    suspend fun beds(): List<Thing> = coroutineScope {
+        val watching = launch { watch() }
+        try {
+            val l = withTimeoutOrNull(10_000) { link.first { it != null } } ?: throw HomeError("unreachable")
+            (l.ask("get_states") as? JsonArray).orEmpty().mapNotNull { e -> (e as? JsonObject)?.let { o -> Thing(o.text("entity_id") ?: return@mapNotNull null, o.text("state").orEmpty(), o.sub("attributes") ?: JsonObject(emptyMap())) } }.beds()
         } finally { watching.cancel() }
     }
 

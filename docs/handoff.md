@@ -139,6 +139,13 @@ Android 16 emulator against a throwaway Home Assistant 2026.12 with a stand-in f
 and without a code, a removed key, the house going down and coming back, lamps, blinds, heating, TV, remote, scenes, an error from a
 service, arranging, renaming, the copy, widget, tile, text at 150 %. Unverified: the owner's own house and TV, the Pixel, and the local network
 permission of Android 17.
+Then Pobudka (C67–C71, parts in [integrations](engineering/integrations.md#the-alarm)): `core` `tend.core.wake`, `android` `wake/`, `ui/wake/`
+and `RingActivity`. `Tend.onCreate` opens the data only on an unlocked phone; anything a receiver needs earlier must come from `Wake`, or call
+`Tend.open()` after the unlock. Checked on emulators with Android 16 and 17: an alarm from a dead process over a PIN, killed in the middle,
+updated in the middle, before the first unlock after a restart, a nap, skipping, one day differently, the last two hours, the right and the wrong code,
+volume keys, back, home and power, the five-minute way out, the volume given back, a bed in a throwaway Home Assistant (up, back, the house going down
+and returning, an empty bed, the end of the watch), a lamp rising, the module put away, the copy, demo, text at 150 %. Android 17's local network
+permission for Dom was checked there too. Unverified: NFC (no emulation), the Pixel, a real bar code on a real tube, a whole night.
 
 ## Facts to preserve
 

@@ -1,9 +1,10 @@
 # Mini-apps
 
 A mini-app is a tool that lives inside Tend, owns the whole screen while open, and does
-not touch the planner (C38). There are three: Szkoła (`id` `school`, see
+not touch the planner (C38). There are four: Szkoła (`id` `school`, see
 [Librus](integrations.md#librus-from-the-phone)), Dom (`id` `home`, see
-[Home Assistant](integrations.md#home-assistant-from-the-phone)) and Wpłatomaty (`id` `cash`). This page says how the
+[Home Assistant](integrations.md#home-assistant-from-the-phone)), Pobudka (`id` `wake`, see
+[The alarm](integrations.md#the-alarm)) and Wpłatomaty (`id` `cash`). This page says how the
 frame works and how to add the next one.
 
 ## Add one
@@ -90,6 +91,8 @@ name but easy to feel.
 - `Dock` (`ui/Dock.kt`): Tend's own dock, for a mini-app with more than one place. A place can also be held.
 - `MiniHeader`, `card`, `StatusShade`, `Emblem`, `Fact` and `Oops` (`ui/mini/MiniParts.kt`): the title row, a surface,
   the shade under the clock, and the pieces of a sign-in screen.
+- `LocalLook` (`ui/Kit.kt`): for a screen with no app around it, like the alarm over the lock screen. Haptics and
+  sparks then take the settings from there instead of from `LocalUi`.
 - Cards that grow into screens inside a mini-app: `seedCard`, `grownCard`, `samePart` and `onCard` in
   `ui/school/SchoolKit.kt`. The surface is drawn once, by the screen; the card only lends it its colour and
   corners. Keep scroll positions in a `SaveableStateHolder`, or there is no card to shrink back into.

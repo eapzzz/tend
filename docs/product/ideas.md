@@ -10,7 +10,7 @@ demanding** — it is optional, quiet until used, and never adds a chore.
 | --- | --- |
 | "You can afford it now" notification | Fires once when the Sure balance first covers a wishlist price. Exactly "I want to know when I can buy it". |
 | Look back at old ideas | Once a month, three forgotten Inbox ideas as cards: do, keep, let go. Keeps the Inbox from turning into a graveyard. |
-| Alarm from the first lesson | Daybreak proposes a wake-up from the first lesson held, so a cancelled one means more sleep. Needs Daybreak and Home Assistant. |
+| Alarm from the first lesson | Pobudka proposes an hour from the first lesson held in Szkoła, so a cancelled one means more sleep. Both are on the phone now. |
 | Leaving-the-house list | When Home Assistant sees the owner leave, a short "keys, card, gym shoes" note for that day's lessons. |
 | Errands on the way home | Tasks tagged with a place surface after the last lesson, when the owner is out anyway. |
 | Time-blindness helper | Compare the planned length with the real Focus time and suggest a truer length next time. |

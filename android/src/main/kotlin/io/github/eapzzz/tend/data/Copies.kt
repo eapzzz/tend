@@ -19,6 +19,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import tend.core.Backup
 import tend.core.TendJson
+import tend.core.wake.WakePlan
 
 /** The file that is overwritten once a day, and how the last time went. */
 data class SteadyCopy(val name: String, val at: Long?, val failed: Boolean)
@@ -40,6 +41,7 @@ class Copies(private val app: Tend) {
             put("school", app.school.keep())
             put("cash", app.cash.keep())
             put("home", app.home.kept())
+            put("wake", TendJson.encodeToJsonElement(WakePlan.serializer(), app.wake.plan.value))
         },
     )
 
@@ -67,6 +69,7 @@ class Copies(private val app: Tend) {
         phone["school"]?.let { app.school.take(it) }
         phone["cash"]?.let { app.cash.take(it) }
         phone["home"]?.let { app.home.take(it) }
+        phone["wake"]?.let { w -> runCatching { TendJson.decodeFromJsonElement(WakePlan.serializer(), w) }.getOrNull()?.let(app.wake::keep) }
     }
 
     // --- the same file, every day

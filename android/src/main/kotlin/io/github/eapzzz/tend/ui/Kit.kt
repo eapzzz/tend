@@ -73,6 +73,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.toShape
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -111,6 +112,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
 import java.time.YearMonth
+import io.github.eapzzz.tend.data.Prefs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.flow.first
@@ -156,20 +158,26 @@ class Haptics(private val enabled: Boolean, private val h: androidx.compose.ui.h
     }
 }
 
+/** Set by a screen without the app around it, like the alarm before the first unlock; elsewhere the owner's settings count. */
+val LocalLook = compositionLocalOf<Prefs?> { null }
+
+@Composable
+private fun look(): Prefs = LocalLook.current ?: LocalUi.current.app.settings.ui.collectAsStateWithLifecycle().value
+
 @Composable
 fun rememberHaptics(): Haptics {
-    val prefs by LocalUi.current.app.settings.ui.collectAsStateWithLifecycle()
+    val on = look().haptics
     val h = LocalHapticFeedback.current
     val context = LocalContext.current
-    return remember(prefs.haptics, h) {
-        Haptics(prefs.haptics, h, context.getSystemService(VibratorManager::class.java)?.defaultVibrator?.takeIf { it.hasVibrator() })
+    return remember(on, h) {
+        Haptics(on, h, context.getSystemService(VibratorManager::class.java)?.defaultVibrator?.takeIf { it.hasVibrator() })
     }
 }
 
 /** The app's calm-motion setting, or the system's "remove animations". */
 @Composable
 fun reducedMotion(): Boolean {
-    val app = LocalUi.current.app.settings.ui.collectAsStateWithLifecycle().value.reducedMotion
+    val app = look().reducedMotion
     val context = LocalContext.current
     val system = remember { AndroidSettings.Global.getFloat(context.contentResolver, AndroidSettings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
     return app || system
@@ -622,7 +630,7 @@ fun ProgressRing(progress: Float, color: Color, modifier: Modifier = Modifier, s
 @Composable
 fun Burst(trigger: Int, color: Color, modifier: Modifier = Modifier) {
     if (trigger == 0) return
-    val prefs by LocalUi.current.app.settings.ui.collectAsStateWithLifecycle()
+    val prefs = look()
     if (!prefs.celebrate || prefs.reducedMotion) return
     val t = remember(trigger) { Animatable(0f) }
     LaunchedEffect(trigger) { t.snapTo(0f); t.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) }

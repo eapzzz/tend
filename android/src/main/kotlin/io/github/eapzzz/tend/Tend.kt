@@ -13,6 +13,13 @@ import io.github.eapzzz.tend.data.TendDatabase
 import io.github.eapzzz.tend.home.HomeHub
 import io.github.eapzzz.tend.sync.SyncClient
 import io.github.eapzzz.tend.sync.SyncWorker
+import io.github.eapzzz.tend.wake.Wake
+import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Bundle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -46,6 +53,8 @@ class Tend : Application() {
     val copies by lazy { Copies(this) }
     /** The owner's Home Assistant; connected only while something of it is on screen. */
     val home by lazy { HomeHub(this) }
+    /** The alarm clock. The only part that also works before the phone is first unlocked. */
+    val wake by lazy { Wake(this) }
     /** The owner's Librus; until someone signs in it is only a look into preferences. */
     lateinit var school: SchoolBook
     /** School and wake-ups for the plan: from Librus on this phone when it is connected, else as the server reports them. */
@@ -56,10 +65,31 @@ class Tend : Application() {
     val shown: StateFlow<Shown?> get() = _shown
     private val _shown = MutableStateFlow<Shown?>(null)
 
+    private var opened = false
+
     override fun onCreate() {
         super.onCreate()
+        if (wake.unlocked) return open()
+        // After a restart at night only the alarm may run; everything else waits for the owner.
+        registerReceiver(object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { open(); unregisterReceiver(this) } }, IntentFilter(Intent.ACTION_USER_UNLOCKED))
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityPreCreated(activity: Activity, state: Bundle?) { if (wake.unlocked) open() }
+            override fun onActivityCreated(activity: Activity, state: Bundle?) {}
+            override fun onActivityStarted(activity: Activity) {}
+            override fun onActivityResumed(activity: Activity) {}
+            override fun onActivityPaused(activity: Activity) {}
+            override fun onActivityStopped(activity: Activity) {}
+            override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) {}
+            override fun onActivityDestroyed(activity: Activity) {}
+        })
+    }
+
+    /** Everything that needs the owner's storage. */
+    fun open() {
+        if (opened) return
+        opened = true
         settings = Settings(this)
-        alarm = NextAlarm(this, settings, scope)
+        alarm = NextAlarm(this, settings, wake, scope)
         repo = Repo(TendDatabase.open(this).records(), scope) {
             if (settings.server.value != null) SyncWorker.soon(this)
         }
@@ -68,7 +98,7 @@ class Tend : Application() {
         school = SchoolBook(this)
         feed = combine(settings.feed, school.feed, settings.ui.map { it.shows("school") }.distinctUntilChanged()) { server, librus, on -> daily(server, librus.takeIf { on }) }
             .stateIn(scope, SharingStarted.Eagerly, daily(settings.feed.value, school.feed.value.takeIf { settings.ui.value.shows("school") }))
-        own = Shown(repo, feed, sync.balance, alarm.wakes, school, lazy { home })
+        own = Shown(repo, feed, sync.balance, alarm.wakes, school, lazy { home }, wake)
         if (!settings.ui.value.demo) _shown.value = own
         scope.launch {
             var stage: Job? = null
@@ -84,6 +114,7 @@ class Tend : Application() {
         scope.launch(Dispatchers.Default) { settings.ui.map { it.hidden }.distinctUntilChanged().collect { Shortcuts.publish(this@Tend) } }
         // Put away, Szkoła stops asking Librus; back on the shelf, it starts again.
         scope.launch { settings.ui.map { it.shows("school") }.distinctUntilChanged().drop(1).collect { SchoolPoll.plan(this@Tend, school.minutes()) } }
+        scope.launch { settings.ui.map { it.shows("wake") }.distinctUntilChanged().collect { wake.shown = it } }
         // Any change to tasks, preferences, school or the wake-up re-plans alerts and the Live Update.
         scope.launch {
             combine(listOf(repo.tasks, repo.stored, repo.prefs, settings.ui, feed, alarm.wakes)) { }

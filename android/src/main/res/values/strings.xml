@@ -8,4 +8,5 @@
     <string name="add_task">Dodaj zadanie</string>
     <string name="home">Dom</string>
     <string name="widget_home_about">Sceny i światła jednym dotknięciem, bez otwierania aplikacji</string>
+    <string name="wake">Pobudka</string>
 </resources>
