@@ -189,8 +189,10 @@ class HomeHub(private val app: Tend) : HomeSource {
     /** Name and addresses, as the house itself knows them. */
     private suspend fun learn(l: Hass.Link) {
         val c = l.ask("get_config") as? JsonObject ?: return
+        // Most houses have no address of their own network written down, but know it when asked. Without it near() would never be true.
+        val inside = (l.table("network/url") as? JsonObject)?.text("internal")
         val h = _house.value ?: return
-        save(h.copy(name = c.text("location_name")?.takeIf { it.isNotBlank() } ?: h.name, ways = (h.ways + listOfNotNull(c.text("external_url"), c.text("internal_url")).map { it.trimEnd('/') }).filter(Address::safe).distinct().sortedBy { !it.startsWith("https") }))
+        save(h.copy(name = c.text("location_name")?.takeIf { it.isNotBlank() } ?: h.name, ways = (h.ways + listOfNotNull(c.text("external_url"), c.text("internal_url"), inside).map(Address::tidy)).filter(Address::safe).distinct().sortedBy { !it.startsWith("https") }))
     }
 
     private fun save(h: House) { _house.value = h; store.edit().putString("house", TendJson.encodeToString(House.serializer(), h)).apply() }

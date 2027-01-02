@@ -262,13 +262,13 @@ internal fun BedSheet(plan: WakePlan, night: Boolean, onDismiss: () -> Unit, onB
             }
             if (bed.over != null) {
                 // The heaviest it has been: whoever picks the mat standing next to it only has to lie down once.
-                var top by remember(bed.id) { mutableDoubleStateOf(maxOf(bed.over!! * 2, value ?: 0.0, 100.0)) }
+                var top by remember(bed.id) { mutableDoubleStateOf(maxOf(bed.over!! / BedSensor.SHARE, value ?: 0.0)) }
                 var mine by remember(bed.id) { mutableStateOf(plan.bed?.id == bed.id) }
-                LaunchedEffect(value) { if (value != null && value > top) { top = value; if (!mine) chosen = bed.copy(over = (value / 2).roundToInt().toDouble()) } }
+                LaunchedEffect(value) { if (value != null && value > top) { top = value; if (!mine) chosen = bed.copy(over = BedSensor.guess(value)) } }
                 val most = top * 1.15
                 SectionLabel("Od ilu to człowiek")
                 FatSlider((bed.over!! / most).toFloat(), "Próg", "${bed.over!!.roundToInt()}", Tok.accent, glyph = "bed") { v -> mine = true; chosen = bed.copy(over = (v * most).roundToInt().coerceAtLeast(1).toDouble()) }
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp, start = 6.dp, end = 6.dp)) { Text("Połóż się na chwilę, to ustawię go sam: na połowę tego, co widać, gdy leżysz. Potem wstań i zobacz, czy u góry się zmienia.", style = Ty.footnote, color = Tok.text2, modifier = Modifier.weight(1f)); Text("${bed.over!!.roundToInt()}", style = Ty.rowStrong, color = Tok.text, modifier = Modifier.padding(start = 12.dp)) }
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp, start = 6.dp, end = 6.dp)) { Text("Połóż się na chwilę, to ustawię go sam: trochę poniżej połowy tego, co widać, gdy leżysz. Potem wstań i zobacz, czy u góry się zmienia.", style = Ty.footnote, color = Tok.text2, modifier = Modifier.weight(1f)); Text("${bed.over!!.roundToInt()}", style = Ty.rowStrong, color = Tok.text, modifier = Modifier.padding(start = 12.dp)) }
             } else Text("Połóż się i wstań: u góry ma się zmieniać.", style = Ty.footnote, color = Tok.text2, modifier = Modifier.padding(top = 10.dp, start = 6.dp))
             Spacer(Modifier.height(20.dp))
             PrimaryButton("To moje łóżko", glyph = "check") { if (onBed(bed)) { haptics.complete(); close() } }
@@ -281,7 +281,7 @@ internal fun BedSheet(plan: WakePlan, night: Boolean, onDismiss: () -> Unit, onB
             all!!.take(12).forEachIndexed { i, t ->
                 if (i > 0) GroupDivider()
                 val n = t.state.toDoubleOrNull()
-                GroupRow(t.name, sub = n?.let { "teraz ${it.roundToInt()}" } ?: if (t.on) "ktoś jest" else "pusto", glyph = "bed", iconHue = Hue.of("night")) { haptics.tick(); chosen = BedSensor(t.id, t.name, if (t.domain == "sensor") maxOf(50.0, (n ?: 0.0) / 2) else null) }
+                GroupRow(t.name, sub = n?.let { "teraz ${it.roundToInt()}" } ?: if (t.on) "ktoś jest" else "pusto", glyph = "bed", iconHue = Hue.of("night")) { haptics.tick(); chosen = BedSensor(t.id, t.name, if (t.domain == "sensor") BedSensor.guess(n ?: 0.0) else null) }
             }
         }
     }

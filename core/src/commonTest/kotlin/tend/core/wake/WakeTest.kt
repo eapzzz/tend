@@ -107,6 +107,9 @@ class WakeTest {
         val mat = BedSensor("sensor.bed", "Łóżko", 450.0)
         assertEquals(true, mat.says(Thing("sensor.bed", "812.5"))); assertEquals(false, mat.says(Thing("sensor.bed", "180")))
         assertNull(mat.says(Thing("sensor.bed", "unavailable"))); assertNull(mat.says(Thing("sensor.bed", "unknown"))); assertNull(mat.says(null))
+        // A real mat: 951 at most, 418 for minutes on the side, 180 under a duvet alone.
+        assertTrue(BedSensor.guess(951.0) in 180.0..418.0)
+        assertEquals(50.0, BedSensor.guess(0.0))
         val strip = BedSensor("binary_sensor.bed", "Łóżko")
         assertEquals(true, strip.says(Thing("binary_sensor.bed", "on"))); assertEquals(false, strip.says(Thing("binary_sensor.bed", "off")))
     }

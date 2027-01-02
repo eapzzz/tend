@@ -1,5 +1,6 @@
 package tend.core.wake
 
+import kotlin.math.round
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -31,6 +32,13 @@ data class BedSensor(val id: String, val name: String, val over: Double? = null)
         t == null || !t.here || t.state == "unknown" -> null
         over != null -> t.state.toDoubleOrNull()?.let { it >= over }
         else -> t.on
+    }
+
+    companion object {
+        /** Less than a half: on the side or at the edge a mat feels hardly more than half of what it felt at most. */
+        const val SHARE = 0.4
+        /** How much means a person when [most] is the most somebody lying there has been. */
+        fun guess(most: Double) = maxOf(50.0, round(most * SHARE))
     }
 }
 

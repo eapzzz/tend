@@ -70,6 +70,7 @@ class HomeTest {
         assertEquals("http://192.168.1.20:8123", Address.tries("192.168.1.20").first())
         assertEquals(listOf("http://192.168.1.20:80", "https://192.168.1.20:80"), Address.tries("192.168.1.20:80"))
         assertEquals(listOf("https://ha.example.com:8443"), Address.tries("HTTPS://ha.example.com:8443/"))
+        assertEquals(listOf("http://192.168.1.20", "http://192.168.1.20:8123", "https://ha.example.com:80"), listOf("http://192.168.1.20:80/", "http://192.168.1.20:8123", "https://ha.example.com:80").map(Address::tidy))
         listOf("http://ha.example.com", "http://192.168.1.20@evil.example", "http://192.168.1.20.evil.example", "", "a b", "ftp://192.168.1.20").forEach { assertEquals(emptyList(), Address.tries(it), it) }
     }
 

@@ -19,6 +19,9 @@ object Address {
     /** Encrypted, or at least never leaving the house. */
     fun safe(url: String) = url.startsWith("https://") || url.startsWith("http://") && near(host(url))
 
+    /** One spelling for one address. */
+    fun tidy(url: String) = url.trimEnd('/').let { if (it.startsWith("http://")) it.removeSuffix(":80") else it }
+
     /** What to try, best first; empty when what was typed is no address or would send a password in the open. */
     fun tries(typed: String): List<String> {
         val t = typed.trim().trimEnd('/').let { if ("://" in it) it.substringBefore("://").lowercase() + "://" + it.substringAfter("://").substringBefore('/') else it.substringBefore('/') }
