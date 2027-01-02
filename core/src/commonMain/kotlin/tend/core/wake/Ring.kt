@@ -44,6 +44,8 @@ data class Ring(
     val up: Long? = null,
 ) {
     val nap get() = why == Why.NAP || why == Why.PAIR
+    /** The end of the watch. */
+    val until get() = start + guard
 
     /** A second later, or after the bed has changed its mind. */
     fun step(now: Long, bed: Boolean?, word: String? = null): Ring {
@@ -56,7 +58,7 @@ data class Ring(
         val steady = now - r.turned
         return when {
             r.loud && r.inBed == false && steady >= UP -> r.copy(loud = false, since = now, up = r.up ?: now)
-            !r.loud && now >= start + guard -> r.copy(over = true)
+            !r.loud && now >= until -> r.copy(over = true)
             !r.loud && r.inBed == true && steady >= DOWN -> r.copy(loud = true, since = now, backs = backs + 1)
             else -> r
         }

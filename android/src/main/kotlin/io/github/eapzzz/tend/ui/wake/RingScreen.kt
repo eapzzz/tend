@@ -175,7 +175,7 @@ private fun title(r: Ring, now: Ring?, loud: Boolean) = when {
 
 private fun said(r: Ring, now: Ring?, loud: Boolean) = when {
     !loud && now == null -> if (r.why == Why.TEST) "Tak samo skończy się prawdziwy budzik." else "Udanego dnia."
-    !loud -> "Do ${hour(r.start + r.guard)} zadzwonię od razu głośno, jeśli się położysz."
+    !loud -> "Do ${hour(r.until)} zadzwonię od razu głośno, jeśli się położysz."
     r.off == Off.BUTTON -> "Przesuń słońce w prawo."
     r.off == Off.CODE -> "Pokaż swój kod, najlepiej z 20 cm."
     r.off == Off.TAG -> "Przyłóż telefon do swojego tagu NFC."

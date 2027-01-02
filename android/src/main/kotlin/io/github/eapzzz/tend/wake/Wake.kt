@@ -37,7 +37,9 @@ interface WakeSource {
     val nap: StateFlow<Nap?>
     /** The last alarms, newest first. */
     val past: StateFlow<List<Past>>
-    /** False when it is too late to make the coming alarm easier. */
+    /** The alarm going on now, ringing or watching. */
+    val ring: StateFlow<Ring?>
+    /** False while an alarm goes on and [next] would make it easier. */
     fun keep(next: WakePlan): Boolean
     fun nap(nap: Nap?)
     /** The next thing to ring for, and why. */
@@ -60,17 +62,18 @@ class Wake(private val app: Tend) : WakeSource {
     override val nap: StateFlow<Nap?> = _nap
     private val _past = MutableStateFlow(stored("past", ListSerializer(Past.serializer())).orEmpty())
     override val past: StateFlow<List<Past>> = _past
-    /** The alarm going on now. */
     private val _ring = MutableStateFlow(stored("ring", Ring.serializer()))
-    val ring: StateFlow<Ring?> = _ring
+    override val ring: StateFlow<Ring?> = _ring
+    /** An alarm goes on, and it is no trial: nobody may talk their way out of it. */
+    val held: Boolean get() = _ring.value.let { it != null && it.why != Why.TEST }
 
     /** The alarm's own screen is in front, so no banner has to lead to it. */
     @Volatile var seen = false
 
-    /** The module may be put away; then nothing rings. */
+    /** The module may be put away; then nothing rings any more, but what goes on goes on to its end. */
     var shown: Boolean
         get() = store.getBoolean("shown", false)
-        set(v) { if (v != shown) { store.edit().putBoolean("shown", v).commit(); if (!v) solve(); arm() } }
+        set(v) { if (v != shown) { store.edit().putBoolean("shown", v).commit(); if (!v && !held) solve(); arm() } }
 
     var sound: Uri?
         get() = store.getString("sound", null)?.let(Uri::parse)
@@ -99,7 +102,7 @@ class Wake(private val app: Tend) : WakeSource {
     fun local(ms: Long): LocalDateTime = Instant.fromEpochMilliseconds(ms).toLocalDateTime(TimeZone.currentSystemDefault())
 
     override fun keep(next: WakePlan): Boolean {
-        if (!_plan.value.allows(next, now())) return false
+        if (held && !_plan.value.sameAlarm(next)) return false
         // What the phone listens to has changed, so it should listen anew at once.
         if (_plan.value.let { it.night != next.night || it.bed != next.bed || it.off != next.off }) dusked = 0
         write(next); arm(); return true

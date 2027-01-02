@@ -86,6 +86,7 @@ import tend.core.foldPl
 import tend.core.home.Found
 import tend.core.home.Pick
 import tend.core.home.glyph
+import tend.core.wake.Off
 
 private val ROW = 66.dp
 
@@ -163,7 +164,11 @@ fun HomeSetup(h: Hand, onBack: () -> Unit, onEdit: (Pick) -> Unit) {
                 Group {
                     GroupRow(house?.name ?: "Dom", sub = house?.ways?.joinToString(", ") { it.substringAfter("://") }?.ifEmpty { null }, glyph = "home", iconHue = Hue.of("yellow"))
                     GroupDivider()
-                    GroupRow(if (sure) "Na pewno? Stuknij jeszcze raz" else "Wyloguj", sub = "Oddaje klucz i zapomina ten dom", glyph = "logout", iconHue = Hue.of("red"), chevron = false) { if (sure) { onBack(); ui.launch { h.source.signOut() } } else sure = true }
+                    GroupRow(if (sure) "Na pewno? Stuknij jeszcze raz" else "Wyloguj", sub = "Oddaje klucz i zapomina ten dom", glyph = "logout", iconHue = Hue.of("red"), chevron = false) {
+                        // The bed speaks through the house: signing out would end the watch.
+                        if (ui.app.wake.held && ui.app.wake.ring.value?.off == Off.BED) ui.toast("Najpierw niech skończy się budzik: pilnuje łóżka przez ten dom")
+                        else if (sure) { onBack(); ui.launch { h.source.signOut() } } else sure = true
+                    }
                 }
                 Spacer(Modifier.height(32.dp).navigationBarsPadding())
             }

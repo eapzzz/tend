@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -150,8 +151,8 @@ internal object Hass {
         fun close() { socket.close(1000, null) }
     }
 
-    /** After a change of network the old connections lead nowhere. */
-    fun forget() = http.connectionPool.evictAll()
+    /** After a change of network the old connections lead nowhere. Closing an encrypted one says goodbye over the network, which Android forbids on the main thread. */
+    suspend fun forget() = withContext(Dispatchers.IO) { http.connectionPool.evictAll() }
 
     /** Opens the line. Throws "locked" when the key is no longer good. */
     suspend fun open(base: String, token: String): Link {

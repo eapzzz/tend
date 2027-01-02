@@ -1,15 +1,12 @@
 package tend.core.wake
 
-import kotlin.time.Duration.Companion.minutes
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atTime
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.plus
-import kotlinx.datetime.toInstant
 import kotlinx.serialization.Serializable
 import tend.core.foldPl
 import tend.core.home.Thing
@@ -50,8 +47,6 @@ data class WakePlan(
     val bed: BedSensor? = null,
     /** With [Off.BED]: for how long after the alarm going back to bed rings again. */
     val guardMin: Int = 30,
-    /** In the last two hours it can only ring earlier. */
-    val firm: Boolean = false,
     /** Lamps that rise before the alarm, and for how long; 0 is none. */
     val lamps: List<String> = emptyList(),
     val sunriseMin: Int = 10,
@@ -76,16 +71,11 @@ data class WakePlan(
         on(d)?.let { d to LocalTime(it / 60, it % 60) }
     }.toMap()
 
-    /** Whether the owner may still change this plan into [to]: half asleep is a bad time to bargain. */
-    fun allows(to: WakePlan, now: LocalDateTime): Boolean {
-        if (!held(now)) return true
-        val was = next(now)!!
-        fun easy(p: WakePlan) = p.once?.let { it.date == was.date && it.easy } == true
-        return to.firm && to.off == off && easy(to) == easy(this) && to.next(now)?.let { it <= was } == true
-    }
-
-    /** The last two hours of a [firm] alarm. */
-    fun held(now: LocalDateTime): Boolean = firm && next(now)?.let { it.toInstant(TimeZone.UTC) - now.toInstant(TimeZone.UTC) <= 120.minutes } == true
+    /**
+     * Whether [to] leaves alone what ends the alarm, how long it watches and how it sounds. While one
+     * goes on nothing else may change: half asleep is a bad time to bargain.
+     */
+    fun sameAlarm(to: WakePlan): Boolean = to.copy(week = week, once = once, lamps = lamps, sunriseMin = sunriseMin, night = night) == this
 
     /** Without a day that has already gone its own way. */
     fun tidy(today: LocalDate): WakePlan = if (once != null && once.date < today) copy(once = null) else this

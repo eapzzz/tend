@@ -43,17 +43,12 @@ class WakeTest {
         assertEquals(mapOf(friday to LocalTime(6, 40), LocalDate(2027, 1, 4) to LocalTime(6, 40)), school.days(friday, 4))
     }
 
-    @Test fun noBargainingAtDawn() {
-        val firm = school.copy(firm = true)
-        fun once(at: Int?) = firm.copy(once = Once(friday, at))
-        assertTrue(firm.allows(once(null), at(1, 4)))
-        assertFalse(firm.allows(once(null), at(1, 5)))
-        assertFalse(firm.allows(once(7 * 60), at(1, 5)))
-        assertTrue(firm.allows(once(6 * 60), at(1, 5)))
-        assertFalse(firm.allows(firm.copy(firm = false), at(1, 5)))
-        assertFalse(firm.allows(firm.copy(off = Off.TAG), at(1, 5)))
-        assertFalse(firm.allows(firm.copy(once = Once(friday, 6 * 60 + 40, easy = true)), at(1, 5)))
-        assertTrue(school.allows(once(null), at(1, 6, 39)))
+    @Test fun noBargainingWhileItWatches() {
+        assertFalse(bed.sameAlarm(bed.copy(guardMin = 0)))
+        assertFalse(bed.sameAlarm(bed.copy(off = Off.BUTTON)))
+        assertFalse(bed.sameAlarm(bed.copy(bed = BedSensor("sensor.bed", "Łóżko", 5_000.0))))
+        assertFalse(bed.sameAlarm(bed.copy(loud = 10)))
+        assertTrue(bed.sameAlarm(bed.copy(once = Once(friday), week = WakePlan().week, lamps = listOf("light.desk"))))
     }
 
     private val bed = school.copy(off = Off.BED, bed = BedSensor("sensor.bed", "Łóżko", 450.0), guardMin = 30)

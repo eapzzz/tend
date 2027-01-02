@@ -19,6 +19,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -31,9 +32,11 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -120,6 +123,7 @@ import tend.core.wake.Nap
 import tend.core.wake.Off
 import tend.core.wake.Once
 import tend.core.wake.Past
+import tend.core.wake.Ring
 import tend.core.wake.WakePlan
 import tend.core.wake.Why
 import tend.core.wake.cycles
@@ -148,7 +152,13 @@ internal val SHORT = listOf("Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd")
 private val LONG_DAY = DateTimeFormatter.ofPattern("EEEE, d MMMM", PL)
 private val PAST_DAY = DateTimeFormatter.ofPattern("EEEE d.MM", PL)
 
-internal const val TOO_LATE = "Tuż przed pobudką można ją tylko przyspieszyć."
+/** Until when nothing that ends the alarm may change, in words; null when nothing goes on. */
+internal fun lockedFor(r: Ring?): String? = when {
+    r == null || r.why == Why.TEST -> null
+    r.off != Off.BED -> "dopóki dzwoni"
+    r.until <= System.currentTimeMillis() -> "dopóki nie wstaniesz"
+    else -> "do ${hour(r.until)}"
+}
 
 /** What lies open over the screen. */
 private sealed interface Over { data class Of(val day: Int) : Over; data object Other : Over; data object Code : Over; data object Tag : Over; data object Bed : Over; data object Lamps : Over; data object Nap : Over; data object Night : Over; data object NightBed : Over }
@@ -162,6 +172,8 @@ fun WakeScreen(nav: MiniNav) {
     val plan by source.plan.collectAsStateWithLifecycle()
     val nap by source.nap.collectAsStateWithLifecycle()
     val past by source.past.collectAsStateWithLifecycle()
+    val ring by source.ring.collectAsStateWithLifecycle()
+    val locked = lockedFor(ring)
     var over by remember { mutableStateOf<Over?>(null) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1_000) } }
@@ -169,7 +181,7 @@ fun WakeScreen(nav: MiniNav) {
     /** An hour that can be seen must ring, also when the module was put away and this screen came from a link. */
     fun wanted() { if (!ui.data.demo) { ui.app.settings.update { it.copy(hidden = it.hidden - "wake") }; ui.app.wake.shown = true } }
     fun keep(p: WakePlan): Boolean {
-        if (!source.keep(p)) { haptics.thud(); ui.toast(TOO_LATE); return false }
+        if (!source.keep(p)) { haptics.thud(); ui.toast("Zablokowane ${lockedFor(source.ring.value) ?: ""}".trim()); return false }
         wanted()
         if (!ui.data.demo && Build.VERSION.SDK_INT >= 33 && !context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) askNotes.launch(Manifest.permission.POST_NOTIFICATIONS)
         return true
@@ -196,15 +208,18 @@ fun WakeScreen(nav: MiniNav) {
                 }
                 SectionLabel("Drzemka")
                 Nap(nap, now, { over = Over.Nap }) { n -> if (n != null) { haptics.complete(); wanted() }; source.nap(n) }
-                SectionLabel("Co ją wyłącza")
-                Ends(plan, ui.data.demo, { keep(plan.copy(off = it)) }) { over = when (it) { Off.CODE -> Over.Code; Off.TAG -> Over.Tag; else -> Over.Bed } }
-                AnimatedVisibility(plan.off == Off.BED, enter = expandVertically(Motion.spatial()) + fadeIn(), exit = shrinkVertically(Motion.spatial()) + fadeOut()) {
-                    Column {
-                        SectionLabel("Ile pilnuje po wstaniu")
-                        Choices(listOf(0 to "Wcale", 15 to "15 min", 30 to "30 min", 60 to "1 godz.", 180 to "3 godz."), plan.guardMin) { keep(plan.copy(guardMin = it)) }
+                AnimatedVisibility(locked != null, enter = expandVertically(Motion.spatial()) + fadeIn(), exit = shrinkVertically(Motion.spatial()) + fadeOut()) { Lock(ring) }
+                Locked(locked) {
+                    SectionLabel("Co ją wyłącza")
+                    Ends(plan, ui.data.demo, { keep(plan.copy(off = it)) }) { over = when (it) { Off.CODE -> Over.Code; Off.TAG -> Over.Tag; else -> Over.Bed } }
+                    AnimatedVisibility(plan.off == Off.BED, enter = expandVertically(Motion.spatial()) + fadeIn(), exit = shrinkVertically(Motion.spatial()) + fadeOut()) {
+                        Column {
+                            SectionLabel("Ile pilnuje po wstaniu")
+                            Choices(listOf(0 to "Wcale", 15 to "15 min", 30 to "30 min", 60 to "1 godz.", 180 to "3 godz."), plan.guardMin) { keep(plan.copy(guardMin = it)) }
+                        }
                     }
+                    Sounds(plan, { keep(it) }) { over = Over.Lamps }
                 }
-                Sounds(plan, { keep(it) }) { over = Over.Lamps }
                 SectionLabel("Wieczorem")
                 Group { GroupRow("Dobranoc", sub = if (plan.night.lamps.isEmpty()) "Lampy gasną, gdy się kładziesz" else "Od ${Day.label(plan.night.from)} lampy gasną, gdy się kładziesz", glyph = "bedtime", iconHue = Hue.of("night")) { if (!ui.data.demo) over = Over.Night } }
                 Spacer(Modifier.height(22.dp))
@@ -379,6 +394,35 @@ private fun Before(past: List<Past>) {
     }
 }
 
+/** Says what cannot be changed now, and when it can again. */
+@Composable
+private fun Lock(ring: Ring?) {
+    // The words stay while the card leaves.
+    var last by remember { mutableStateOf(ring) }
+    if (ring != null) last = ring
+    val yellow = Tok.palette("yellow")
+    val watching = last?.loud == false
+    Row(Modifier.padding(top = 22.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Tones.container(yellow)).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(48.dp).clip(MaterialShapes.Cookie7Sided.toShape()).background(yellow), contentAlignment = Alignment.Center) { Glyph("lock", size = 24.dp, tint = Tones.on(yellow)) }
+        Column(Modifier.padding(start = 16.dp)) {
+            Text(if (watching) "Pilnuję do ${hour(last!!.until)}" else "Budzik dzwoni", style = Ty.navTitle, color = Tones.onContainer(yellow))
+            Text("Co go wyłącza i jak dzwoni, zmienisz dopiero ${if (last?.off == Off.BED) "po ${hour(last!!.until)}" else "po wyłączeniu"}. Godziny następnych dni możesz od razu.", style = Ty.footnote, color = Tones.onContainer(yellow))
+        }
+    }
+}
+
+/** Pale and deaf while [until] says so; a tap tells why. */
+@Composable
+private fun Locked(until: String?, content: @Composable ColumnScope.() -> Unit) {
+    val ui = LocalUi.current
+    val haptics = rememberHaptics()
+    val pale by animateFloatAsState(if (until != null) 0.42f else 1f, Motion.slowEffect(), label = "locked")
+    Box {
+        Column(Modifier.graphicsLayer { alpha = pale }.then(if (until != null) Modifier.clearAndSetSemantics { } else Modifier), content = content)
+        if (until != null) Box(Modifier.matchParentSize().semantics { contentDescription = "Ustawienia budzika, zablokowane $until" }.clickable(remember { MutableInteractionSource() }, null) { haptics.thud(); ui.toast("Zablokowane $until") })
+    }
+}
+
 /** A few lengths of time side by side. */
 @Composable
 internal fun Choices(all: List<Pair<Int, String>>, chosen: Int?, onPick: (Int) -> Unit) {
@@ -463,7 +507,5 @@ private fun Sounds(plan: WakePlan, onKeep: (WakePlan) -> Unit, onLamps: () -> Un
         GroupSwitch("Wibracje", plan.shake, glyph = "vibration", iconHue = Hue.of("periwinkle")) { onKeep(plan.copy(shake = it)) }
         GroupDivider()
         GroupRow("Wschód słońca", sub = if (plan.lamps.isEmpty()) "Lampy rozjaśniają się przed budzikiem" else "${plan.sunriseMin} min przed budzikiem", glyph = "wb_twilight", iconHue = Hue.of("marigold")) { if (!ui.data.demo) onLamps() }
-        GroupDivider()
-        GroupSwitch("Bez wykręcania się", plan.firm, sub = "W ostatnich dwóch godzinach pobudkę można tylko przyspieszyć", glyph = "lock", iconHue = Hue.of("coral")) { onKeep(plan.copy(firm = it)) }
     }
 }

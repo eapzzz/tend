@@ -173,7 +173,7 @@ class WakeService : Service() {
         val r = wake.ring.value
         return builder("wake-calm").setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentTitle(if (r == null) "Zaraz pobudka" else if (r.loud) "Pobudka" else "Dzień dobry")
-            .setContentText(if (r == null) "Lampy powoli się rozjaśniają" .takeIf { wake.plan.value.lamps.isNotEmpty() } ?: "Sprawdzam łóżko" else if (r.loud) "Budzik dzwoni" else "Do ${clock(r.start + r.guard)} zadzwonię, jeśli wrócisz do łóżka")
+            .setContentText(if (r == null) "Lampy powoli się rozjaśniają" .takeIf { wake.plan.value.lamps.isNotEmpty() } ?: "Sprawdzam łóżko" else if (r.loud) "Budzik dzwoni" else "Do ${clock(r.until)} zadzwonię, jeśli wrócisz do łóżka")
             .build()
     }
 
