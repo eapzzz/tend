@@ -157,7 +157,7 @@ the night beginning with the app closed, lying down, up midway, turning over, up
 and returning, the deepest sleep on battery, the hand-over to the sunrise and the alarm, a low battery, a silent mat, an evening without lamps, a nap for
 two from gentle to loud, text at 150 %. The release build was put over 0.13 on Android 17: the alarm, the mat, a running nap and the sign-in
 stayed, a lamp that only switches went out halfway, and an alarm rang, stopped on getting up and came back in bed. Unverified: the owner's mat and his cloud lamp, a real phone that stops its processor, a whole night.
-0.15 (2027-01-02, not published yet), same branch. First a crash of 0.13 and 0.14: after a thing of Dom was opened and closed, `Hass.forget()` closed its
+0.15 (2027-01-02, in the F-Droid repo as versionCode 31659162), same branch. First a crash of 0.13 and 0.14: after a thing of Dom was opened and closed, `Hass.forget()` closed its
 connections on the main thread, which Android forbids for a TLS one; the throwaway house had only `http://`. It now runs off
 that thread, and the throwaway house has an `https://` address as well. Then the lock of a ringing alarm (C77) and Szkoła anew (C78–C81):
 `core` `Timetable.kt`, `android` `SchoolPlan.kt` (day and week), `SchoolNews.kt` (the history) and `SchoolPresence.kt` (the abacus).
