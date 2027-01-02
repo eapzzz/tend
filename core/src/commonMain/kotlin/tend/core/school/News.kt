@@ -10,9 +10,13 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class NewsKind { MARK, PROPOSAL, TEST, LESSON, LETTER, NOTICE, HOMEWORK, REMARK, ABSENCE, AGENDA }
 
+/** Like in a list of changes of a program: added, different, taken away. */
+@Serializable
+enum class Sign { NEW, CHANGED, GONE }
+
 /** Something that appeared in Librus; [about] is the id of the thing inside the diary. */
 @Serializable
-data class News(val id: String, val kind: NewsKind, val at: Long, val title: String, val body: String = "", val about: String? = null, val subjectId: String? = null, val seen: Boolean = false)
+data class News(val id: String, val kind: NewsKind, val at: Long, val title: String, val body: String = "", val about: String? = null, val subjectId: String? = null, val seen: Boolean = false, val sign: Sign = Sign.NEW)
 
 object DiaryNews {
     private const val KEEP = 120
@@ -25,7 +29,7 @@ object DiaryNews {
         if (old == null) return emptyList()
         val out = mutableListOf<News>()
         fun ok(section: String) = section !in new.failedSections
-        fun add(kind: NewsKind, key: String, title: String, body: String = "", about: String? = null, subject: String? = null) { out += News("$kind:$key", kind, at, title, body.trim().replace(Regex("\\s+"), " ").take(240), about, subject) }
+        fun add(kind: NewsKind, key: String, title: String, body: String = "", about: String? = null, subject: String? = null, sign: Sign = Sign.NEW) { out += News("$kind:$key", kind, at, title, body.trim().replace(Regex("\\s+"), " ").take(240), about, subject, sign = sign) }
 
         if (ok("grades")) {
             val was = old.grades.associateBy { it.id }
@@ -33,11 +37,11 @@ object DiaryNews {
                 val b = was[m.id]
                 val subject = new.subject(m.subjectId)
                 val category = new.gradeCategories[m.categoryId]
-                val body = listOfNotNull(category?.name, category?.weight?.takeIf { it > 0 && m.ordinary }?.let { "waga ${weight(it)}" }, m.comments.firstOrNull()).joinToString(" · ")
+                val body = listOfNotNull(category?.name, category?.weight?.takeIf { it > 0 && m.ordinary && !new.ownAverages }?.let { "waga ${weight(it)}" }, m.comments.firstOrNull()).joinToString(" · ")
                 when {
                     b == null && m.ordinary -> add(NewsKind.MARK, m.id, "$subject: ${m.value}", body, m.id, m.subjectId)
                     b == null -> official(m).let { (what, whole) -> add(NewsKind.PROPOSAL, m.id, "$subject: $what ${m.value}", whole, m.id, m.subjectId) }
-                    b.value != m.value -> add(if (m.ordinary) NewsKind.MARK else NewsKind.PROPOSAL, "${m.id}:${m.value}", "$subject: ${m.value} zamiast ${b.value}", body, m.id, m.subjectId)
+                    b.value != m.value -> add(if (m.ordinary) NewsKind.MARK else NewsKind.PROPOSAL, "${m.id}:${m.value}", "$subject: ${m.value} zamiast ${b.value}", body, m.id, m.subjectId, Sign.CHANGED)
                 }
             }
         }
@@ -49,8 +53,8 @@ object DiaryNews {
                 val day = isoDay(a.date) ?: continue
                 if (day < today || b != null && b.date == a.date) continue
                 val t = tests[a.id]
-                if (t != null) add(NewsKind.TEST, "${a.id}:${a.date}", (if (b != null) "Nowy termin" else t.kind) + ": " + new.subject(a.subjectId), listOf(if (b != null) "${t.kind}, ${whenIs(day, today)}" else whenIs(day, today), t.about).filter { it.isNotBlank() }.joinToString(" · "), a.id, a.subjectId)
-                else add(NewsKind.AGENDA, "${a.id}:${a.date}", (new.homeworkCategories[a.categoryId] ?: "Terminarz") + if (b != null) ", nowy termin" else "", listOf(whenIs(day, today), a.content).filter { it.isNotBlank() }.joinToString(" · "), a.id, a.subjectId)
+                if (t != null) add(NewsKind.TEST, "${a.id}:${a.date}", (if (b != null) "Nowy termin" else t.kind) + ": " + new.subject(a.subjectId), listOf(if (b != null) "${t.kind}, ${whenIs(day, today)}" else whenIs(day, today), t.about).filter { it.isNotBlank() }.joinToString(" · "), a.id, a.subjectId, if (b != null) Sign.CHANGED else Sign.NEW)
+                else add(NewsKind.AGENDA, "${a.id}:${a.date}", (new.homeworkCategories[a.categoryId] ?: "Terminarz") + if (b != null) ", nowy termin" else "", listOf(whenIs(day, today), a.content).filter { it.isNotBlank() }.joinToString(" · "), a.id, a.subjectId, if (b != null) Sign.CHANGED else Sign.NEW)
             }
         }
         if (ok("timetable")) for ((key, lessons) in new.timetable) {
@@ -58,10 +62,18 @@ object DiaryNews {
             // A week seen for the first time may already have changes: they are news too, unless nothing was known at all.
             if (day < today || old.timetable.isEmpty()) continue
             val was = old.timetable[key].orEmpty().filter { it.isCanceled || it.isSubstitution }.map(::change).toSet()
-            for (l in lessons) if ((l.isCanceled || l.isSubstitution) && change(l) !in was) {
-                val no = l.lessonNo?.let { "$it. lekcja" } ?: hhmm(l.hourFrom).orEmpty()
-                if (l.isCanceled) add(NewsKind.LESSON, "$key|${change(l)}", "Odwołane: ${new.subject(l.subjectId)}", "${whenIs(day, today)}, $no", key, l.subjectId)
-                else add(NewsKind.LESSON, "$key|${change(l)}", "Zastępstwo: ${new.subject(l.subjectId)}", listOfNotNull("${whenIs(day, today)}, $no", l.original?.subjectId?.takeIf { it != l.subjectId }?.let { "zamiast: " + new.subject(it) }, new.teacher(l.teacherId)).joinToString(" · "), key, l.subjectId)
+            // Two cancelled in a row are one thing to hear about.
+            val rows = mutableListOf<List<DiaryLesson>>()
+            for (l in lessons.filter { (it.isCanceled || it.isSubstitution) && change(it) !in was }.sortedBy { it.lessonNo ?: 99 }) {
+                val p = rows.lastOrNull()?.last()
+                if (p?.lessonNo != null && l.lessonNo == p.lessonNo + 1 && p.isCanceled == l.isCanceled && p.subjectId == l.subjectId && p.teacherId == l.teacherId && p.original?.subjectId == l.original?.subjectId) rows[rows.lastIndex] = rows.last() + l
+                else rows += listOf(l)
+            }
+            for (row in rows) {
+                val l = row.first()
+                val no = l.lessonNo?.let { (if (row.size > 1) "$it–${row.last().lessonNo}" else "$it") + ". lekcja" } ?: hhmm(l.hourFrom).orEmpty()
+                if (l.isCanceled) add(NewsKind.LESSON, "$key|${change(l)}", "Odwołane: ${new.subject(l.subjectId)}", "${whenIs(day, today)}, $no", key, l.subjectId, Sign.GONE)
+                else add(NewsKind.LESSON, "$key|${change(l)}", "Zastępstwo: ${new.subject(l.subjectId)}", listOfNotNull("${whenIs(day, today)}, $no", l.original?.subjectId?.takeIf { it != l.subjectId }?.let { "zamiast: " + new.subject(it) }, new.teacher(l.teacherId)).joinToString(" · "), key, l.subjectId, Sign.CHANGED)
             }
         }
         if (ok("messages")) old.messages.map { it.id }.toSet().let { was -> new.messages.filter { it.id !in was && it.readDate == null }.forEach { add(NewsKind.LETTER, it.id, it.topic.ifBlank { "Wiadomość" }, new.person(it.senderName), it.id) } }
@@ -94,6 +106,14 @@ object DiaryNews {
         today -> "dziś"
         today.plus(DatePeriod(days = 1)) -> "jutro"
         else -> (if (d < today.plus(DatePeriod(days = 7)) && d > today) days[d.dayOfWeek.ordinal] + " " else "") + "${d.day} ${months[d.month.ordinal]}"
+    }
+
+    /** The words of [n], found on [day], read on [today]: what was "jutro" then has a date by now. */
+    fun told(n: News, day: LocalDate, today: LocalDate): String {
+        if (day == today || n.kind !in setOf(NewsKind.TEST, NewsKind.AGENDA, NewsKind.LESSON, NewsKind.HOMEWORK, NewsKind.ABSENCE)) return n.body
+        // Only Tend's own words: what follows the first dot is the teacher's.
+        val own = n.body.substringBefore(" · ")
+        return Regex("jutro|dziś").replace(own) { whenIs(if (it.value == "dziś") day else day.plus(DatePeriod(days = 1)), today) } + n.body.removePrefix(own)
     }
 
     fun weight(w: Double): String = if (w % 1.0 == 0.0) w.toInt().toString() else w.toString().replace('.', ',')

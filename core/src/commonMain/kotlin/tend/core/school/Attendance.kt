@@ -17,7 +17,7 @@ data class Tally(val held: Int = 0, val absent: Int = 0, val excused: Int = 0, v
 }
 
 /**
- * How many lessons of a subject can still be missed this semester before it is more than half of
+ * How many lessons of a subject can still be missed in a semester before it is more than half of
  * them, when the school may leave the subject unclassified. An estimate: what is still to come is
  * counted from the known weeks and then from the repeating plan, without days off.
  */
@@ -47,24 +47,30 @@ object Attendance {
         records.size, records.count { it.came == Came.ABSENT || it.came == Came.EXCUSED }, records.count { it.came == Came.EXCUSED }, records.count { it.came == Came.LATE },
     )
 
-    /** First day (if known) and last day of the semester [today] is in. */
-    fun term(d: Diary, today: LocalDate): Pair<LocalDate?, LocalDate>? {
+    /** First day (if known) and last day of [semester], null being the whole year. */
+    fun term(d: Diary, semester: Int?): Pair<LocalDate?, LocalDate>? {
         val c = d.schoolClass ?: return null
         val start = isoDay(c.beginSchoolYear)
-        val half = isoDay(c.endFirstSemester) ?: return null
-        val end = isoDay(c.endSchoolYear) ?: return null
-        return when {
-            start != null && today < start -> null
-            today <= half -> start to half
-            today <= end -> half.plus(DatePeriod(days = 1)) to end
-            else -> null
+        val half = isoDay(c.endFirstSemester)
+        val end = isoDay(c.endSchoolYear)
+        return when (semester) {
+            1 -> half?.let { start to it }
+            2 -> if (half == null || end == null) null else half.plus(DatePeriod(days = 1)) to end
+            else -> end?.let { start to it }
         }
     }
 
-    /** Fewest left first; null outside the school year or without the repeating plan. */
-    fun budget(d: Diary, today: LocalDate): List<Budget>? {
-        val (start, end) = term(d, today) ?: return null
-        if (d.standingTimetable.isEmpty()) return null
+    /** The semester worth opening: the new one only once somebody has checked who is there. */
+    fun latest(d: Diary, today: LocalDate): Int = Marks.semester(d, today).let { s -> if (s == 2 && records(d, 2).isEmpty()) 1 else s }
+
+    /**
+     * Every subject of [semester], null being the whole year, fewest left first. Null when its dates
+     * are unknown, or the repeating plan is while some of it is still ahead.
+     */
+    fun budget(d: Diary, today: LocalDate, semester: Int?): List<Budget>? {
+        val (start, end) = term(d, semester) ?: return null
+        val over = today >= end
+        if (d.standingTimetable.isEmpty() && !over) return null
         val held = HashMap<String, Int>(); val absent = HashMap<String, Int>(); val ahead = HashMap<String, Int>()
         for (r in records(d)) {
             val s = r.subjectId ?: continue
@@ -73,11 +79,11 @@ object Attendance {
             if (r.came == Came.ABSENT || r.came == Came.EXCUSED) absent[s] = (absent[s] ?: 0) + 1
         }
         // A subject that left the plan has nothing to estimate.
-        val planned = d.standingTimetable.filter { it.dateTo == null || it.dateTo.take(10) >= today.toString() }.mapNotNull { it.subjectId }.toSet() +
+        val planned = if (over) held.keys else d.standingTimetable.filter { it.dateTo == null || it.dateTo.take(10) >= today.toString() }.mapNotNull { it.subjectId }.toSet() +
             d.timetable.values.flatten().mapNotNull { it.subjectId }
-        var day = today.plus(DatePeriod(days = 1))
+        var day = today.plus(DatePeriod(days = 1)).let { if (start != null && it < start) start else it }
         var guard = 0
-        while (day <= end && guard++ < 300) {
+        while (day <= end && guard++ < 400) {
             eachLesson(d, day) { s -> ahead[s] = (ahead[s] ?: 0) + 1 }
             day = day.plus(DatePeriod(days = 1))
         }
@@ -85,6 +91,14 @@ object Attendance {
             .map { Budget(it, d.subject(it), held[it] ?: 0, absent[it] ?: 0, ahead[it] ?: 0) }
             .sortedWith(compareBy({ it.left }, { it.name }))
     }
+
+    /** What the student misses, by day of the week (1 is Monday) and number of the lesson. */
+    fun habits(records: List<CameTo>): Map<Pair<Int, Int>, Tally> =
+        records.filter { it.lessonNo != null }.groupBy { it.date.dayOfWeek.isoDayNumber to it.lessonNo!! }.mapValues { tally(it.value) }
+
+    /** School days in a row, up to the last one, without a lesson missed. */
+    fun streak(records: List<CameTo>): Int =
+        records.groupBy { it.date }.toList().sortedByDescending { it.first }.takeWhile { (_, day) -> day.none { it.came == Came.ABSENT || it.came == Came.EXCUSED } }.size
 
     /** Subjects of the lessons expected on [day]: the real timetable where it is known, else the repeating plan. */
     private fun eachLesson(d: Diary, day: LocalDate, each: (String) -> Unit) {

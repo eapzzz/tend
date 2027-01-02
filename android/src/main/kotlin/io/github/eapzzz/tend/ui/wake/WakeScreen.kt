@@ -192,7 +192,7 @@ fun WakeScreen(nav: MiniNav) {
             MiniHeader(nav, "Pobudka", null, first = true)
             Column(Modifier.padding(horizontal = 16.dp)) {
                 Spacer(Modifier.height(4.dp))
-                Next(source.next().let { remember(plan, nap, now / 1000) { it } }, plan, now, onOther = { over = Over.Other }) { keep(it) }
+                Next(source.next().let { remember(plan, nap, now / 1000) { it } }, locked != null, plan, now, onOther = { over = Over.Other }) { keep(it) }
                 Trouble(plan)
                 AnimatedVisibility(LocalTime.now().hour.let { it >= 18 || it < 4 }, enter = expandVertically(Motion.spatial()) + fadeIn(), exit = shrinkVertically(Motion.spatial()) + fadeOut()) {
                     Cycles(source.next()?.first, now) { ms ->
@@ -250,7 +250,7 @@ fun WakeScreen(nav: MiniNav) {
 
 /** The next alarm, as big as it deserves. */
 @Composable
-private fun Next(next: Pair<Long, Why>?, plan: WakePlan, now: Long, onOther: () -> Unit, onKeep: (WakePlan) -> Boolean) {
+private fun Next(next: Pair<Long, Why>?, held: Boolean, plan: WakePlan, now: Long, onOther: () -> Unit, onKeep: (WakePlan) -> Boolean) {
     val ui = LocalUi.current
     val yellow = Tok.palette("yellow")
     val zone = ZoneId.systemDefault()
@@ -264,7 +264,7 @@ private fun Next(next: Pair<Long, Why>?, plan: WakePlan, now: Long, onOther: () 
         Box(Modifier.matchParentSize().wrapContentSize(Alignment.TopEnd, unbounded = true).offset(54.dp, (-54).dp).size(230.dp).graphicsLayer { rotationZ = turn; alpha = if (at != null) 0.22f else 0.06f }.clip(MaterialShapes.Sunny.toShape()).background(yellow))
         Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 18.dp)) {
             val title = when {
-                at == null -> "Nic nie zadzwoni"
+                at == null -> if (held) "Następnego budzika nie ma" else "Nic nie zadzwoni"
                 next.second != Why.MORNING -> WakeService.napTitle(next.second)
                 else -> when (ChronoUnit.DAYS.between(LocalDate.now(), at.toLocalDate()).toInt()) { 0 -> "Dziś"; 1 -> "Jutro"; else -> null }?.let { "$it, ${at.format(LONG_DAY)}" } ?: at.format(LONG_DAY).replaceFirstChar { it.uppercase() }
             }

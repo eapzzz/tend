@@ -34,7 +34,7 @@ data class Way(val value: Int, val count: Int)
 
 /**
  * Averages and the report card forecast. The rules follow ha-librus-synergia (MIT): "+" and "-" as
- * the school set them, categories that do not count stay out, the first semester counts its own
+ * the school set them, categories that do not count stay out (unless none does), the first semester counts its own
  * marks and the second the whole year. What a teacher gives is still the teacher's decision.
  */
 object Marks {
@@ -51,9 +51,11 @@ object Marks {
         return (base + shift).takeIf { it > 0 && it <= 6.5 }
     }
 
-    fun counts(d: Diary, m: Mark): Boolean = m.ordinary && d.gradeCategories[m.categoryId]?.countToAverage != false && number(m.value, d.gradingSystem) != null
+    /** As the school set it; where it set nothing ([Diary.ownAverages]), every number that was not corrected. */
+    fun counts(d: Diary, m: Mark): Boolean = m.ordinary && number(m.value, d.gradingSystem) != null &&
+        if (d.ownAverages) m.id !in d.corrected else d.gradeCategories[m.categoryId]?.countToAverage != false
 
-    fun weight(d: Diary, m: Mark): Double = d.gradeCategories[m.categoryId]?.weight ?: 1.0
+    fun weight(d: Diary, m: Mark): Double = (d.gradeCategories[m.categoryId]?.weight ?: 1.0).let { if (d.ownAverages && it <= 0) 1.0 else it }
 
     fun sums(d: Diary, marks: List<Mark>): Sums = marks.filter { counts(d, it) }.fold(Sums()) { s, m -> s.plus(number(m.value, d.gradingSystem)!!, weight(d, m)) }
 
@@ -61,6 +63,9 @@ object Marks {
         val end = isoDay(d.schoolClass?.endFirstSemester)
         return if (end != null) (if (today <= end) 1 else 2) else d.grades.mapNotNull { it.semester }.maxOrNull() ?: 1
     }
+
+    /** The semester worth opening: the new one only once it has a mark. */
+    fun latest(d: Diary, today: LocalDate): Int = semester(d, today).let { s -> if (s == 2 && d.grades.none { it.semester == 2 }) 1 else s }
 
     fun predicted(average: Double, thresholds: List<Double> = THRESHOLDS): Int = 1 + thresholds.count { average + 1e-9 >= it }
 

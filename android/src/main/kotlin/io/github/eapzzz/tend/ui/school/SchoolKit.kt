@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
@@ -111,6 +112,13 @@ object Looks {
         listOf("biolog", "przyrod") to SubjectLook("biotech", "leaf", MaterialShapes.Clover4Leaf),
         listOf("histor", "wiedza o spol", "wos") to SubjectLook("history_edu", "yellow", MaterialShapes.Cookie12Sided),
         listOf("geogr") to SubjectLook("public", "forest", MaterialShapes.Circle),
+        listOf("aplikacje kl") to SubjectLook("code", "night", MaterialShapes.Cookie6Sided),
+        listOf("aplikacje se") to SubjectLook("cloud", "deepblue", MaterialShapes.Pentagon),
+        listOf("aplikacje mo") to SubjectLook("widgets", "leaf", MaterialShapes.Square),
+        listOf("aplikacje we") to SubjectLook("public", "orange", MaterialShapes.Cookie12Sided),
+        listOf("aplikacje de") to SubjectLook("laptop", "coral", MaterialShapes.Square),
+        listOf("obywatel") to SubjectLook("account_balance", "yellow", MaterialShapes.Arch),
+        listOf("zdrow") to SubjectLook("favorite", "red", MaterialShapes.Clover4Leaf),
         listOf("informat", "programow", "kompute", "sieci", "baz dan", "stron", "systemy") to SubjectLook("computer", "night", MaterialShapes.Square),
         listOf("relig", "etyk") to SubjectLook("groups", "coral", MaterialShapes.Arch),
         listOf("plasty") to SubjectLook("palette", "coral", MaterialShapes.Flower),
@@ -223,9 +231,9 @@ fun SubjectBadge(look: SubjectLook, size: Dp, modifier: Modifier = Modifier, str
 fun MarkTile(value: String, number: Double?, size: Dp, modifier: Modifier = Modifier, quiet: Boolean = false, style: TextStyle = Ty.chip) {
     val c = markColor(number)
     Box(
-        modifier.height(size).width(if (value.length > 2) size * (0.55f + 0.24f * value.length) else size).clip(RoundedCornerShape(size * 0.32f)).background(if (quiet || number == null) Tok.control else Tones.container(c)),
+        modifier.height(size).widthIn(min = size).clip(RoundedCornerShape(size * 0.32f)).background(if (quiet || number == null) Tok.control else Tones.container(c)).padding(horizontal = size * 0.1f),
         contentAlignment = Alignment.Center,
-    ) { Text(value, style = style, color = if (quiet || number == null) Tok.text2 else Tones.onContainer(c), maxLines = 1) }
+    ) { Text(value, style = style, color = if (quiet || number == null) Tok.text2 else Tones.onContainer(c), maxLines = 1, softWrap = false) }
 }
 
 @Composable

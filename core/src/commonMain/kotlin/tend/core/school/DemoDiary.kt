@@ -31,7 +31,8 @@ object DemoDiary {
         val dice = Random(7)
         val monday = today.minus(DatePeriod(days = today.dayOfWeek.isoDayNumber - 1))
         fun schoolDay(d: LocalDate) = d.dayOfWeek.isoDayNumber <= 5 && !christmas(d) && d.toString().drop(5) !in listOf("01-06", "11-01", "11-11")
-        fun ago(n: Int) = generateSequence(today) { it.minus(DatePeriod(days = 1)) }.filter(::schoolDay).elementAt(n)
+        val past = generateSequence(today) { it.minus(DatePeriod(days = 1)) }.filter(::schoolDay).take(90).toList()
+        fun ago(n: Int) = past[n]
         fun ahead(n: Int) = generateSequence(today.plus(DatePeriod(days = 1))) { it.plus(DatePeriod(days = 1)) }.filter(::schoolDay).elementAt(n)
         // The day a visitor looks at first gets the changes.
         val first = if (schoolDay(today)) today else ahead(0)

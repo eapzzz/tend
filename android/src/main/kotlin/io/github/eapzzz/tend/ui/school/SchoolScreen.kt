@@ -100,11 +100,11 @@ sealed interface Level {
     val card: String? get() = null
 
     data class Subject(val id: String) : Level { override val card get() = "subject/$id" }
-    data class Test(val id: String) : Level { override val card get() = "test/$id" }
+    /** [via] tells which of its two cards it was opened from: the note on the lesson or its line in "Przed tobą". */
+    data class Test(val id: String, val via: String = "test") : Level { override val card get() = "$via/$id" }
     data class LetterAt(val id: String, val box: String) : Level { override val card get() = "letter/$id" }
     data class NoticeAt(val id: String) : Level { override val card get() = "notice/$id" }
     data class Write(val to: String? = null) : Level
-    data object AllNews : Level
     data object Options : Level
 }
 
@@ -112,10 +112,19 @@ sealed interface Level {
 class SchoolState {
     var place by mutableIntStateOf(0)
     var day by mutableStateOf<LocalDate?>(null)
+    /** The timetable of the whole week instead of one day. */
+    var week by mutableStateOf(false)
+    /** The lesson unfolded in the timetable, by its first minute. */
+    var lesson by mutableStateOf<Int?>(null)
+    /** The news are unrolled. */
+    var news by mutableStateOf(false)
     var inbox by mutableIntStateOf(0)
     /** 1, 2 or null for the whole year; unset until the diary says which one it is now. */
     var semester by mutableStateOf<Int?>(null)
     var semesterSet by mutableStateOf(false)
+    /** The same for attendance: a new semester gets its first absence long before its first mark. */
+    var term by mutableStateOf<Int?>(null)
+    var termSet by mutableStateOf(false)
     val levels = mutableStateListOf<Level>()
     fun open(l: Level) { if (levels.lastOrNull() != l) levels.add(l) }
     fun back() { levels.removeLastOrNull() }
@@ -138,7 +147,6 @@ private fun Inside(nav: MiniNav) {
     val ui = LocalUi.current
     val source = ui.data.school
     val diary by source.diary.collectAsStateWithLifecycle()
-    val news by source.news.collectAsStateWithLifecycle()
     val st = remember { SchoolState() }
     // Opening the app is the moment somebody wants to know: anything older than two minutes is asked for again.
     LifecycleResumeEffect(Unit) { source.wake(2 * 60_000); onPauseOrDispose { } }
@@ -146,6 +154,8 @@ private fun Inside(nav: MiniNav) {
         val p = nav.path ?: return@LaunchedEffect
         if (diary == null) return@LaunchedEffect
         nav.path = null
+        // Somebody who came through a notification has seen what it says.
+        if (p.startsWith("news/")) source.seen(listOf(p.removePrefix("news/")))
         if (follow(p, st, diary!!, source.news.value)) Unit else ui.toast("Tego już nie ma w Librusie")
     }
 
@@ -168,8 +178,8 @@ private fun Inside(nav: MiniNav) {
             modifier = Modifier.fillMaxSize(),
             transitionSpec = {
                 if (calm) fadeIn(tween(120)) togetherWith fadeOut(tween(120))
-                else if (targetState is Level.Write || targetState == Level.Options || targetState == Level.AllNews) (slideInVertically(Motion.spatial()) { it / 7 } + fadeIn(tween(200, 70))) togetherWith fadeOut(tween(140))
-                else if (initialState is Level.Write || initialState == Level.Options || initialState == Level.AllNews) fadeIn(tween(200, 60)) togetherWith (slideOutVertically(Motion.spatial()) { it / 7 } + fadeOut(tween(130)))
+                else if (targetState is Level.Write || targetState == Level.Options) (slideInVertically(Motion.spatial()) { it / 7 } + fadeIn(tween(200, 70))) togetherWith fadeOut(tween(140))
+                else if (initialState is Level.Write || initialState == Level.Options) fadeIn(tween(200, 60)) togetherWith (slideOutVertically(Motion.spatial()) { it / 7 } + fadeOut(tween(130)))
                 else fadeIn(tween(220, 60)) togetherWith fadeOut(tween(160))
             },
         ) { level ->
@@ -183,11 +193,10 @@ private fun Inside(nav: MiniNav) {
                         d == null -> if (level == Level.Options) SchoolOptions(Diary(), st) else Waiting(nav, st)
                         level == null -> Places(nav, st, d)
                         level is Level.Subject -> SubjectScreen(level.id, d, st)
-                        level is Level.Test -> TestScreen(level.id, d, st)
+                        level is Level.Test -> TestScreen(level, d, st)
                         level is Level.LetterAt -> LetterScreen(level, d, st)
                         level is Level.NoticeAt -> NoticeScreen(level.id, d, st)
                         level is Level.Write -> WriteScreen(level, d, st)
-                        level == Level.AllNews -> NewsScreen(news, st, d)
                         else -> SchoolOptions(d, st)
                     }
                 } }
@@ -216,7 +225,7 @@ fun show(n: tend.core.school.News, st: SchoolState, d: Diary): Boolean {
     when (n.kind) {
         NewsKind.MARK, NewsKind.PROPOSAL -> { st.place = 1; n.subjectId?.let { st.open(Level.Subject(it)) } }
         NewsKind.TEST -> if (d.homeworks.any { it.id == n.about }) st.open(Level.Test(n.about!!)) else return false
-        NewsKind.LESSON, NewsKind.AGENDA -> { st.place = 0; st.day = day(if (n.kind == NewsKind.LESSON) n.about else d.homeworks.firstOrNull { it.id == n.about }?.date) }
+        NewsKind.LESSON, NewsKind.AGENDA -> { st.place = 0; st.week = false; st.lesson = null; st.day = day(if (n.kind == NewsKind.LESSON) n.about else d.homeworks.firstOrNull { it.id == n.about }?.date) }
         NewsKind.LETTER -> { st.place = 3; st.inbox = 0; if (d.messages.any { it.id == n.about }) st.open(Level.LetterAt(n.about!!, "inbox")) }
         NewsKind.NOTICE -> { st.place = 3; st.inbox = 1; if (d.schoolNotices.any { it.id == n.about }) st.open(Level.NoticeAt(n.about!!)) }
         NewsKind.HOMEWORK -> { st.place = 3; st.inbox = 2 }
@@ -249,12 +258,14 @@ private fun Places(nav: MiniNav, st: SchoolState, d: Diary) {
                 }
             }
         }
-        Row(Modifier.align(Alignment.BottomCenter).overFlight().fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        AnimatedVisibility(!(st.news && st.place == 0), Modifier.align(Alignment.BottomCenter), enter = slideInVertically(Motion.spatial()) { it } + fadeIn(), exit = slideOutVertically(tween(200)) { it } + fadeOut(tween(160))) {
+        Row(Modifier.overFlight().fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Dock(listOf(DockPlace("Dziś", "today"), DockPlace("Oceny", "workspace_premium"), DockPlace("Obecność", "how_to_reg"), DockPlace("Poczta", "mail", unread)), st.place) { st.place = it }
             Spacer(Modifier.weight(1f))
             AnimatedVisibility(st.place == 3 && d.messagesAvailable, enter = scaleIn(Motion.fastSpatial(), initialScale = 0.4f) + fadeIn(), exit = scaleOut(targetScale = 0.4f) + fadeOut(tween(100))) {
                 Box(Modifier.size(68.dp).card(Tok.accent, RoundedCornerShape(22.dp)) { st.open(Level.Write()) }, contentAlignment = Alignment.Center) { Glyph("edit_square", size = 28.dp, tint = Tok.onAccent, contentDescription = "Napisz wiadomość") }
             }
+        }
         }
     }
 }

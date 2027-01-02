@@ -77,7 +77,10 @@ import io.github.eapzzz.tend.ui.Tok
 import io.github.eapzzz.tend.ui.Tones
 import io.github.eapzzz.tend.ui.Ty
 import io.github.eapzzz.tend.ui.bottomClearance
+import io.github.eapzzz.tend.ui.mini.MiniHeader
 import io.github.eapzzz.tend.ui.mini.MiniNav
+import io.github.eapzzz.tend.ui.mini.StatusShade
+import io.github.eapzzz.tend.ui.mini.card
 import io.github.eapzzz.tend.ui.onTone
 import io.github.eapzzz.tend.ui.reducedMotionFlag
 import io.github.eapzzz.tend.ui.rememberHaptics
@@ -94,15 +97,12 @@ import tend.core.school.Marks
 import tend.core.school.SubjectMarks
 import tend.core.school.Sums
 import tend.core.school.Tests
-import io.github.eapzzz.tend.ui.mini.StatusShade
-import io.github.eapzzz.tend.ui.mini.card
-import io.github.eapzzz.tend.ui.mini.MiniHeader
 
 @Composable
 fun MarksPlace(nav: MiniNav, st: SchoolState, d: Diary) {
     val prefs by LocalUi.current.data.school.prefs.collectAsStateWithLifecycle()
     val today = Dates.today().toKotlinLocalDate()
-    if (!st.semesterSet) { st.semester = Marks.semester(d, today); st.semesterSet = true }
+    if (!st.semesterSet) { st.semester = Marks.latest(d, today); st.semesterSet = true }
     val subjects = remember(d, st.semester, prefs.thresholds, today) { Marks.subjects(d, today, st.semester, prefs.thresholds) }
     val card = Marks.reportCard(subjects)
     val opened = rememberSaveable { System.currentTimeMillis() }
@@ -114,7 +114,7 @@ fun MarksPlace(nav: MiniNav, st: SchoolState, d: Diary) {
         item(key = "term") { Choice(listOf("1. półrocze", "2. półrocze", "Cały rok"), when (st.semester) { 1 -> 0; 2 -> 1; else -> 2 }, Modifier.padding(horizontal = 16.dp)) { st.semester = listOf(1, 2, null)[it] } }
         if (subjects.isEmpty()) item(key = "none") { EmptyState("workspace_premium", "Jeszcze nic", "Pierwsze oceny z tego okresu pojawią się tutaj same.") }
         else {
-            item(key = "card") { ReportCard(card, subjects, Modifier.rise(0, opened)) }
+            item(key = "card") { ReportCard(card, subjects, d.ownAverages, Modifier.rise(0, opened)) }
             item(key = "label") {
                 SectionLabel("Przedmioty", Modifier.padding(horizontal = 18.dp)) { AnimatedContent(sorts[sort], transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(100)) }, label = "sort") { Text(it, style = Ty.footnote, color = Tok.text3, modifier = Modifier.padding(end = 8.dp)) } }
             }
@@ -133,7 +133,7 @@ fun MarksPlace(nav: MiniNav, st: SchoolState, d: Diary) {
 
 /** What the report card would look like today, and how far it is to the stripe for honours. */
 @Composable
-private fun ReportCard(card: Double?, subjects: List<SubjectMarks>, modifier: Modifier) {
+private fun ReportCard(card: Double?, subjects: List<SubjectMarks>, own: Boolean, modifier: Modifier) {
     val honours = card != null && card >= Marks.HONOURS
     val fill by animateFloatAsState(((card ?: 1.0).toFloat() - 1f) / 5f, if (reducedMotionFlag) tween(0) else Motion.slowSpatial(), label = "fill")
     val low = subjects.filter { it.predicted == 1 }
@@ -159,6 +159,7 @@ private fun ReportCard(card: Double?, subjects: List<SubjectMarks>, modifier: Mo
             low.forEach { Tag("${it.name}: zagrożenie", Tok.palette("red"), glyph = "warning") }
             falling.forEach { Tag("${it.name}: spada", Tok.palette("orange"), glyph = "trending_down") }
         }
+        if (own) Text("Szkoła nie podaje średnich, więc liczę je sam: każda ocena waży tyle samo, a poprawiona ustępuje poprawie.", style = Ty.footnote, color = Tok.onAccentContainer.copy(alpha = 0.75f), modifier = Modifier.padding(top = 12.dp))
     }
 }
 
@@ -171,18 +172,18 @@ private fun SubjectRow(s: SubjectMarks, d: Diary, shape: RoundedCornerShape, mod
     ) {
         SubjectBadge(look, 46.dp, Modifier.samePart("subject/${s.id}/icon"))
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-            Text(s.name, style = Ty.rowStrong, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.samePart("subject/${s.id}/name"))
-            Row(Modifier.padding(top = 7.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                s.marks.take(6).forEach { m -> MarkTile(m.value, Marks.number(m.value, d.gradingSystem), 26.dp, quiet = !Marks.counts(d, m), style = Ty.hour) }
+            Text(s.name.replaceFirstChar(Char::uppercase), style = Ty.rowStrong, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.samePart("subject/${s.id}/name"))
+            FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), maxLines = 1) {
+                s.marks.take(8).forEach { m -> MarkTile(m.value, Marks.number(m.value, d.gradingSystem), 32.dp, quiet = !Marks.counts(d, m), style = Ty.chip) }
             }
         }
         Column(horizontalAlignment = Alignment.End) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (s.falling) Glyph("trending_down", Modifier.padding(end = 4.dp), size = 18.dp, tint = Tok.palette("orange"), contentDescription = "spada")
-                Text(avg(s.average), style = Ty.navTitle, color = markColor(s.average), modifier = Modifier.samePart("subject/${s.id}/avg"))
+                if (s.falling) Glyph("trending_down", Modifier.padding(end = 4.dp), size = 20.dp, tint = Tok.palette("orange"), contentDescription = "spada")
+                Text(avg(s.average), style = Ty.number.copy(fontSize = 26.sp, lineHeight = 30.sp), color = markColor(s.average), modifier = Modifier.samePart("subject/${s.id}/avg"))
             }
-            val word = s.given?.let { "ocena $it" } ?: s.proposed?.let { "proponowana $it" } ?: s.predicted?.let { "na $it" }
-            if (word != null) Text(word, style = Ty.hour, color = if (s.given != null || s.proposed != null) Tok.accent else Tok.text3)
+            val word = s.given?.let { "ocena $it" } ?: s.proposed?.let { "proponowana $it" } ?: s.predicted?.let { "wychodzi $it" }
+            if (word != null) Text(word, style = if (s.given != null || s.proposed != null) Ty.chip else Ty.footnote, color = if (s.given != null || s.proposed != null) Tok.accent else Tok.text2)
         }
     }
 }
@@ -225,14 +226,14 @@ fun SubjectScreen(id: String, d: Diary, st: SchoolState) {
     val today = Dates.today().toKotlinLocalDate()
     val name = d.subject(id)
     val look = Looks.of(name)
-    val semester = if (st.semesterSet) st.semester else Marks.semester(d, today)
+    val semester = if (st.semesterSet) st.semester else Marks.latest(d, today)
     val s = remember(d, id, semester, prefs.thresholds, today) { Marks.subjects(d, today, semester, prefs.thresholds).firstOrNull { it.id == id } }
     val guesses = remember(id) { mutableStateListOf<Guess>() }
     val sums = guesses.fold(s?.sums ?: Sums()) { a, g -> a.plus(g.value.toDouble(), g.weight) }
     val predicted = sums.average?.let { Marks.predicted(it, prefs.thresholds) }
     val history = remember(d, s) { s?.let { Marks.history(d, it.marks) }.orEmpty() }
-    val records = remember(d, id, semester) { Attendance.records(d, semester).filter { it.subjectId == id } }
-    val budget = remember(d, id, today) { Attendance.budget(d, today)?.firstOrNull { it.subjectId == id } }
+    // A semester that has only just begun has nothing to say about it yet.
+    val rod = remember(d, id, semester, today) { rods(d, today, semester).firstOrNull { it.id == id && it.held > 0 } ?: rods(d, today, Attendance.latest(d, today)).firstOrNull { it.id == id && it.held > 0 } }
     val tests = remember(d, id, today) { Tests.ahead(d, today).filter { it.subjectId == id } }
     val topics = remember(d, id) { d.lessonTopics.filter { it.subjectId == id && it.topic.isNotBlank() }.sortedByDescending { it.date ?: "" }.take(8) }
     val teacher = (s?.marks?.firstNotNullOfOrNull { it.teacherId } ?: d.timetable.values.flatten().firstOrNull { it.subjectId == id && !it.isSubstitution }?.teacherId)?.let(d::teacher)
@@ -275,19 +276,12 @@ fun SubjectScreen(id: String, d: Diary, st: SchoolState) {
         if (words.isNotEmpty()) {
             item(key = "words") { SectionLabel("Oceny opisowe i punkty", Modifier.padding(horizontal = 18.dp)) }
             itemsIndexed(words, key = { i, _ -> "w$i" }) { i, (v, what, at) ->
-                Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 2.dp).fillMaxWidth().clip(segment(i, words.size)).background(Tok.card).padding(16.dp)) { Text(v, style = Ty.rowStrong); Text(listOfNotNull(what, day(at)?.let { near(it) }).joinToString(" · "), style = Ty.footnote, color = Tok.text2) }
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 2.dp).fillMaxWidth().clip(segment(i, words.size)).background(Tok.card).padding(16.dp)) { Text(v, style = Ty.rowStrong); Text(listOfNotNull(what, day(at)?.let { near(it) }).joinToString(", "), style = Ty.footnote, color = Tok.text2) }
             }
         }
-        if (records.isNotEmpty() || budget != null) item(key = "came") {
+        if (rod != null) item(key = "came") {
             SectionLabel("Obecność", Modifier.padding(horizontal = 18.dp))
-            val t = Attendance.tally(records)
-            Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Tok.card).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(t.share?.let { "${(it * 100).toInt()}%" } ?: "–", style = Ty.number, color = look.color)
-                Column(Modifier.padding(start = 18.dp)) {
-                    if (budget != null) Text(if (budget.left >= 0) "Możesz opuścić jeszcze ${budget.left}" else "Ponad połowa opuszczona", style = Ty.rowStrong, color = if (budget.left <= 3) Tok.palette("orange") else Tok.text)
-                    Text("opuszczone ${t.absent} z ${t.held}" + if (t.late > 0) ", spóźnienia: ${t.late}" else "", style = Ty.footnote, color = Tok.text2)
-                }
-            }
+            Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Tok.card).padding(18.dp)) { RodLine(rod, "Opuszczone") }
         }
         if (topics.isNotEmpty()) {
             item(key = "topics") { SectionLabel("Ostatnie tematy", Modifier.padding(horizontal = 18.dp)) }
@@ -353,7 +347,7 @@ private fun Simulator(s: SubjectMarks, sums: Sums, d: Diary, look: SubjectLook, 
                     Row(
                         Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value }.clip(CircleShape).background(Tones.container(markColor(g.value.toDouble()))).clickable(onClickLabel = "Usuń") { haptics.tick(); guesses.remove(g) }.padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                    ) { val ink = Tones.onContainer(markColor(g.value.toDouble())); Text("${g.value}", style = Ty.chip, color = ink); Text(" ×${DiaryNews.weight(g.weight)}", style = Ty.hour, color = ink.copy(alpha = 0.75f)); Glyph("close", Modifier.padding(start = 4.dp), size = 16.dp, tint = ink) }
+                    ) { val ink = Tones.onContainer(markColor(g.value.toDouble())); Text("${g.value}", style = Ty.chip, color = ink); if (weights.size > 1) Text(" ×${DiaryNews.weight(g.weight)}", style = Ty.hour, color = ink.copy(alpha = 0.75f)); Glyph("close", Modifier.padding(start = 4.dp), size = 16.dp, tint = ink) }
                 }
             }
         }
@@ -369,14 +363,15 @@ private fun Simulator(s: SubjectMarks, sums: Sums, d: Diary, look: SubjectLook, 
         }
         if (goal != null) {
             val target = thresholds[goal - 2]
+            val heavy = if (weights.size > 1) " z wagą ${DiaryNews.weight(weight)}" else ""
             val way = Marks.wayTo(sums, target, weight)
             val there = sums.average?.let { it + 1e-9 >= target } == true
             val spare = if (there) Marks.onesTo(sums, target, weight) else null
             AnimatedContent(
                 when {
-                    there -> "Masz $goal" + (spare?.let { ". Dopiero ${times(it, 1)} z wagą ${DiaryNews.weight(weight)} by ją zabrała".let { t -> if (spare > 1) t.replace("zabrała", "zabrały") else t } } ?: "")
-                    way == null -> "Samymi szóstkami z wagą ${DiaryNews.weight(weight)} tam nie dojdziesz"
-                    else -> "Na $goal wystarczy ${times(way.count, way.value)} z wagą ${DiaryNews.weight(weight)}".let { if (way.count > 1) it.replace("wystarczy", "potrzeba") else it }
+                    there -> "Masz $goal" + (spare?.let { ". Dopiero ${times(it, 1)}$heavy by ją zabrała".let { t -> if (spare > 1) t.replace("zabrała", "zabrały") else t } } ?: "")
+                    way == null -> "Samymi szóstkami$heavy tam nie dojdziesz"
+                    else -> "Na $goal wystarczy ${times(way.count, way.value)}$heavy".let { if (way.count > 1) it.replace("wystarczy", "potrzeba") else it }
                 }, Modifier.padding(top = 12.dp), transitionSpec = { fadeIn(tween(200, 50)) togetherWith fadeOut(tween(100)) }, label = "way",
             ) { Text(it, style = Ty.row, color = Tok.text) }
             Text("Próg na $goal to ${avg(target)}. Zmienisz go w ustawieniach szkoły.", style = Ty.footnote, color = Tok.text3, modifier = Modifier.padding(top = 4.dp))
@@ -399,10 +394,13 @@ private fun MarkRow(m: Mark, d: Diary, shape: RoundedCornerShape, modifier: Modi
     Row(modifier.padding(start = 16.dp, end = 16.dp, bottom = 2.dp).fillMaxWidth().clip(shape).background(Tok.card).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         MarkTile(m.value, Marks.number(m.value, d.gradingSystem), 48.dp, quiet = !counts, style = Ty.navTitle)
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text(kind?.name ?: "Ocena", style = Ty.rowStrong)
+            Text((kind?.name ?: "Ocena").replaceFirstChar(Char::uppercase), style = Ty.rowStrong)
             m.comments.forEach { Text(it.trim(), style = Ty.meta, color = Tok.text2) }
             Text(
-                listOfNotNull(day(m.addDate)?.let { near(it) }, if (counts) "waga ${DiaryNews.weight(Marks.weight(d, m))}" else "nie liczy się do średniej", was?.let { "poprawa z ${it.value}" }, better?.let { "poprawiona na ${it.value}" }).joinToString(" · "),
+                listOfNotNull(
+                    day(m.addDate)?.let { near(it) }, was?.let { "poprawa z ${it.value}" }, better?.let { "poprawiona na ${it.value}" },
+                    if (!counts) "nie liczy się do średniej" else if (d.ownAverages) null else "waga ${DiaryNews.weight(Marks.weight(d, m))}",
+                ).joinToString(", "),
                 style = Ty.footnote, color = Tok.text3,
             )
         }

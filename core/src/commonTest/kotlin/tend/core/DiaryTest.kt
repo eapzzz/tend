@@ -69,10 +69,57 @@ class DiaryTest {
             freeDays = listOf(FreeDay("1", "Wolne", "2026-11-23", "2026-11-23")),
         )
         // Left: Thu 19, Thu 26, Mon 30; Monday 23 is free.
-        assertEquals(Budget("10", "Fizyka", 10, 3, 3), Attendance.budget(d, today)!!.single())
-        assertEquals(3, Attendance.budget(d, today)!!.single().left)
-        assertNull(Attendance.budget(d.copy(standingTimetable = emptyList()), today))
+        assertEquals(Budget("10", "Fizyka", 10, 3, 3), Attendance.budget(d, today, 1)!!.single())
+        assertEquals(3, Attendance.budget(d, today, 1)!!.single().left)
+        assertNull(Attendance.budget(d.copy(standingTimetable = emptyList()), today, 1))
         assertEquals(1, Attendance.lessonsBefore(d, "10", today, LocalDate(2026, 11, 26)))
+    }
+
+    @Test fun aSemesterThatIsOverKeepsItsAbsences() {
+        val january = LocalDate(2027, 1, 2)
+        val d = diary().copy(
+            schoolClass = SchoolClass("1a", null, "2026-09-01", "2026-12-31", "2027-06-25"), standingTimetable = listOf(StandingLesson("1", 1, 1, subjectId = "10")),
+            lessonSubjects = mapOf("L" to "10"), attendanceTypes = mapOf("1" to PresenceKind("1", "Nieobecność", false), "100" to PresenceKind("100", "Obecność")),
+            attendances = (1..10).map { Presence("$it", "L", 1, "2026-11-${it.toString().padStart(2, '0')}", 1, if (it <= 3) "1" else "100") },
+        )
+        assertEquals(Budget("10", "Fizyka", 10, 3, 0), Attendance.budget(d, january, 1)!!.single())
+        assertEquals(Budget("10", "Fizyka", 0, 0, 25), Attendance.budget(d, january, 2)!!.single())
+        assertEquals(Budget("10", "Fizyka", 10, 3, 25), Attendance.budget(d, january, null)!!.single())
+        // The new semester is empty, so the old one is what there is to look at.
+        assertEquals(1, Attendance.latest(d, january)); assertEquals(1, Marks.latest(d, january)); assertEquals(2, Marks.semester(d, january))
+        assertEquals(7, Attendance.streak(Attendance.records(d)))
+        assertEquals(Tally(2, 1), Attendance.habits(Attendance.records(d))[1 to 1]) // Monday the 2nd was missed, the 9th was not
+    }
+
+    @Test fun countsAveragesWhereTheSchoolKeepsNone() {
+        val none = kinds.mapValues { it.value.copy(countToAverage = false, weight = 1.0) }
+        val d = diary(mark("1", "3", "1"), mark("2", "5", "1").copy(improvesId = "1"), mark("3", "4"), mark("4", "np")).copy(gradeCategories = none)
+        assertTrue(d.ownAverages)
+        assertEquals(4.5, Marks.subjects(d, today, 1).single().average) // 5 and 4; the 3 was corrected
+        assertFalse(diary(mark("1", "3", "1"), mark("2", "5", "3")).ownAverages)
+        assertFalse(diary().ownAverages)
+    }
+
+    @Test fun twoLessonsInARowAreOneThing() {
+        fun l(no: Int, h: Int, subject: String, room: String = "1") = DiaryLesson(no, "$h:00", "$h:45", subject, "t", room)
+        val d = diary().copy(
+            homeworkCategories = mapOf("1" to "Kartkówka"), homeworks = listOf(AgendaItem("a", "2026-11-19", "ruch", "1", "10"), AgendaItem("b", "2026-11-19", "inny", "1", "99")),
+            timetable = mapOf("2026-11-19" to listOf(l(1, 8, "11").copy(isCanceled = true), l(2, 9, "10"), l(3, 10, "10"), l(4, 11, "10").copy(isSubstitution = true, original = OriginalLesson(subjectId = "11")), l(5, 12, "11"), l(6, 13, "11", "2").copy(roomChanged = true))),
+        )
+        val day = LocalDate(2026, 11, 19)
+        val b = Timetable.blocks(d, day)
+        assertEquals(listOf("1", "2–3", "4", "5", "6"), b.map { it.numbers })
+        assertEquals(listOf(Twist.OFF, null, Twist.SWAP, null, Twist.ROOM), b.map { it.twist })
+        assertEquals("a", b[1].test?.id); assertEquals(9 * 60, b[1].from); assertEquals(10 * 60 + 45, b[1].to)
+        assertEquals("11", b[2].instead)
+        assertEquals(listOf("b"), Timetable.loose(d, day).map { it.id })
+        val c = Timetable.changes(d, today).single()
+        assertEquals(day, c.date); assertEquals(9 * 60, c.start); assertNull(c.end); assertEquals(3, c.blocks.size)
+    }
+
+    @Test fun shortensSubjectsForTheWeek() {
+        val short = listOf("Wychowanie fizyczne", "Zajęcia z wychowawcą", "język hiszpański", "aplikacje serwerowe", "edukacja obywatelska", "algorytmy i techniki programowania", "matematyka", "Język polski", "Fizyka", "Informatyka").map(Timetable::short)
+        assertEquals(listOf("WF", "Wychow.", "Hiszp.", "Serwerowe", "Obywat.", "Algorytmy", "Matem.", "Polski", "Fizyka", "Inform."), short)
     }
 
     @Test fun findsTestsAndWhatToRevise() {
@@ -99,6 +146,7 @@ class DiaryTest {
         val news = DiaryNews.between(old, new, 5, today)
         assertEquals(listOf("Fizyka: 4+ zamiast 4", "Fizyka: 5", "Odwołane: Fizyka", "Wycieczka"), news.map { it.title })
         assertEquals("Sprawdzian · waga 3", news[1].body)
+        assertEquals(listOf(Sign.CHANGED, Sign.NEW, Sign.GONE, Sign.NEW), news.map { it.sign })
         assertTrue(DiaryNews.between(new, new, 6, today).isEmpty())
         // An outage is not news, and neither is its end.
         assertTrue(DiaryNews.between(old, new.copy(timetable = old.timetable, failedSections = setOf("grades", "messages")), 5, today).isEmpty())
@@ -129,6 +177,21 @@ class DiaryTest {
         assertEquals(2, Feeds.of(d, 1, withoutPe = false).school.single().lessons.size)
     }
 
+    @Test fun tomorrowInOldNewsBecomesADate() {
+        val monday = LocalDate(2027, 1, 4)
+        fun n(body: String, kind: NewsKind = NewsKind.LESSON) = News("1", kind, 0, "", body)
+        assertEquals("jutro, 5–6. lekcja", DiaryNews.told(n("jutro, 5–6. lekcja"), monday, monday))
+        assertEquals("dziś, 5–6. lekcja", DiaryNews.told(n("jutro, 5–6. lekcja"), monday, LocalDate(2027, 1, 5)))
+        assertEquals("5 stycznia · jutro przynieść", DiaryNews.told(n("jutro · jutro przynieść", NewsKind.AGENDA), monday, LocalDate(2027, 1, 20)))
+        assertEquals("widzimy się jutro", DiaryNews.told(n("widzimy się jutro", NewsKind.NOTICE), monday, LocalDate(2027, 1, 20)))
+    }
+
+    @Test fun aCancelledDoubleLessonIsOnePieceOfNews() {
+        fun plan(off: Boolean) = Diary(subjects = mapOf("1" to "Fizyka", "2" to "Chemia"), timetable = mapOf("2027-01-05" to listOf("1", "1", "2").mapIndexed { i, s -> DiaryLesson(i + 5, "${i + 11}:00", "${i + 11}:45", s, isCanceled = off) }))
+        val news = DiaryNews.between(plan(false), plan(true), 0, LocalDate(2027, 1, 4))
+        assertEquals(listOf("jutro, 5–6. lekcja", "jutro, 7. lekcja"), news.map { it.body })
+    }
+
     @Test fun theDemoShowsEverything() {
         for (offset in 0..6) {
             val day = LocalDate(2027, 1, 4 + offset)
@@ -136,7 +199,7 @@ class DiaryTest {
             assertTrue(Marks.subjects(d, day, 1).size >= 10)
             assertTrue(Tests.ahead(d, day).size >= 3)
             assertTrue(Tests.ahead(d, day).any { Tests.material(d, it).topics.isNotEmpty() })
-            assertNotNull(Attendance.budget(d, day)).let { assertTrue(it.isNotEmpty()) }
+            assertNotNull(Attendance.budget(d, day, 1)).let { assertTrue(it.isNotEmpty()) }
             assertTrue(DemoDiary.news(d, 1_800_000_000_000, day).size >= 6)
             assertFalse(d.messages.isEmpty())
             assertEquals(d, DiaryJson.decodeFromString(Diary.serializer(), DiaryJson.encodeToString(Diary.serializer(), d)))

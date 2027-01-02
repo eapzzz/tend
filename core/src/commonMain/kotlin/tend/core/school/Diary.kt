@@ -216,6 +216,14 @@ data class Diary(
     /** Parts Librus did not give this time; their fields say nothing. */
     val failedSections: Set<String> = emptySet(),
 ) {
+    /**
+     * A school that keeps no averages marks every kind of mark as not counting. Then there is nothing
+     * of Librus's to repeat and Tend counts on its own.
+     */
+    val ownAverages: Boolean by lazy { grades.any { it.ordinary } && grades.none { it.ordinary && gradeCategories[it.categoryId]?.countToAverage != false } }
+    /** Marks that a later one has corrected. */
+    val corrected: Set<String> by lazy { grades.mapNotNull { it.improvesId }.toSet() }
+
     fun subject(id: String?): String = id?.let { subjects[it] } ?: "Inne"
     /** A name from Wiadomości the way the rest of the diary writes it: there the surname may come first. */
     fun person(name: String): String {
@@ -227,7 +235,7 @@ data class Diary(
     fun room(id: String?): String? = id?.let { classrooms[it] }
 
     /** The lessons of [day], in order. */
-    fun lessons(day: LocalDate): List<DiaryLesson> = timetable[day.toString()].orEmpty().sortedWith(compareBy({ it.hourFrom ?: "99" }, { it.lessonNo ?: 99 }))
+    fun lessons(day: LocalDate): List<DiaryLesson> = timetable[day.toString()].orEmpty().sortedWith(compareBy({ hhmm(it.hourFrom) ?: "99" }, { it.lessonNo ?: 99 }))
 
     /** Lessons that take place on [day]. */
     fun held(day: LocalDate): List<DiaryLesson> = lessons(day).filter { !it.isCanceled && it.hourFrom != null && it.hourTo != null }
