@@ -157,6 +157,15 @@ the night beginning with the app closed, lying down, up midway, turning over, up
 and returning, the deepest sleep on battery, the hand-over to the sunrise and the alarm, a low battery, a silent mat, an evening without lamps, a nap for
 two from gentle to loud, text at 150 %. The release build was put over 0.13 on Android 17: the alarm, the mat, a running nap and the sign-in
 stayed, a lamp that only switches went out halfway, and an alarm rang, stopped on getting up and came back in bed. Unverified: the owner's mat and his cloud lamp, a real phone that stops its processor, a whole night.
+0.15 (2027-01-02, not published yet), same branch. First a crash of 0.13 and 0.14: after a thing of Dom was opened and closed, `Hass.forget()` closed its
+connections on the main thread, which Android forbids for a TLS one; the throwaway house had only `http://`. It now runs off
+that thread, and the throwaway house has an `https://` address as well. Then the lock of a ringing alarm (C77) and Szkoła anew (C78–C81):
+`core` `Timetable.kt`, `android` `SchoolPlan.kt` (day and week), `SchoolNews.kt` (the history) and `SchoolPresence.kt` (the abacus).
+Lessons were sorted by their hour as text, so "10:00" came before "8:00"; fixed in `Diary.lessons`. Two cancelled lessons in a row are one
+piece of news, and "jutro" in an old one turns into its date (`DiaryNews.told`). Checked on Android 17: the crash
+five times over with the release build, the lock on a live alarm with a made-up mat, and every screen of Szkoła with the demo and with a made-up
+diary of 20 subjects and double lessons: a break, a lesson going on, a semester over, running and one week old, text at 150 %, no animations,
+the transitions frame by frame. Unverified: the owner's own diary on these screens, the Pixel.
 Two alarm clocks on one bed both act, so Daybreak's own dobranoc and this one should not be on together.
 
 ## Facts to preserve

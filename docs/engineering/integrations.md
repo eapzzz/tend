@@ -102,7 +102,7 @@ delivery, and update the same local data used by the app and widgets.
 
 ## Librus, from the phone
 
-Serves the mini-app Szkoła (C58, C59). The chain, from the outside in:
+Serves the mini-app Szkoła (C58, C59, C78–C81). The chain, from the outside in:
 
 | Part | Where |
 | --- | --- |
@@ -111,7 +111,7 @@ Serves the mini-app Szkoła (C58, C59). The chain, from the outside in:
 | Calls from Kotlin; Python starts with the first one | `android` `school/Librus.kt` |
 | Account, stored diary, news, checks | `android` `school/SchoolBook.kt` |
 | When to check, notifications | `android` `school/SchoolPoll.kt`, `core` `Polling` |
-| Averages, forecasts, attendance budget, test material, what is new, the made-up diary | `core` `tend.core.school`, with tests |
+| Averages, forecasts, attendance, the timetable and its changes, test material, what is new, the made-up diary | `core` `tend.core.school`, with tests |
 | Screens | `android` `ui/school/` |
 
 - **Taking a new version of the library:** change it in `requirements.txt`, run
@@ -123,6 +123,11 @@ Serves the mini-app Szkoła (C58, C59). The chain, from the outside in:
 - No text of an exception leaves the Python file: it could hold an address with a session.
 - The rules for averages and forecasts follow the same author's
   [ha-librus-synergia](https://github.com/MichalZaniewicz/ha-librus-synergia) (MIT).
+- The library has no field with a school's own average, only whether a kind of mark counts and its weight.
+  When nothing counts, `Diary.ownAverages` is true and `Marks` follows C80.
+- To look at the screens with a school of another shape, put a made-up `diary.json` (the serialized `Diary`) into
+  `files/school/` of the debug build, set `login` and a far future `at` in its `school` preferences, and take
+  the emulator off the network, so that nothing can ask Librus.
 - The build needs a Python 3.13 on the computer. When it is not on the path, name it in
   `local.properties`: `tend.python=/path/to/python3.13`.
 - Excusing absences is left out: the app only shows what waits for it.
@@ -156,7 +161,7 @@ Serves the mini-app Dom (C63–C66). Tend's server has no part in it.
 
 ## The alarm
 
-Serves the mini-app Pobudka (C67–C71, C73–C76). It needs nothing outside the phone; the bed and the lamps come through Dom.
+Serves the mini-app Pobudka (C67–C71, C73–C77). It needs nothing outside the phone; the bed and the lamps come through Dom.
 
 | Part | Where |
 | --- | --- |
@@ -176,6 +181,8 @@ Serves the mini-app Pobudka (C67–C71, C73–C76). It needs nothing outside the
   and Home Assistant's next word on the open connection wakes it. An exact alarm every five minutes (nine in deep sleep)
   starts it again should Android have ended it or the phone have just come home. Without lamps it runs for a few seconds at
   21:00, to read the battery of the sensor's device.
+- **The lock** (C77): while `Ring` rings or watches, `Wake.keep()` takes only a plan whose `sameAlarm()` holds. Putting the
+  module away does not end the ring, and Dom refuses to sign out.
 - **Lamps** get one command a second, a percent each, because not every lamp knows transitions. A cloud lamp reports up to
   ten steps late; further off than that is somebody's hand.
 - **Before the first unlock** only device-protected storage is open. `Wake` and `RingActivity` may use nothing else;

@@ -84,6 +84,11 @@ implementation. Entries are paraphrased; examples elsewhere are synthetic.
 | C74 | Dobranoc (2027-01-01): from a chosen hour until the sunrise, lying down for ten seconds puts the chosen lamps out, a percent a second; getting up for five brings a glimmer, one percent unless chosen otherwise. Lamps that can only be switched go out halfway. A lamp somebody touches on the way is theirs again, and nothing happens during an alarm, or while the phone is not at home. Without lamps it is off. | As the owner's alarm did it, but decided by the phone, so it needs no server of its own. |
 | C75 | A nap asks before it insists (2027-01-01): ten gentle minutes, five when two sleep, then the morning's sound. Any hour within twelve. | The owner's two kinds of naps, with nobody's name in the app. |
 | C76 | A sensor in numbers counts as stuck only when it has said the very same for five minutes (2027-01-01); until then the slider of C69 does not appear. | A living person on a mat never weighs the same for long, and five minutes of lying there must not be a way out. |
+| C77 | While an alarm rings or watches the bed, nothing that could weaken it can be changed: how it ends, its bed, its sound, how long it watches, its module and the sign-in of Dom (2027-01-02). The hours of the coming days still can. "Bez wykręcania się" is gone. | The owner would switch the watching off half asleep and lie down again. He saw no use in forbidding changes in the last two hours before it rings. |
+| C78 | Szkoła opens on a timetable: hours down the side, lessons as long as they last, two in a row as one, and the same picture for a day and a week (2027-01-02). An ordinary lesson has no colour and no symbol, so a swap, a cancelled lesson, another room and a test stand out. A test is a paper note stuck on its lesson. A tap unfolds what is worth knowing about the lesson. | Too much asked for attention and the changes did not (the owner). |
+| C79 | What is new in Szkoła is one line under its title that unrolls into a history by day: added, changed, gone (2027-01-02). "Przed tobą" lists only days unlike the others, with how far they are. | "A changelog, something unusual, not a whole new screen" (the owner). |
+| C80 | Where a school lets no mark count, Tend averages them itself: every mark weighs the same unless the school gave weights, and a corrected one gives way to its correction (2027-01-02). The screen says so. Otherwise the school's own rules stay (C58). | The owner's school publishes no averages and marks every kind as not counting, so all averages were empty. |
+| C81 | Attendance is an abacus: a rod for each subject, a bead for each lesson, missed ones pushed to the right past a mark at half (2027-01-02). It and the marks open on the semester that has something in it, so a finished one stays readable until the next begins. | The old screen followed somebody else's design, and on 1 January every count fell to zero. |
 
 ## Selected engineering defaults
 
@@ -118,6 +123,8 @@ Revisable with evidence; record the reason when changing one.
 - Savings buckets, reserves, funding order, percentage allocations (C12–C13).
 - Five tabs and a separate dashboard (D07).
 - Streaks, quantities and duration habits for rhythms (C14).
+- "Bez wykręcania się", the last two hours in which an alarm could only be moved earlier
+  (half of C70, replaced by C77).
 - Todoist synchronization (C01).
 - Server-side quick-add parsing for the web (D05, revised 2026-12-19).
 - Graphite surfaces, sage accent, Material look, four tabs (C25–C27 replace C05's
