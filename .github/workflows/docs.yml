@@ -23,5 +23,7 @@ jobs:
           fetch-depth: 2 # with one commit the whole repository, fonts' licences included, counts as new
       - name: Check local documentation links
         run: python3 scripts/check_docs.py
+      - name: Check how versions are counted
+        run: python3 scripts/version.py --test
       - name: Check patch whitespace
         run: git show --format= --check HEAD

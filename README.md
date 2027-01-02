@@ -10,9 +10,19 @@ the two. It replaces Todoist with
 instant capture, tracks "when did I last…" moments without streak pressure, sets wishes
 against a Sure account balance, and keeps a game queue picked from the Steam catalogue.
 
-> **Status (2026-12-29):** both apps work, sync with each other and run on the owner's
-> server. The interface is in Polish. AI help is planned, not built; the
-> [roadmap](ROADMAP.md) says what is verified.
+> **Status (2027-01-02):** both apps work and sync with each other. The interface is in Polish. Szkoła, Dom and
+> Pobudka are new and were tried mostly on emulators; the [roadmap](ROADMAP.md) says what is verified.
+
+## Install
+
+Android 12 or newer. Nothing else is needed: no account, no server.
+
+- **With updates:** open **[this link](https://fdroid.link/#https://eapzzz.github.io/fdroid/repo?fingerprint=8CE4B06496470CA566E968349B9F0DBC012CCCA65B3DBF231FB26C33D7E269D1)** on a phone with
+  [F-Droid](https://f-droid.org), add the [repository](https://github.com/eapzzz/fdroid) and pick Tend. New versions come by themselves.
+- **Only the file:** the newest APK is in [Releases](https://github.com/eapzzz/tend/releases).
+
+Both are the same file with the same signature, so you can change your mind later. Versions follow
+[Semantic Versioning](https://semver.org); what that promises is in [CONTRIBUTING](CONTRIBUTING.md#versions).
 
 | Area | Experience |
 | --- | --- |
@@ -89,8 +99,8 @@ The web app needs Node 26 as well; see [its guide](docs/engineering/web.md).
 
 Release builds are signed with the key named in the gitignored `local.properties`
 (`tend.storeFile`, `tend.storePassword`, `tend.keyAlias`); updates must keep that key.
-`android/publish.sh` builds a release and sends it over SSH to the owner's private
-F-Droid repo, whose phone client then offers the update. `versionCode` is the build
+`android/publish.sh` gives a release its number and puts one APK into GitHub Releases, the public
+F-Droid repo and the owner's own at home; `--pre` makes a trial for the public places only. `versionCode` is the build
 time (seconds since 2026-01-01, Europe/Warsaw), so every build is newer than the last.
 
 ## Documentation

@@ -37,6 +37,31 @@ GitHub requires a descriptive commit message; it does not mandate Conventional
 Commits. Conventional Commits is the convention selected for this repository.
 See [GitHub's commit documentation](https://docs.github.com/en/pull-requests/reference/commits).
 
+## Versions
+
+Tend follows [Semantic Versioning 2.0.0](https://semver.org). A number belongs to a release, never to a commit,
+a build or a day of work; changes gather on `main` until the owner asks for a release.
+
+What the numbers promise, Tend's "public API", is everything somebody else's phone or machine relies on:
+
+- data on the phone and files with a copy of it open in every later version;
+- the phone, the browser and the server of one MAJOR version sync with each other (`/api`);
+- the server's `TEND_*` settings and its data folder keep working after an update;
+- links into the app (`mini/…`), widgets and tiles already on a home screen;
+- the oldest supported Android (12) and the signing key.
+
+| Raise | When | Commit |
+| --- | --- | --- |
+| MAJOR | one of these breaks, or somebody has to do something by hand | `feat!:`, `fix!:` or `BREAKING CHANGE:` |
+| MINOR | something new, or something marked to go away later | `feat:` |
+| PATCH | only repairs | `fix:`, `perf:` |
+
+Nothing else alone makes a release. Something that will go away is first announced in a MINOR version.
+`scripts/version.py` counts the number from the commits since the last release, and `android/publish.sh` uses it,
+so a commit's type and its `!` decide. A published version is never changed or published again: a mistake gets the next number.
+Trials are `1.2.0-rc.1`, `-rc.2` and so on. Builds that were not released call themselves `0.0.0-dev`.
+Tags are `v1.2.0`. Versions up to 0.15 came before this rule and have no tags.
+
 ## Change workflow
 
 - Make focused commits that each explain one coherent change.
@@ -54,6 +79,7 @@ From the repository root:
 ```sh
 ./gradlew test
 python3 scripts/check_docs.py
+python3 scripts/version.py --test
 git diff --check
 ```
 

@@ -166,6 +166,11 @@ piece of news, and "jutro" in an old one turns into its date (`DiaryNews.told`).
 five times over with the release build, the lock on a live alarm with a made-up mat, and every screen of Szkoła with the demo and with a made-up
 diary of 20 subjects and double lessons: a break, a lesson going on, a semester over, running and one week old, text at 150 %, no animations,
 the transitions frame by frame. Unverified: the owner's own diary on these screens, the Pixel.
+1.0.0-rc.1 (2027-01-02), the first numbered by [Semantic Versioning](../CONTRIBUTING.md#versions) and the first outside the owner's home:
+`scripts/version.py`, `android/publish.sh` and the repository `eapzzz/fdroid` (its index key is on the owner's computer only, in
+`~/.config/fdroid-public`, and needs a backup like the signing key). Branch `szkola` is merged into `main`. Two repairs (C84): `HomeHub.learn` asks `network/url`, which
+needs no administrator, and `BedSensor.guess`. Checked on Android 17: signed in by one address, the app listed the
+one at home as well; a made-up mat at 850, 418 and 180. Unverified: the same on the owner's phone.
 Two alarm clocks on one bed both act, so Daybreak's own dobranoc and this one should not be on together.
 
 ## Facts to preserve

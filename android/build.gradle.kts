@@ -1,6 +1,5 @@
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -26,7 +25,8 @@ android {
         // F-Droid offers an update only when versionCode grows, so every build takes its build time.
         val built = ZonedDateTime.now(ZoneId.of("Europe/Warsaw"))
         versionCode = (built.toEpochSecond() - 1_767_222_000).toInt() // seconds since 2026-01-01 00:00 Warsaw
-        versionName = "0.15 (" + built.format(DateTimeFormatter.ofPattern("d.MM HH:mm")) + ")"
+        // The number belongs to a release: android/publish.sh gives it, see "Versions" in CONTRIBUTING.md.
+        versionName = providers.gradleProperty("release").getOrElse("0.0.0-dev")
         // x86_64 is the emulator. Python and the map engine are native code and take their ABIs from here only,
         // so a release asks for the phone's alone.
         ndk { abiFilters += if (gradle.startParameter.taskNames.any { "Release" in it }) listOf("arm64-v8a") else listOf("arm64-v8a", "x86_64") }
